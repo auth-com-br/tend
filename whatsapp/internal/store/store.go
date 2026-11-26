@@ -169,6 +169,13 @@ CREATE TABLE IF NOT EXISTS chats (
 	name    TEXT NOT NULL DEFAULT '',
 	last_at INTEGER NOT NULL DEFAULT 0
 );
+-- The names the owner gave chats (LabelChat): apart from chats.name, which
+-- WhatsApp's own names — the phone's contacts, push names — write again on
+-- every sync, and which would undo the owner's.
+CREATE TABLE IF NOT EXISTS chat_labels (
+	jid  TEXT PRIMARY KEY,
+	name TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS messages (
 	chat        TEXT NOT NULL,
 	id          TEXT NOT NULL,
@@ -288,13 +295,39 @@ func (s *Store) RenameChat(ctx context.Context, jid, name string, weak bool) err
 	return err
 }
 
+// LabelChat gives a chat the owner's name for it, which every list, the
+// replies and an agent naming the chat go by, over WhatsApp's: for a
+// customer the phone has no contact for, known only by a number or a
+// self-chosen push name. An empty name takes the owner's away, and the
+// chat goes back to WhatsApp's name. The chat must be one kept.
+func (s *Store) LabelChat(ctx context.Context, jid, name string) error {
+	name = strings.TrimSpace(name)
+	if jid == "" {
+		return fmt.Errorf("%w: no chat given", ErrNoSuchChat)
+	}
+	var kept int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM chats WHERE jid = ?`, jid).Scan(&kept); err != nil {
+		return err
+	}
+	if kept == 0 {
+		return fmt.Errorf("%w: %s", ErrNoSuchChat, jid)
+	}
+	if name == "" {
+		_, err := s.db.ExecContext(ctx, `DELETE FROM chat_labels WHERE jid = ?`, jid)
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO chat_labels (jid, name) VALUES (?, ?)
+		ON CONFLICT (jid) DO UPDATE SET name = excluded.name`, jid, name)
+	return err
+}
+
 // Chats lists the chats, the most recent first.
 func (s *Store) Chats(ctx context.Context, limit int) ([]Chat, error) {
 	if limit <= 0 {
 		limit = 50
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT c.jid, c.name, c.last_at,
+		SELECT c.jid, coalesce((SELECT l.name FROM chat_labels l WHERE l.jid = c.jid), c.name), c.last_at,
 			coalesce((SELECT text FROM messages m WHERE m.chat = c.jid ORDER BY at DESC LIMIT 1), ''),
 			(SELECT count(*) FROM messages m WHERE m.chat = c.jid)
 		FROM chats c ORDER BY c.last_at DESC, c.jid LIMIT ?`, limit)
@@ -491,7 +524,7 @@ func (s *Store) Counts(ctx context.Context) (chats, messages, pending int, err e
 // when unlinking with -forget, and what a customer's request to be erased
 // (LGPD's right to deletion) comes down to when it is all of them.
 func (s *Store) Forget(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM chats; DELETE FROM replies;`); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM chats; DELETE FROM chat_labels; DELETE FROM replies;`); err != nil {
 		return err
 	}
 	// The rows are gone from the tables; VACUUM takes them out of the file's
@@ -526,7 +559,7 @@ func (s *Store) Propose(ctx context.Context, chat, text, quoted, by string) (Rep
 	return s.Reply(ctx, id)
 }
 
-const replyColumns = `r.id, r.chat, coalesce(c.name, ''), r.text, r.quoted, r.by, r.state, r.created_at, r.decided_at, r.sent_id, r.error`
+const replyColumns = `r.id, r.chat, coalesce((SELECT l.name FROM chat_labels l WHERE l.jid = r.chat), c.name, ''), r.text, r.quoted, r.by, r.state, r.created_at, r.decided_at, r.sent_id, r.error`
 
 // Reply is one reply.
 func (s *Store) Reply(ctx context.Context, id int64) (Reply, error) {

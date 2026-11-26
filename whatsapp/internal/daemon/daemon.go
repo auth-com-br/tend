@@ -171,6 +171,11 @@ type (
 	ChatParams struct {
 		Chat string `json:"chat"`
 	}
+	// LabelParams is the owner's name for a chat; "" takes it away.
+	LabelParams struct {
+		Chat string `json:"chat"`
+		Name string `json:"name"`
+	}
 	ReadParams struct {
 		Chat   string `json:"chat"`
 		Limit  int    `json:"limit,omitempty"`
@@ -262,6 +267,23 @@ func (d *Daemon) Handle(ctx context.Context, req Request, emit func(LinkEvent) e
 	case "chats.resolve":
 		var p ChatParams
 		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		c, err := d.Store.ResolveChat(ctx, p.Chat)
+		return ChatResult{Chat: c}, err
+	case "chats.label":
+		// The owner's name for a chat, over WhatsApp's: tend-desktop's
+		// chat view names one the phone has no contact for. Only a chat's
+		// JID is taken, not a name or a number an agent might give: it is
+		// the owner's to name.
+		var p LabelParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		if !strings.Contains(p.Chat, "@") {
+			return nil, fmt.Errorf("%w: a chat's JID, please", store.ErrNoSuchChat)
+		}
+		if err := d.Store.LabelChat(ctx, p.Chat, p.Name); err != nil {
 			return nil, err
 		}
 		c, err := d.Store.ResolveChat(ctx, p.Chat)

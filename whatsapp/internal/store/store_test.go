@@ -275,3 +275,42 @@ func TestForgetErasesEverything(t *testing.T) {
 		t.Fatalf("after forget: %d chats, %d messages, %d pending, %v", chats, messages, pending, err)
 	}
 }
+
+// TestTheOwnersNameForAChatOutlivesWhatsAppsNames: a chat the owner names
+// is listed, resolved and shown on its replies by that name, and WhatsApp
+// naming it again — the phone's contacts, a push name, at every sync —
+// does not undo it; taken away, WhatsApp's name is back. If it regresses,
+// a customer the owner named is a bare number again after the next sync,
+// or an agent cannot find the chat by the name the owner knows it by.
+func TestTheOwnersNameForAChatOutlivesWhatsAppsNames(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	jid := "5544988887777@s.whatsapp.net"
+	if err := s.PutMessages(ctx, Message{Chat: jid, ID: "a1", Sender: jid, At: time.Now(), Text: "oi"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.LabelChat(ctx, "5544000000000@s.whatsapp.net", "Nobody"); !errors.Is(err, ErrNoSuchChat) {
+		t.Errorf("a chat not kept was named: %v", err)
+	}
+	if err := s.LabelChat(ctx, jid, "  Dona Rosa (padaria)  "); err != nil {
+		t.Fatal(err)
+	}
+	// WhatsApp names it, as a sync does.
+	_ = s.NameChat(ctx, jid, "~rosinha", true)
+	_ = s.RenameChat(ctx, jid, "Rosa P.", false)
+
+	chats, _ := s.Chats(ctx, 10)
+	if len(chats) != 1 || chats[0].Name != "Dona Rosa (padaria)" {
+		t.Fatalf("the chat is listed as %+v", chats)
+	}
+	if c, err := s.ResolveChat(ctx, "padaria"); err != nil || c.JID != jid {
+		t.Errorf("by the owner's name: %+v, %v", c, err)
+	}
+
+	if err := s.LabelChat(ctx, jid, ""); err != nil {
+		t.Fatal(err)
+	}
+	if chats, _ := s.Chats(ctx, 10); chats[0].Name != "Rosa P." {
+		t.Errorf("with the owner's name taken away, it is %q", chats[0].Name)
+	}
+}

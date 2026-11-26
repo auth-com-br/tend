@@ -328,3 +328,22 @@ func TestALinkWhoseCallerHangsUpIsGivenUpAtOnce(t *testing.T) {
 		t.Fatal("the link went on after its caller hung up")
 	}
 }
+
+// TestAChatIsNamedByItsJIDOnly: chats.label names a chat the owner points
+// at — its JID, from the window — and takes no name or number an agent
+// might give, which could name the wrong customer. The name is then the
+// chat's. If it regresses, a chat is renamed by a guess.
+func TestAChatIsNamedByItsJIDOnly(t *testing.T) {
+	c, _, _ := serving(t)
+	ctx := context.Background()
+	if err := c.Call(ctx, "chats.label", LabelParams{Chat: "maria", Name: "Wrong"}, nil); err == nil {
+		t.Error("a chat was named by a name, not its JID")
+	}
+	var r ChatResult
+	if err := c.Call(ctx, "chats.label", LabelParams{Chat: customer, Name: "Maria (padaria)"}, &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.Chat.Name != "Maria (padaria)" {
+		t.Errorf("the chat is named %q", r.Chat.Name)
+	}
+}
