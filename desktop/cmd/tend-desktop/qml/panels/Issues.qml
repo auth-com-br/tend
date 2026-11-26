@@ -125,6 +125,7 @@ Item {
                     required property var modelData
                     label: modelData.name
                     icon: modelData.slug ? "repo" : "list"
+                    named: true
                     tip: modelData.slug ? "Only " + modelData.slug : "Every repository in this folder"
                     chosen: issues.v.scope === modelData.slug
                     onClicked: issues.call({ do: "scope", repo: modelData.slug })
@@ -142,6 +143,7 @@ Item {
                     required property var modelData
                     label: modelData
                     icon: "remote"
+                    named: true
                     tip: "The issues of the remote " + modelData
                     chosen: issues.v.remote === modelData
                     onClicked: issues.call({ do: "remote", remote: modelData })

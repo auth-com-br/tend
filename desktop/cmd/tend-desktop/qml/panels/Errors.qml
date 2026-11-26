@@ -62,6 +62,7 @@ Item {
                     required property int index
                     label: modelData
                     icon: "remote"
+                    named: true
                     tip: "The errors of " + modelData
                     chosen: errs.v.source === index
                     onClicked: errs.call({ do: "source", index: index })
@@ -96,6 +97,7 @@ Item {
                     required property int index
                     label: modelData
                     icon: index === 0 ? "list" : "repo"
+                    named: true
                     tip: index === 0 ? "Every project" : "Only " + modelData
                     chosen: errs.v.scope === index
                     onClicked: errs.call({ do: "scope", index: index })

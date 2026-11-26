@@ -17,9 +17,15 @@ Rectangle {
     property bool primary: false
     property bool danger: false
     property bool enabled: true
+    // named keeps the label beside the icon: for what an icon cannot say
+    // (a repository's, a remote's or an account's name) and for the main
+    // action, which says what it will do. Otherwise a chip with an icon is
+    // the icon alone, and its tip says what it does — the owner's choice.
+    property bool named: primary
+    readonly property bool showLabel: label !== "" && (icon === "" || named)
     signal clicked()
     height: 24
-    width: content.width + (chip.label === "" ? 12 : 16)
+    width: content.width + (chip.showLabel ? 16 : 12)
     radius: 5
     opacity: enabled ? 1 : 0.45
     readonly property color ink: chip.chosen || chip.primary ? theme.base : (chip.danger ? theme.red : theme.text)
@@ -37,7 +43,7 @@ Rectangle {
         }
         Text {
             id: label_
-            visible: chip.label !== ""
+            visible: chip.showLabel
             anchors.verticalCenter: parent.verticalCenter
             text: chip.label
             font.pixelSize: 11
@@ -52,7 +58,7 @@ Rectangle {
         cursorShape: chip.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: { tipTimer.stop(); tipBox.shown = false; if (chip.enabled) chip.clicked() }
         onContainsMouseChanged: {
-            if (containsMouse && chip.tip !== "") tipTimer.restart()
+            if (containsMouse && (chip.tip !== "" || !chip.showLabel)) tipTimer.restart()
             else { tipTimer.stop(); tipBox.shown = false }
         }
         onPositionChanged: (m) => { if (!tipBox.shown) { tipBox.at = mapToItem(root.contentItem, m.x, m.y); tipTimer.restart() } }
@@ -71,9 +77,11 @@ Rectangle {
         property bool shown: false
         property point at: Qt.point(0, 0)
         parent: root.contentItem
-        visible: shown && chip.tip !== "" && chip.visible
+        visible: shown && tipTextFull !== "" && chip.visible
+        // With the label hidden, the tip leads with it.
+        readonly property string tipTextFull: !chip.showLabel && chip.label !== "" && chip.tip !== "" ? chip.label + " — " + chip.tip : chip.tip
         z: 1000
-        TextMetrics { id: tipM; font.pixelSize: 11; text: chip.tip }
+        TextMetrics { id: tipM; font.pixelSize: 11; text: tipBox.tipTextFull }
         width: Math.min(320, tipM.advanceWidth + 16)
         height: tipText.implicitHeight + 10
         x: at.x + 12 + width <= root.width - 4 ? at.x + 12 : Math.max(4, at.x - width - 6)
@@ -87,7 +95,7 @@ Rectangle {
             x: 8
             y: 5
             width: parent.width - 16
-            text: chip.tip
+            text: tipBox.tipTextFull
             color: theme.text
             font.pixelSize: 11
             wrapMode: Text.Wrap

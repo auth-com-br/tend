@@ -56,6 +56,7 @@ Item {
                     required property int index
                     label: modelData
                     icon: "remote"
+                    named: true
                     tip: "The tickets of " + modelData
                     chosen: tk.v.active === index
                     onClicked: tk.call({ do: "source", index: index })
@@ -89,6 +90,7 @@ Item {
                     required property int index
                     label: modelData
                     icon: index === 0 ? "list" : "repo"
+                    named: true
                     tip: index === 0 ? "Every team and project" : "Only " + modelData
                     chosen: tk.v.scope === index
                     onClicked: tk.call({ do: "scope", index: index })
