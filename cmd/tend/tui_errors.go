@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/auth-com-br/tend/internal/accounts"
 	"path/filepath"
 	"strings"
 	"time"
@@ -1284,33 +1285,6 @@ func (t *tui) errorsConnectKey(key string) {
 	}
 }
 
-// newErrorSourceLocked is where a server typed into the connect box is
-// kept: the source that already has its address, whose token is replaced,
-// or a new one named after its host, made unique.
-func (t *tui) newErrorSourceLocked(url string) config.NamedErrorSource {
-	for _, s := range t.config.ErrorSources() {
-		if strings.TrimRight(s.URL, "/") == url {
-			return s
-		}
-	}
-	if t.config.Errors.URL != "" && strings.TrimRight(t.config.Errors.URL, "/") == url {
-		// Kept in [errors] with no token yet (TEND_GLITCHTIP_TOKEN unset).
-		return config.NamedErrorSource{Name: config.ErrorSourceName(url), Legacy: true}
-	}
-	base := config.ErrorSourceName(url)
-	name := base
-	taken := func(n string) bool {
-		if _, ok := t.config.Errors.Sources[n]; ok {
-			return true
-		}
-		return t.config.Errors.URL != "" && config.ErrorSourceName(t.config.Errors.URL) == n
-	}
-	for i := 2; taken(name); i++ {
-		name = fmt.Sprintf("%s-%d", base, i)
-	}
-	return config.NamedErrorSource{Name: name}
-}
-
 // saveErrorsConnect tries the server and token, and only when the server
 // takes them writes them to the settings file and lists its errors: a token
 // mistyped is said in the box, and nothing is kept.
@@ -1331,38 +1305,14 @@ func (t *tui) saveErrorsConnect() {
 	}
 	c.Testing = true
 	t.dirty = true
+	cfg := t.config
 	t.mu.Unlock()
 	t.wakeUp()
-	t.mu.Lock()
-	src := t.newErrorSourceLocked(url)
-	t.mu.Unlock()
 	go func() {
-		orgs, err := glitchtip.New(url, token).Orgs()
-		// The token goes to the system keyring when there is one, and the
-		// settings file names it there; else it is written to the file,
-		// readable by its owner alone.
-		value, kept := token, ""
-		if err == nil && keyring.Available() {
-			kept = "glitchtip:" + src.Name
-			if kerr := keyring.Set(kept, token); kerr == nil {
-				value = keyring.Ref(kept)
-			} else {
-				kept = ""
-			}
-		}
-		if err == nil {
-			if src.Legacy {
-				err = config.Set("errors", "token", config.Quote(value))
-			} else {
-				section := "errors.sources." + src.Name
-				if err = config.Set(section, "url", config.Quote(url)); err == nil {
-					err = config.Set(section, "token", config.Quote(value))
-				}
-			}
-			if err == nil {
-				err = config.Set("errors", "source", config.Quote(src.Name))
-			}
-		}
+		// Tried, kept and written down as tend-desktop does it too.
+		got, err := accounts.ErrorServer(cfg, url, token)
+		src := config.NamedErrorSource{Name: got.Name, Legacy: got.Legacy}
+		value, kept, orgs := got.Value, got.Keyring, got.Orgs
 		t.mu.Lock()
 		v := t.errors
 		if v == nil || v.Connect == nil {
@@ -1401,6 +1351,6 @@ func (t *tui) saveErrorsConnect() {
 		}
 		t.mu.Unlock()
 		t.useErrorSource(at)
-		t.errorSay(fmt.Sprintf("connected to %s: %d organizations", hostOf(url), len(orgs)))
+		t.errorSay(fmt.Sprintf("connected to %s: %d organizations", hostOf(url), orgs))
 	}()
 }

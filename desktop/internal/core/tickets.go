@@ -24,9 +24,13 @@ import (
 
 // ticketsTab is what the session keeps of the tickets tab.
 type ticketsTab struct {
-	opened    bool
-	pane      uint64
-	source    string
+	opened bool
+	pane   uint64
+	source string
+	// adding is the form for another account open, and connect the form's
+	// state (connect.go).
+	adding    bool
+	connect   ConnectState
 	dir, root string
 	want      string
 	tokens    map[string]string
@@ -63,6 +67,11 @@ type TicketsState struct {
 	Busy      bool         `json:"busy,omitempty"`
 	Message   string       `json:"message,omitempty"`
 	Agent     string       `json:"agent"`
+	// Adding is the form for another account open; Connect is the form's,
+	// and Trackers what it offers.
+	Adding   bool          `json:"adding,omitempty"`
+	Connect  ConnectState  `json:"connect"`
+	Trackers []TrackerKind `json:"trackers"`
 }
 
 // TicketRow is a ticket in the list.
@@ -111,6 +120,7 @@ func (s *Session) ticketsStateLocked() *TicketsState {
 		Connected: ok, Account: src.Name, Active: at, Accounts: []string{}, Scopes: []string{},
 		Scope: t.scope, Filter: t.filter, Query: t.query, Tickets: []TicketRow{},
 		Reading: t.reading, Busy: t.busy, Message: t.message, Agent: s.agentForLocked(t.pane),
+		Adding: t.adding, Connect: t.connect, Trackers: trackerKinds(),
 	}
 	for _, f := range tickets.Filters {
 		st.Filters = append(st.Filters, f.String())
@@ -263,6 +273,11 @@ type TicketsAction struct {
 	Query string `json:"query"`
 	Key   string `json:"key"`
 	Body  string `json:"body"`
+	// An account to connect: its tracker, Jira's site and email, a token.
+	Kind  string `json:"kind"`
+	URL   string `json:"url"`
+	Email string `json:"email"`
+	Token string `json:"token"`
 }
 
 // Tickets does what the tickets tab asks.
@@ -275,6 +290,15 @@ func (s *Session) Tickets(a TicketsAction) error {
 		return s.listTickets()
 	}
 	switch a.Do {
+	case "connect":
+		s.connectTracker(tickets.Account{Kind: tickets.Kind(a.Kind), URL: a.URL, Email: a.Email, Token: a.Token})
+		return nil
+	case "add":
+		s.mu.Lock()
+		t.adding, t.connect = !t.adding, ConnectState{}
+		s.mu.Unlock()
+		s.stateChanged()
+		return nil
 	case "source":
 		s.mu.Lock()
 		sources := s.cfg.TicketSources()

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/auth-com-br/tend/internal/accounts"
 	"path/filepath"
 	"strings"
 	"time"
@@ -849,22 +850,6 @@ func (t *tui) ticketsConnectKey(key string) {
 	}
 }
 
-// ticketSourceName is the name an account is kept under: its tracker, and
-// who it signs in as or the site, made a bare TOML key and unique.
-func (t *tui) ticketSourceNameLocked(kind, who, site string) string {
-	base := kind + "-" + config.ErrorSourceName(who)
-	if kind == string(tickets.Jira) && site != "" {
-		base = kind + "-" + config.ErrorSourceName(site)
-	}
-	name := base
-	for i := 2; ; i++ {
-		if _, taken := t.config.Tickets.Sources[name]; !taken {
-			return name
-		}
-		name = fmt.Sprintf("%s-%d", base, i)
-	}
-}
-
 // saveTicketsConnect tries the account and keeps it only when the tracker
 // takes the token: the token in the keyring when there is one.
 func (t *tui) saveTicketsConnect() {
@@ -876,59 +861,21 @@ func (t *tui) saveTicketsConnect() {
 	}
 	c := v.Connect
 	kind := c.Kinds[c.Kind]
-	acct := tickets.Account{Kind: tickets.Kind(kind), Token: strings.TrimSpace(c.Token)}
-	if kind == string(tickets.Jira) {
-		acct.URL = strings.TrimRight(strings.TrimSpace(c.URL), "/")
-		acct.Email = strings.TrimSpace(c.Email)
-		if acct.URL == "" || acct.URL == "https:" || acct.URL == "http:" {
-			c.Error = "Jira needs its site's address"
-			t.dirty = true
-			t.mu.Unlock()
-			return
-		}
-	}
-	if acct.Token == "" {
-		c.Error = "a token, please"
-		t.dirty = true
-		t.mu.Unlock()
-		return
+	acct := tickets.Account{Kind: tickets.Kind(kind), Token: c.Token, URL: c.URL, Email: c.Email}
+	if tickets.Kind(kind) != tickets.Jira {
+		acct.URL, acct.Email = "", ""
 	}
 	c.Testing = true
 	t.dirty = true
+	cfg := t.config
 	t.mu.Unlock()
 	t.wakeUp()
 	go func() {
-		client, err := tickets.New(acct)
-		who := ""
-		if err == nil {
-			who, err = client.WhoAmI()
-		}
-		t.mu.Lock()
-		name := t.ticketSourceNameLocked(kind, who, acct.URL)
-		t.mu.Unlock()
-		value, kept := acct.Token, ""
-		if err == nil && keyring.Available() {
-			kept = "tickets:" + name
-			if keyring.Set(kept, acct.Token) == nil {
-				value = keyring.Ref(kept)
-			} else {
-				kept = ""
-			}
-		}
-		if err == nil {
-			section := "tickets.sources." + name
-			for _, kv := range [][2]string{{"kind", kind}, {"url", acct.URL}, {"email", acct.Email}, {"token", value}} {
-				if kv[1] == "" && kv[0] != "token" {
-					continue
-				}
-				if err = config.Set(section, kv[0], config.Quote(kv[1])); err != nil {
-					break
-				}
-			}
-			if err == nil {
-				err = config.Set("tickets", "source", config.Quote(name))
-			}
-		}
+		// Tried, kept and written down as tend-desktop does it too.
+		got, err := accounts.Tracker(cfg, acct)
+		name, value, kept := got.Name, got.Value, got.Keyring
+		acct.Token = strings.TrimSpace(acct.Token)
+		acct.URL, acct.Email = strings.TrimRight(strings.TrimSpace(acct.URL), "/"), strings.TrimSpace(acct.Email)
 		t.mu.Lock()
 		v := t.tickets
 		if v == nil || v.Connect == nil {
@@ -961,7 +908,7 @@ func (t *tui) saveTicketsConnect() {
 		}
 		t.mu.Unlock()
 		t.useTicketSource(at)
-		t.ticketsSay("connected to " + kind + " as " + who)
+		t.ticketsSay("connected to " + kind + " as " + got.Who)
 	}()
 }
 

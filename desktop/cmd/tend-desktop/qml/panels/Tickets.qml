@@ -36,19 +36,98 @@ Item {
                 elide: Text.ElideRight
             }
         }
-        Text {
-            visible: !tk.v.connected
+        // Connecting an account, as the TUI's connect box does
+        // (internal/accounts): with none kept, or another asked for.
+        Column {
+            id: connectForm
+            visible: !tk.v.connected || !!tk.v.adding
             width: parent.width
-            text: "No tracker account is kept yet. Add one in tend — prefix+T opens its tickets panel, which connects Linear, Jira, ClickUp or the Issue Gateway — then ⟳ here reads it."
-            color: theme.subtext
-            font.pixelSize: 12
-            wrapMode: Text.Wrap
+            spacing: 6
+            readonly property var c: tk.v.connect || ({})
+            readonly property var kinds: tk.v.trackers || []
+            property int kind: 0
+            readonly property var k: kinds[kind] || ({})
+            Text {
+                width: parent.width
+                text: tk.v.connected ? "Another account" : "No tracker account is connected."
+                color: theme.text
+                font.pixelSize: 13
+                font.bold: true
+                wrapMode: Text.Wrap
+            }
+            Text {
+                width: parent.width
+                text: "Connect Linear, Jira, ClickUp or the Issue Gateway with a token, to see your tickets and hand them to an agent."
+                color: theme.subtext
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+            Flow {
+                width: parent.width
+                spacing: 4
+                Repeater {
+                    model: connectForm.kinds
+                    delegate: DockChip {
+                        required property var modelData
+                        required property int index
+                        label: modelData.kind
+                        chosen: connectForm.kind === index
+                        onClicked: connectForm.kind = index
+                    }
+                }
+            }
+            Text {
+                width: parent.width
+                text: connectForm.k.help || ""
+                color: theme.subtext
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+            DockField { id: siteURL; visible: !!connectForm.k.site; width: parent.width; hint: "site: https://yourcompany.atlassian.net"; text: "https://" }
+            DockField { id: siteEmail; visible: !!connectForm.k.site; width: parent.width; hint: "email (Jira Cloud)" }
+            DockSecret { id: accountToken; width: parent.width; hint: "token"; onAccepted: connectButton.clicked() }
+            Row {
+                spacing: 6
+                DockChip {
+                    id: connectButton
+                    label: connectForm.c.testing ? "trying the token…" : "connect"
+                    primary: true
+                    enabled: !connectForm.c.testing && accountToken.text.trim() !== ""
+                    onClicked: tk.call({ do: "connect", kind: connectForm.k.kind, url: siteURL.text, email: siteEmail.text, token: accountToken.text })
+                }
+                DockChip {
+                    visible: !!tk.v.adding
+                    label: "cancel"
+                    onClicked: tk.call({ do: "add" })
+                }
+            }
+            Text {
+                visible: !!connectForm.c.error
+                width: parent.width
+                text: connectForm.c.error || ""
+                color: theme.red
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+            Text {
+                width: parent.width
+                text: "The token is tried first and kept only if the tracker takes it: in the system keyring when there is one, else in tend's settings file, readable by you alone."
+                color: theme.overlay0
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+            }
         }
         Flow {
             visible: !tk.v.open
             width: parent.width
             spacing: 4
             DockChip { icon: "refresh"; tip: "Read the tickets again"; onClicked: tk.call({ do: "refresh" }) }
+            DockChip {
+                visible: !!tk.v.connected
+                icon: tk.v.adding ? "cancel" : "plus"
+                tip: tk.v.adding ? "Put the form away" : "Connect another tracker account"
+                onClicked: tk.call({ do: "add" })
+            }
             Repeater {
                 model: (tk.v.accounts || []).length > 1 ? tk.v.accounts : []
                 delegate: DockChip {

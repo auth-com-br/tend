@@ -42,19 +42,73 @@ Item {
                 elide: Text.ElideRight
             }
         }
-        Text {
-            visible: !errs.v.connected
+        // Connecting a server, as the TUI's connect box does
+        // (internal/accounts): with none kept, or another asked for.
+        Column {
+            id: connectForm
+            visible: !errs.v.connected || !!errs.v.adding
             width: parent.width
-            text: "No error server is kept yet. Add one in tend — prefix+E opens its errors panel, which connects a GlitchTip or Sentry server and keeps its token in the keyring — then ⟳ here reads it."
-            color: theme.subtext
-            font.pixelSize: 12
-            wrapMode: Text.Wrap
+            spacing: 6
+            readonly property var c: errs.v.connect || ({})
+            Text {
+                width: parent.width
+                text: errs.v.connected ? "Another server" : "No GlitchTip or Sentry server is connected."
+                color: theme.text
+                font.pixelSize: 13
+                font.bold: true
+                wrapMode: Text.Wrap
+            }
+            Text {
+                width: parent.width
+                text: "Connect a server and an API token — in GlitchTip, Profile → Auth Tokens; in Sentry (https://sentry.io), User Settings → Personal Tokens — to see the errors your systems report and hand them to an agent to fix."
+                color: theme.subtext
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+            DockField { id: serverURL; width: parent.width; hint: "server: https://glitchtip.example.com"; text: "https://"; onAccepted: serverToken.forceActiveFocus() }
+            DockSecret { id: serverToken; width: parent.width; hint: "API token"; onAccepted: connectButton.clicked() }
+            Row {
+                spacing: 6
+                DockChip {
+                    id: connectButton
+                    label: connectForm.c.testing ? "trying the token…" : "connect"
+                    primary: true
+                    enabled: !connectForm.c.testing && serverToken.text.trim() !== ""
+                    onClicked: errs.call({ do: "connect", url: serverURL.text, token: serverToken.text })
+                }
+                DockChip {
+                    visible: !!errs.v.adding
+                    label: "cancel"
+                    onClicked: errs.call({ do: "add" })
+                }
+            }
+            Text {
+                visible: !!connectForm.c.error
+                width: parent.width
+                text: connectForm.c.error || ""
+                color: theme.red
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+            Text {
+                width: parent.width
+                text: "The token is tried first and kept only if the server takes it: in the system keyring when there is one, else in tend's settings file, readable by you alone."
+                color: theme.overlay0
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+            }
         }
         Flow {
             width: parent.width
             spacing: 4
             visible: !errs.v.open
             DockChip { icon: "refresh"; tip: "Read the errors again"; onClicked: errs.call({ do: "refresh" }) }
+            DockChip {
+                visible: !!errs.v.connected
+                icon: errs.v.adding ? "cancel" : "plus"
+                tip: errs.v.adding ? "Put the form away" : "Connect another GlitchTip or Sentry server"
+                onClicked: errs.call({ do: "add" })
+            }
             Repeater {
                 model: (errs.v.sources || []).length > 1 ? errs.v.sources : []
                 delegate: DockChip {

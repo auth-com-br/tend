@@ -31,7 +31,11 @@ type errorsTab struct {
 	// source is the server shown when it is not the one remembered: the
 	// one chosen here, or the one the project folder is tied to; want is
 	// the tied project, chosen once the server's projects are read.
-	source    string
+	source string
+	// adding is the form for another server open, and connect the form's
+	// state (connect.go).
+	adding    bool
+	connect   ConnectState
 	dir, root string
 	want      string
 	tokens    map[string]string
@@ -68,6 +72,9 @@ type ErrorsState struct {
 	Busy      bool        `json:"busy,omitempty"`
 	Message   string      `json:"message,omitempty"`
 	Agent     string      `json:"agent"`
+	// Adding is the form for another server open; Connect is the form's.
+	Adding  bool         `json:"adding,omitempty"`
+	Connect ConnectState `json:"connect"`
 }
 
 // ErrorRow is an error in the list.
@@ -152,6 +159,7 @@ func (s *Session) errorsStateLocked() *ErrorsState {
 		Connected: ok, Server: hostOf(src.URL), Source: at, Sources: []string{}, Scopes: []string{},
 		Scope: t.scope, Statuses: glitchtip.Statuses, Status: t.status, Query: t.query, Errors: []ErrorRow{},
 		Reading: t.reading, Busy: t.busy, Message: t.message, Agent: s.agentForLocked(t.pane),
+		Adding: t.adding, Connect: t.connect,
 	}
 	if t.root != "" {
 		st.Folder = filepath.Base(t.root)
@@ -326,6 +334,9 @@ type ErrorsAction struct {
 	// ID is the error's, as "error": dispatch reads "id" as a number.
 	ID     string `json:"error"`
 	Status string `json:"status"`
+	// URL and Token are a server to connect.
+	URL   string `json:"url"`
+	Token string `json:"token"`
 }
 
 // Errors does what the errors tab asks.
@@ -338,6 +349,16 @@ func (s *Session) Errors(a ErrorsAction) error {
 		return s.listErrors()
 	}
 	switch a.Do {
+	case "connect":
+		s.connectErrorServer(a.URL, a.Token)
+		return nil
+	case "add":
+		// The form for another server, over the list; again to put it away.
+		s.mu.Lock()
+		t.adding, t.connect = !t.adding, ConnectState{}
+		s.mu.Unlock()
+		s.stateChanged()
+		return nil
 	case "source":
 		sources := s.sourcesNow()
 		if a.Index < 0 || a.Index >= len(sources) {
