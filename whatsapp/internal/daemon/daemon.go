@@ -88,7 +88,32 @@ func (d *Daemon) serveConn(conn net.Conn) {
 	defer conn.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	r := bufio.NewReaderSize(conn, 1<<20)
+	// The connection is read apart from the calls, so that a caller who
+	// hangs up is seen at once and what it asked for is given up. Read only
+	// between calls, a link whose caller had gone — a window closed, a
+	// terminal tab shut, "give up" pressed — went on until the next code
+	// was due, up to a minute, refusing every other link meanwhile ("a link
+	// is already in progress"); the owner's daemon was found refusing them
+	// all, its last caller long gone.
+	lines := make(chan []byte)
+	go func() {
+		defer cancel()
+		defer close(lines)
+		r := bufio.NewReaderSize(conn, 1<<20)
+		for {
+			line, err := r.ReadBytes('\n')
+			if len(strings.TrimSpace(string(line))) > 0 {
+				select {
+				case lines <- line:
+				case <-ctx.Done():
+					return
+				}
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
 	var mu sync.Mutex
 	enc := json.NewEncoder(conn)
 	write := func(resp Response) error {
@@ -96,26 +121,20 @@ func (d *Daemon) serveConn(conn net.Conn) {
 		defer mu.Unlock()
 		return enc.Encode(resp)
 	}
-	for {
-		line, err := r.ReadBytes('\n')
-		if len(strings.TrimSpace(string(line))) > 0 {
-			var req Request
-			if jerr := json.Unmarshal(line, &req); jerr != nil {
-				_ = write(Response{Error: &ErrorBody{"parse_error", jerr.Error()}})
-			} else {
-				result, herr := d.Handle(ctx, req, func(ev LinkEvent) error {
-					return write(Response{ID: req.ID, Event: &ev})
-				})
-				resp := Response{ID: req.ID, Result: result}
-				if herr != nil {
-					resp = Response{ID: req.ID, Error: errorBody(herr)}
-				}
-				if write(resp) != nil {
-					return
-				}
-			}
+	for line := range lines {
+		var req Request
+		if jerr := json.Unmarshal(line, &req); jerr != nil {
+			_ = write(Response{Error: &ErrorBody{"parse_error", jerr.Error()}})
+			continue
 		}
-		if err != nil {
+		result, herr := d.Handle(ctx, req, func(ev LinkEvent) error {
+			return write(Response{ID: req.ID, Event: &ev})
+		})
+		resp := Response{ID: req.ID, Result: result}
+		if herr != nil {
+			resp = Response{ID: req.ID, Error: errorBody(herr)}
+		}
+		if write(resp) != nil {
 			return
 		}
 	}

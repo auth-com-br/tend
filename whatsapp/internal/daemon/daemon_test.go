@@ -1,8 +1,10 @@
 package daemon
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -22,6 +24,10 @@ type fakeConn struct {
 	sent      []sent
 	fail      error
 	linkCodes []string
+	// holdLink keeps a link going after its codes until it is given up,
+	// as WhatsApp's does between codes; linkEnded says when it was.
+	holdLink  bool
+	linkEnded chan error
 }
 
 type sent struct {
@@ -50,6 +56,11 @@ func (f *fakeConn) Link(ctx context.Context, phone string, report func(LinkEvent
 		if err := report(LinkEvent{Type: "code", Code: c, Timeout: 20}); err != nil {
 			return "", err
 		}
+	}
+	if f.holdLink {
+		<-ctx.Done()
+		f.linkEnded <- ctx.Err()
+		return "", ctx.Err()
 	}
 	return "5511000000000@s.whatsapp.net", nil
 }
@@ -286,5 +297,34 @@ func TestLinkStreamsItsCodes(t *testing.T) {
 	}
 	if len(codes) != 2 || codes[1] != "2@second" || r.JID == "" {
 		t.Fatalf("codes = %q, result = %+v", codes, r)
+	}
+}
+
+// TestALinkWhoseCallerHangsUpIsGivenUpAtOnce: a link whose caller has gone
+// — a window closed, a terminal tab shut, "give up" pressed — ends when the
+// caller hangs up, not when the next code is due. If it regresses, the
+// daemon refuses every link for up to a minute ("a link is already in
+// progress"), and the owner, linking again, gets nothing: their daemon was
+// found refusing them all.
+func TestALinkWhoseCallerHangsUpIsGivenUpAtOnce(t *testing.T) {
+	c, fc, _ := serving(t)
+	fc.linkCodes, fc.holdLink, fc.linkEnded = []string{"2@first"}, true, make(chan error, 1)
+
+	conn, err := net.Dial("unix", c.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Write([]byte(`{"id":"1","method":"link","params":{"phone":""}}` + "\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bufio.NewReader(conn).ReadBytes('\n'); err != nil {
+		t.Fatalf("the code: %v", err)
+	}
+	_ = conn.Close() // the caller gone, between codes
+
+	select {
+	case <-fc.linkEnded:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the link went on after its caller hung up")
 	}
 }
