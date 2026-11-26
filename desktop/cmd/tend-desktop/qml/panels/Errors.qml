@@ -54,13 +54,15 @@ Item {
             width: parent.width
             spacing: 4
             visible: !errs.v.open
-            DockChip { label: "⟳"; onClicked: errs.call({ do: "refresh" }) }
+            DockChip { icon: "refresh"; tip: "Read the errors again"; onClicked: errs.call({ do: "refresh" }) }
             Repeater {
                 model: (errs.v.sources || []).length > 1 ? errs.v.sources : []
                 delegate: DockChip {
                     required property var modelData
                     required property int index
                     label: modelData
+                    icon: "remote"
+                    tip: "The errors of " + modelData
                     chosen: errs.v.source === index
                     onClicked: errs.call({ do: "source", index: index })
                 }
@@ -76,6 +78,8 @@ Item {
                     required property var modelData
                     required property int index
                     label: modelData
+                    icon: modelData === "resolved" ? "closed" : modelData === "ignored" ? "ignore" : "issue"
+                    tip: "The " + modelData + " errors"
                     chosen: errs.v.status === index
                     onClicked: errs.call({ do: "status", index: index })
                 }
@@ -91,6 +95,8 @@ Item {
                     required property var modelData
                     required property int index
                     label: modelData
+                    icon: index === 0 ? "list" : "repo"
+                    tip: index === 0 ? "Every project" : "Only " + modelData
                     chosen: errs.v.scope === index
                     onClicked: errs.call({ do: "scope", index: index })
                 }
@@ -176,7 +182,7 @@ Item {
             width: parent.width
             spacing: 8
             readonly property var e: errs.v.open || ({ exceptions: [], tags: [], crumbs: [] })
-            DockChip { label: "← back"; onClicked: errs.call({ do: "back" }) }
+            DockChip { label: "back"; icon: "back"; tip: "Back to the list"; onClicked: errs.call({ do: "back" }) }
             Text {
                 width: parent.width
                 text: col.e.shortId + " " + (col.e.title || "")
@@ -196,13 +202,17 @@ Item {
             Flow {
                 width: parent.width
                 spacing: 4
-                DockChip { label: "✦ fix in a worktree (" + (errs.v.agent || "claude") + ")"; primary: true; onClicked: errs.call({ do: "worktree" }) }
-                DockChip { label: "type into the pane"; onClicked: errs.call({ do: "fix" }) }
-                DockChip { label: "to the context"; onClicked: errs.call({ do: "context" }) }
-                DockChip { visible: col.e.status !== "resolved"; label: "resolve"; onClicked: errs.call({ do: "set", status: "resolved" }) }
-                DockChip { visible: col.e.status !== "ignored"; label: "ignore"; onClicked: errs.call({ do: "set", status: "ignored" }) }
-                DockChip { visible: col.e.status !== "unresolved"; label: "unresolve"; onClicked: errs.call({ do: "set", status: "unresolved" }) }
-                DockChip { label: "in browser ↗"; onClicked: Qt.openUrlExternally(col.e.url) }
+                DockChip {
+                    label: "fix in a worktree (" + (errs.v.agent || "claude") + ")"; icon: "agent"; primary: true
+                    tip: "Make a worktree on a branch for this error and start " + (errs.v.agent || "claude") + " there with it"
+                    onClicked: errs.call({ do: "worktree" })
+                }
+                DockChip { label: "type into the pane"; icon: "type"; tip: "Type the error into the pane in focus, for you to send"; onClicked: errs.call({ do: "fix" }) }
+                DockChip { label: "to the context"; icon: "context"; tip: "Keep it in the context buffer, to hand an agent later"; onClicked: errs.call({ do: "context" }) }
+                DockChip { visible: col.e.status !== "resolved"; label: "resolve"; icon: "closed"; tip: "Mark it resolved"; onClicked: errs.call({ do: "set", status: "resolved" }) }
+                DockChip { visible: col.e.status !== "ignored"; label: "ignore"; icon: "ignore"; tip: "Ignore it: it is no longer listed as unresolved"; onClicked: errs.call({ do: "set", status: "ignored" }) }
+                DockChip { visible: col.e.status !== "unresolved"; label: "unresolve"; icon: "issue"; tip: "Mark it unresolved again"; onClicked: errs.call({ do: "set", status: "unresolved" }) }
+                DockChip { label: "in browser"; icon: "external"; tip: "Open it in your browser"; onClicked: Qt.openUrlExternally(col.e.url) }
             }
             Text {
                 visible: !!col.e.request

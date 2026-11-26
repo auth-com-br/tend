@@ -48,13 +48,15 @@ Item {
             visible: !tk.v.open
             width: parent.width
             spacing: 4
-            DockChip { label: "⟳"; onClicked: tk.call({ do: "refresh" }) }
+            DockChip { icon: "refresh"; tip: "Read the tickets again"; onClicked: tk.call({ do: "refresh" }) }
             Repeater {
                 model: (tk.v.accounts || []).length > 1 ? tk.v.accounts : []
                 delegate: DockChip {
                     required property var modelData
                     required property int index
                     label: modelData
+                    icon: "remote"
+                    tip: "The tickets of " + modelData
                     chosen: tk.v.active === index
                     onClicked: tk.call({ do: "source", index: index })
                 }
@@ -70,6 +72,7 @@ Item {
                     required property var modelData
                     required property int index
                     label: modelData
+                    tip: "Only the tickets " + modelData
                     chosen: tk.v.filter === index
                     onClicked: tk.call({ do: "filter", index: index })
                 }
@@ -85,6 +88,8 @@ Item {
                     required property var modelData
                     required property int index
                     label: modelData
+                    icon: index === 0 ? "list" : "repo"
+                    tip: index === 0 ? "Every team and project" : "Only " + modelData
                     chosen: tk.v.scope === index
                     onClicked: tk.call({ do: "scope", index: index })
                 }
@@ -167,7 +172,7 @@ Item {
             width: parent.width
             spacing: 8
             readonly property var d: tk.v.open || ({ comments: [] })
-            DockChip { label: "← back"; onClicked: { tk.commenting = false; tk.call({ do: "back" }) } }
+            DockChip { label: "back"; icon: "back"; tip: "Back to the list"; onClicked: { tk.commenting = false; tk.call({ do: "back" }) } }
             Text {
                 width: parent.width
                 text: col.d.key + " " + (col.d.title || "")
@@ -186,11 +191,19 @@ Item {
             Flow {
                 width: parent.width
                 spacing: 4
-                DockChip { label: "✦ work on it (" + (tk.v.agent || "claude") + ")"; primary: true; onClicked: tk.call({ do: "worktree" }) }
-                DockChip { label: "type into the pane"; onClicked: tk.call({ do: "fix" }) }
-                DockChip { label: tk.commenting ? "cancel" : "comment"; onClicked: tk.commenting = !tk.commenting }
-                DockChip { visible: !col.d.done; label: "mark done"; onClicked: tk.call({ do: "done" }) }
-                DockChip { visible: !!col.d.url; label: "in browser ↗"; onClicked: Qt.openUrlExternally(col.d.url) }
+                DockChip {
+                    label: "work on it (" + (tk.v.agent || "claude") + ")"; icon: "agent"; primary: true
+                    tip: "Make a worktree on a branch for this ticket and start " + (tk.v.agent || "claude") + " there with it"
+                    onClicked: tk.call({ do: "worktree" })
+                }
+                DockChip { label: "type into the pane"; icon: "type"; tip: "Type the ticket into the pane in focus, for you to send"; onClicked: tk.call({ do: "fix" }) }
+                DockChip {
+                    label: tk.commenting ? "cancel" : "comment"; icon: tk.commenting ? "cancel" : "comment"
+                    tip: tk.commenting ? "Drop the comment" : "Write a comment on it"
+                    onClicked: tk.commenting = !tk.commenting
+                }
+                DockChip { visible: !col.d.done; label: "mark done"; icon: "closed"; tip: "Mark the ticket done on the tracker"; onClicked: tk.call({ do: "done" }) }
+                DockChip { visible: !!col.d.url; label: "in browser"; icon: "external"; tip: "Open it in your browser"; onClicked: Qt.openUrlExternally(col.d.url) }
             }
             Column {
                 visible: tk.commenting

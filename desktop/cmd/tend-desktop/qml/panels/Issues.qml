@@ -13,6 +13,30 @@ Item {
     property bool composing: false
     property bool commenting: false
     property string asking: ""   // close, merge: the question a button asked
+    // A filter's icon and what it lists, by the name Go gives it
+    // (internal/github: Filter and PRFilterName).
+    function filterIcon(f) {
+        switch (f) {
+        case "open": return v.pullRequests ? "pr" : "issue"
+        case "assigned to me": case "mine": return "person"
+        case "created by me": return "pencil"
+        case "needs my review": return "eye"
+        case "closed": return "closed"
+        }
+        return ""
+    }
+    function filterTip(f) {
+        var what = v.pullRequests ? "pull requests" : "issues"
+        switch (f) {
+        case "open": return "The open " + what
+        case "assigned to me": return "Open issues assigned to you"
+        case "mine": return "Open pull requests you opened"
+        case "created by me": return "Open issues you opened"
+        case "needs my review": return "Open pull requests waiting for your review"
+        case "closed": return "The closed " + what
+        }
+        return ""
+    }
     function call(args) { Bridge.call("issues", args) }
     function checks(p) {
         var out = []
@@ -56,12 +80,20 @@ Item {
         Row {
             visible: !issues.detail
             spacing: 4
-            DockChip { label: "issues"; chosen: !issues.v.pullRequests; onClicked: issues.call({ do: "mode", pullRequests: false }) }
-            DockChip { label: "pull requests"; chosen: !!issues.v.pullRequests; onClicked: issues.call({ do: "mode", pullRequests: true }) }
-            DockChip { label: "⟳"; onClicked: issues.call({ do: "refresh" }) }
+            DockChip {
+                label: "issues"; icon: "issue"; tip: "List the repository's issues"
+                chosen: !issues.v.pullRequests; onClicked: issues.call({ do: "mode", pullRequests: false })
+            }
+            DockChip {
+                label: "pull requests"; icon: "pr"; tip: "List the repository's pull requests"
+                chosen: !!issues.v.pullRequests; onClicked: issues.call({ do: "mode", pullRequests: true })
+            }
+            DockChip { icon: "refresh"; tip: "Read the list again from the forge"; onClicked: issues.call({ do: "refresh" }) }
             DockChip {
                 visible: !issues.v.pullRequests
-                label: issues.composing ? "cancel" : "+ new"
+                label: issues.composing ? "cancel" : "new"
+                icon: issues.composing ? "cancel" : "plus"
+                tip: issues.composing ? "Drop the new issue" : "File a new issue in this repository"
                 onClicked: issues.composing = !issues.composing
             }
         }
@@ -75,6 +107,8 @@ Item {
                     required property var modelData
                     required property int index
                     label: modelData
+                    icon: issues.filterIcon(modelData)
+                    tip: issues.filterTip(modelData)
                     chosen: issues.v.filter === index
                     onClicked: issues.call({ do: "filter", filter: index })
                 }
@@ -90,6 +124,8 @@ Item {
                 delegate: DockChip {
                     required property var modelData
                     label: modelData.name
+                    icon: modelData.slug ? "repo" : "list"
+                    tip: modelData.slug ? "Only " + modelData.slug : "Every repository in this folder"
                     chosen: issues.v.scope === modelData.slug
                     onClicked: issues.call({ do: "scope", repo: modelData.slug })
                 }
@@ -105,6 +141,8 @@ Item {
                 delegate: DockChip {
                     required property var modelData
                     label: modelData
+                    icon: "remote"
+                    tip: "The issues of the remote " + modelData
                     chosen: issues.v.remote === modelData
                     onClicked: issues.call({ do: "remote", remote: modelData })
                 }
@@ -216,7 +254,7 @@ Item {
             spacing: 8
             readonly property var d: issues.v.pr || issues.v.issue || ({})
             readonly property bool isPR: !!issues.v.pr
-            DockChip { label: "← back"; onClicked: issues.call({ do: "back" }) }
+            DockChip { label: "back"; icon: "back"; tip: "Back to the list"; onClicked: issues.call({ do: "back" }) }
             Text {
                 width: parent.width
                 text: "#" + detailCol.d.number + " " + (detailCol.d.title || "")
@@ -244,44 +282,56 @@ Item {
                 spacing: 4
                 DockChip {
                     visible: !detailCol.isPR
-                    label: "✦ work on it (" + (issues.v.agent || "claude") + ")"
+                    label: "work on it (" + (issues.v.agent || "claude") + ")"
+                    icon: "agent"
+                    tip: "Make a worktree on a branch for this issue and start " + (issues.v.agent || "claude") + " there with it"
                     primary: true
                     onClicked: issues.call({ do: "work" })
                 }
-                DockChip { label: issues.commenting ? "cancel" : "comment"; onClicked: issues.commenting = !issues.commenting }
+                DockChip {
+                    label: issues.commenting ? "cancel" : "comment"; icon: issues.commenting ? "cancel" : "comment"
+                    tip: issues.commenting ? "Drop the comment" : "Write a comment on it"
+                    onClicked: issues.commenting = !issues.commenting
+                }
                 DockChip {
                     visible: !detailCol.isPR && detailCol.d.state === "open"
-                    label: "close…"
+                    label: "close…"; icon: "closed"; tip: "Close it, as completed or as not planned"
                     chosen: issues.asking === "close"
                     onClicked: issues.asking = issues.asking === "close" ? "" : "close"
                 }
                 DockChip {
                     visible: !detailCol.isPR && detailCol.d.state === "closed"
-                    label: "reopen"
+                    label: "reopen"; icon: "issue"; tip: "Open it again"
                     onClicked: issues.call({ do: "state", state: "open" })
                 }
                 DockChip {
                     visible: detailCol.isPR && detailCol.d.state === "open"
-                    label: "merge…"
+                    label: "merge…"; icon: "merge"; tip: "Merge it: squash, merge or rebase"
                     chosen: issues.asking === "merge"
                     onClicked: issues.asking = issues.asking === "merge" ? "" : "merge"
                 }
                 DockChip {
                     visible: detailCol.isPR && detailCol.d.state === "open" && !!detailCol.d.draft
-                    label: "ready for review"
+                    label: "ready for review"; icon: "eye"; tip: "Take it out of draft and ask for reviews"
                     onClicked: issues.call({ do: "pr", action: "ready" })
                 }
                 DockChip {
                     visible: detailCol.isPR && (detailCol.d.state === "open" || detailCol.d.state === "closed")
                     label: detailCol.d.state === "open" ? "close…" : "reopen"
+                    icon: detailCol.d.state === "open" ? "closed" : "pr"
+                    tip: detailCol.d.state === "open" ? "Close it without merging" : "Open it again"
                     chosen: issues.asking === "closepr"
                     onClicked: {
                         if (detailCol.d.state === "open") issues.asking = issues.asking === "closepr" ? "" : "closepr"
                         else issues.call({ do: "pr", action: "reopen" })
                     }
                 }
-                DockChip { visible: detailCol.isPR; label: "go to its worktree"; onClicked: issues.call({ do: "worktree" }) }
-                DockChip { label: "in browser ↗"; onClicked: Qt.openUrlExternally(detailCol.d.url) }
+                DockChip {
+                    visible: detailCol.isPR; label: "its worktree"; icon: "branch"
+                    tip: "Go to the space of the worktree on its branch, making it if there is none"
+                    onClicked: issues.call({ do: "worktree" })
+                }
+                DockChip { label: "in browser"; icon: "external"; tip: "Open it on the forge, in your browser"; onClicked: Qt.openUrlExternally(detailCol.d.url) }
             }
             // The question a button asked, answered here, as the TUI asks
             // before closing or merging.
@@ -320,7 +370,7 @@ Item {
                         onClicked: { issues.asking = ""; issues.call({ do: "pr", action: "merge", method: modelData }) }
                     }
                 }
-                DockChip { label: "cancel"; onClicked: issues.asking = "" }
+                DockChip { label: "cancel"; icon: "cancel"; onClicked: issues.asking = "" }
             }
             Column {
                 visible: issues.commenting
