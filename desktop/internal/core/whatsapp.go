@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -211,8 +212,12 @@ type WhatsAppState struct {
 
 // WAChatRow is a chat in the list.
 type WAChatRow struct {
-	JID      string `json:"jid"`
-	Name     string `json:"name"`
+	JID  string `json:"jid"`
+	Name string `json:"name"`
+	// Named is a name kept for it, WhatsApp's or the owner's; Number its
+	// number, said beside a name.
+	Named    bool   `json:"named,omitempty"`
+	Number   string `json:"number,omitempty"`
 	Last     string `json:"last,omitempty"`
 	LastText string `json:"lastText,omitempty"`
 	Count    int    `json:"count"`
@@ -256,9 +261,12 @@ func waStamp(t time.Time) string {
 func waChatRow(c waChat) WAChatRow {
 	name := c.Name
 	if name == "" {
-		name = c.JID
+		// A customer the phone has no contact for, and who set no push
+		// name: their number, which the owner can name (chats.label).
+		name = waNumber(c.JID)
 	}
-	return WAChatRow{JID: c.JID, Name: name, Last: waStamp(c.LastAt), LastText: c.LastText, Count: c.Messages}
+	return WAChatRow{JID: c.JID, Name: name, Named: c.Name != "", Number: waNumber(c.JID),
+		Last: waStamp(c.LastAt), LastText: c.LastText, Count: c.Messages}
 }
 
 func waMessageRow(m waMessage) WAMessageRow {
@@ -301,7 +309,14 @@ func (s *Session) whatsAppStateLocked() *WhatsAppState {
 		row := waChatRow(*w.open)
 		st.Open = &row
 		for _, m := range w.messages {
-			st.Messages = append(st.Messages, waMessageRow(m))
+			mr := waMessageRow(m)
+			// A one-to-one chat's other side is called by the chat's
+			// name — the owner's for it, when they gave one — not by the
+			// push name the customer chose for themselves.
+			if !m.FromMe && strings.HasSuffix(w.open.JID, "@s.whatsapp.net") && w.open.Name != "" {
+				mr.From = w.open.Name
+			}
+			st.Messages = append(st.Messages, mr)
 		}
 	}
 	if w.query != "" {
@@ -528,6 +543,8 @@ func (s *Session) WhatsApp(a WhatsAppAction) error {
 			_ = waCall(ctx, "replies.reject", map[string]any{"id": shown.ID, "reason": "not sent"}, nil)
 			err = s.loadWhatsApp()
 		}
+	case "label":
+		err = s.labelWhatsApp(ctx, a.Chat, a.Text)
 	case "write":
 		err = s.writeWhatsApp(ctx, a.Chat, a.Text)
 	case "unlink":

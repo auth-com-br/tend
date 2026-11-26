@@ -23,6 +23,8 @@ type fakeDaemon struct {
 	replies  map[int64]map[string]any
 	approved []int64
 	rejected []int64
+	// label is the owner's name for the one chat, once given.
+	label string
 	// unlinked is each unlink asked, by whether it was to forget.
 	unlinked []bool
 	// holdLink, when set, holds the link's answer after its code until it
@@ -78,6 +80,7 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 			Text   string `json:"text"`
 			By     string `json:"by"`
 			Forget bool   `json:"forget"`
+			Name   string `json:"name"`
 		} `json:"params"`
 	}
 	_ = json.Unmarshal(line, &req)
@@ -98,7 +101,11 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 	d.mu.Lock()
 	var result any
 	var fail map[string]string
-	chat := map[string]any{"jid": "5511999@s.whatsapp.net", "name": "Maria", "last_at": at, "last_text": "is my order coming?", "messages": 2}
+	name := "Maria"
+	if d.label != "" {
+		name = d.label
+	}
+	chat := map[string]any{"jid": "5511999@s.whatsapp.net", "name": name, "last_at": at, "last_text": "is my order coming?", "messages": 2}
 	msgs := []map[string]any{
 		{"chat": "5511999@s.whatsapp.net", "id": "m1", "sender": "5511999@s.whatsapp.net", "sender_name": "Maria", "at": at, "kind": "text", "text": "hello"},
 		{"chat": "5511999@s.whatsapp.net", "id": "m2", "sender": "5511999@s.whatsapp.net", "sender_name": "Maria", "at": at, "kind": "text", "text": "is my order coming?"},
@@ -154,6 +161,10 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 			"by": req.Params.By, "state": "pending", "created_at": at}
 		d.replies[id] = r
 		result = map[string]any{"reply": r}
+	case "chats.label":
+		d.label = req.Params.Name
+		chat["name"] = req.Params.Name
+		result = map[string]any{"chat": chat}
 	case "unlink":
 		d.unlinked = append(d.unlinked, req.Params.Forget)
 		result = map[string]any{}
@@ -408,5 +419,46 @@ func TestDisconnectingAsksTheDaemonToUnlink(t *testing.T) {
 	d.mu.Unlock()
 	if len(got) != 2 || got[0] || !got[1] {
 		t.Errorf("unlinked: %v, want [false true]", got)
+	}
+}
+
+// TestTheOwnerNamesAChat: a chat is named from the tab, through the
+// daemon's chats.label, and the name is the chat's in the list, the chat
+// open and its messages from the other side — not the push name the
+// customer chose. If it regresses, a customer the phone has no contact for
+// stays a bare number in the window.
+func TestTheOwnerNamesAChat(t *testing.T) {
+	s := openTest(t)
+	startFakeDaemon(t)
+	s.ToggleDock("whatsapp")
+	waitFor(t, "the tab", func() bool { st := waState(s); return st != nil && len(st.Chats) == 1 })
+	maria := "5511999@s.whatsapp.net"
+	if err := s.WhatsApp(WhatsAppAction{Do: "chat", Chat: maria}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.WhatsApp(WhatsAppAction{Do: "label", Chat: maria, Text: "  Maria (loja do centro)  "}); err != nil {
+		t.Fatal(err)
+	}
+	st := waState(s)
+	if st.Chats[0].Name != "Maria (loja do centro)" || st.Open == nil || st.Open.Name != "Maria (loja do centro)" {
+		t.Errorf("after naming: list %q, open %+v", st.Chats[0].Name, st.Open)
+	}
+	for _, m := range st.Messages {
+		if !m.FromMe && m.From != "Maria (loja do centro)" {
+			t.Errorf("a message from the other side says %q", m.From)
+		}
+	}
+}
+
+// TestAChatWithNoNameIsItsNumber: a chat with no name kept is shown by its
+// number, marked as not named, rather than by its JID. If it regresses, an
+// unnamed customer reads as "5544…@s.whatsapp.net".
+func TestAChatWithNoNameIsItsNumber(t *testing.T) {
+	r := waChatRow(waChat{JID: "554499998888@s.whatsapp.net"})
+	if r.Name != "+554499998888" || r.Named {
+		t.Errorf("an unnamed chat is %+v", r)
+	}
+	if r := waChatRow(waChat{JID: "554499998888@s.whatsapp.net", Name: "Rosa"}); r.Name != "Rosa" || !r.Named || r.Number != "+554499998888" {
+		t.Errorf("a named chat is %+v", r)
 	}
 }

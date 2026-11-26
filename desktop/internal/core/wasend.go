@@ -57,3 +57,26 @@ func (s *Session) unlinkWhatsApp(ctx context.Context, forget bool) (string, erro
 	}
 	return fmt.Sprintf("unlinked: the conversations stay on this machine (%s)", "tend whatsapp unlink -forget erases them"), nil
 }
+
+// labelWhatsApp gives a chat the owner's name for it — a customer the
+// phone has no contact for is otherwise a bare number — or, with an empty
+// name, takes it away. It is the daemon's (chats.label): the agents find
+// the chat by it too.
+func (s *Session) labelWhatsApp(ctx context.Context, chat, name string) error {
+	if chat == "" {
+		return errors.New("no chat to name")
+	}
+	var res struct {
+		Chat waChat `json:"chat"`
+	}
+	if err := waCall(ctx, "chats.label", map[string]any{"chat": chat, "name": strings.TrimSpace(name)}, &res); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	if s.wa.open != nil && s.wa.open.JID == chat {
+		c := res.Chat
+		s.wa.open = &c
+	}
+	s.mu.Unlock()
+	return s.loadWhatsApp()
+}

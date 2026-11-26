@@ -426,12 +426,76 @@ Item {
             spacing: 8
             Text {
                 text: "← " + (wa.s && wa.s.open ? wa.s.open.name : "")
-                visible: !!(wa.s && wa.s.open)
+                visible: !!(wa.s && wa.s.open) && !naming.visible
                 textFormat: Text.PlainText
                 color: theme.accent
                 font.pixelSize: 13
                 font.bold: true
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: wa.act({ do: "back" }) }
+            }
+            // The owner's name for the chat: a customer the phone has no
+            // contact for is a bare number otherwise. Kept by the daemon
+            // over WhatsApp's names, and the agents find the chat by it.
+            Text {
+                visible: !!(wa.s && wa.s.open) && !naming.visible
+                anchors.verticalCenter: parent.verticalCenter
+                text: wa.s && wa.s.open && !wa.s.open.named ? "✎ give a name" : "✎ rename"
+                color: nameArea.containsMouse ? theme.text : theme.overlay0
+                font.pixelSize: 11
+                MouseArea {
+                    id: nameArea
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        nameInput.text = wa.s.open.named ? wa.s.open.name : ""
+                        naming.visible = true
+                        nameInput.forceActiveFocus()
+                    }
+                }
+            }
+            Rectangle {
+                id: naming
+                visible: false
+                width: head.width - 90
+                height: 28
+                radius: 6
+                color: theme.base
+                border.color: nameInput.activeFocus ? theme.accent : theme.surface1
+                TextInput {
+                    id: nameInput
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    color: theme.text
+                    font.pixelSize: 13
+                    selectByMouse: true
+                    clip: true
+                    onAccepted: { wa.act({ do: "label", chat: wa.s.open.jid, text: text }); naming.visible = false }
+                    Keys.onEscapePressed: naming.visible = false
+                }
+                Text {
+                    visible: nameInput.text === ""
+                    x: 7
+                    y: 6
+                    text: "a name for " + (wa.s && wa.s.open ? wa.s.open.number : "") + " — empty: WhatsApp's"
+                    color: theme.overlay0
+                    font.pixelSize: 12
+                }
+            }
+            Text {
+                visible: naming.visible
+                anchors.verticalCenter: parent.verticalCenter
+                text: "save"
+                color: theme.accent
+                font.pixelSize: 12
+                font.bold: true
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { wa.act({ do: "label", chat: wa.s.open.jid, text: nameInput.text }); naming.visible = false }
+                }
             }
             Text {
                 visible: !!(wa.s && !!wa.s.query && !wa.s.open)
@@ -485,9 +549,12 @@ Item {
                 x: 8
                 y: 6
                 width: parent.width - 70
+                // A chat with no name kept is its number, in italics: one
+                // to name, from the chat's header.
                 text: c.name
                 textFormat: Text.PlainText
-                color: theme.text
+                color: c.named ? theme.text : theme.subtext
+                font.italic: !c.named
                 font.pixelSize: 13
                 elide: Text.ElideRight
             }

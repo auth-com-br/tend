@@ -73,6 +73,12 @@ func (s *Session) ToggleDock(tab string) {
 	}
 	open := s.dock.tab
 	s.followSpaceLocked()
+	// Loading from the moment the tab is open, not from when the goroutine
+	// reading it starts: in between, the tab was shown as read, with what
+	// the last tab left — and a test waiting for it to be ready went on and
+	// found it loading (TestTheTabLinksWithItsOwnQRCodeOnlyOnceTheRiskIs-
+	// Accepted, one run in a few).
+	s.dock.loading = open != ""
 	s.mu.Unlock()
 	s.stateChanged()
 	if open != "" {
