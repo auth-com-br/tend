@@ -205,7 +205,12 @@ desktop-check: toolchain
 ## with the tend of the same version (core.FindTend looks beside itself first).
 desktop-install: desktop
 	@mkdir -p "$(INSTALL_DIR)"
-	cp desktop/bin/tend-desktop "$(INSTALL_DIR)/tend-desktop"
+	@# Copied beside it and renamed over it: a window open is the file in
+	@# use, which cp cannot write ("Text file busy"), and the install failed
+	@# whenever the window was open. A rename replaces it; the open window
+	@# goes on with the old one until it is opened again.
+	cp desktop/bin/tend-desktop "$(INSTALL_DIR)/.tend-desktop.new"
+	mv -f "$(INSTALL_DIR)/.tend-desktop.new" "$(INSTALL_DIR)/tend-desktop"
 	@echo "installed $(INSTALL_DIR)/tend-desktop ($(VERSION))"
 
 ## whatsapp: build tend-whatsapp, the owner's WhatsApp for the agents
@@ -226,7 +231,10 @@ whatsapp-check: toolchain
 ## looks for it first.
 whatsapp-install: whatsapp
 	@mkdir -p "$(INSTALL_DIR)"
-	cp whatsapp/bin/tend-whatsapp "$(INSTALL_DIR)/tend-whatsapp"
+	@# Renamed over it, as desktop-install: the daemon running is the file
+	@# in use.
+	cp whatsapp/bin/tend-whatsapp "$(INSTALL_DIR)/.tend-whatsapp.new"
+	mv -f "$(INSTALL_DIR)/.tend-whatsapp.new" "$(INSTALL_DIR)/tend-whatsapp"
 	@echo "installed $(INSTALL_DIR)/tend-whatsapp ($(VERSION))"
 
 ## deb: the Debian packages of the three programs, for this machine's
