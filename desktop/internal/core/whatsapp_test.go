@@ -23,6 +23,9 @@ type fakeDaemon struct {
 	replies  map[int64]map[string]any
 	approved []int64
 	rejected []int64
+	// holdLink, when set, holds the link's answer after its code until it
+	// is closed: the owner scanning.
+	holdLink chan struct{}
 }
 
 func startFakeDaemon(t *testing.T) *fakeDaemon {
@@ -73,6 +76,20 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 		} `json:"params"`
 	}
 	_ = json.Unmarshal(line, &req)
+	if req.Method == "link" {
+		// An event per code, then the number linked, as the daemon's link
+		// answers. The code is a stand-in's, not WhatsApp's.
+		enc := json.NewEncoder(conn)
+		_ = enc.Encode(map[string]any{"id": req.ID, "event": map[string]any{"type": "code", "code": "2@stand-in-code,not-whatsapps", "timeout_seconds": 60}})
+		d.mu.Lock()
+		hold := d.holdLink
+		d.mu.Unlock()
+		if hold != nil {
+			<-hold
+		}
+		_ = enc.Encode(map[string]any{"id": req.ID, "result": map[string]any{"jid": "5511888:3@s.whatsapp.net"}})
+		return
+	}
 	d.mu.Lock()
 	var result any
 	var fail map[string]string
@@ -249,8 +266,8 @@ func TestARejectedReplyLeavesTheList(t *testing.T) {
 }
 
 // TestWithoutADaemonTheTabSaysSoAndLinksInATab: with no daemon answering
-// the tab is not an error but a state, and linking opens `tend whatsapp
-// link` in a tab of the session, where its QR code can be shown. If it
+// the tab is not an error but a state, and linking the terminal's way opens
+// `tend whatsapp link` in a tab of the session. If it
 // regresses, the tab shows a socket error to somebody who has not set
 // WhatsApp up yet, or linking has nowhere to show its code.
 func TestWithoutADaemonTheTabSaysSoAndLinksInATab(t *testing.T) {
@@ -260,7 +277,7 @@ func TestWithoutADaemonTheTabSaysSoAndLinksInATab(t *testing.T) {
 	if st := s.State(); st.Dock.Error != "" || st.Dock.WhatsApp.Running {
 		t.Errorf("with no daemon the tab is %+v, error %q", st.Dock.WhatsApp, st.Dock.Error)
 	}
-	if err := s.WhatsApp(WhatsAppAction{Do: "link"}); err != nil {
+	if err := s.WhatsApp(WhatsAppAction{Do: "link-terminal"}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the link tab", func() bool {
@@ -271,4 +288,43 @@ func TestWithoutADaemonTheTabSaysSoAndLinksInATab(t *testing.T) {
 		}
 		return false
 	})
+}
+
+// TestTheTabLinksWithItsOwnQRCodeOnlyOnceTheRiskIsAccepted: linking from
+// the tab asks nothing of the daemon until the owner has accepted the
+// warning there; accepted, the daemon's code is drawn in the tab as a QR
+// code (the terminal's, sixty columns of blocks, wrapped in a narrow pane
+// and could not be read, as the owner found), and the number linked ends
+// it. If it regresses, a number is linked behind the owner's back, or the
+// code cannot be scanned.
+func TestTheTabLinksWithItsOwnQRCodeOnlyOnceTheRiskIsAccepted(t *testing.T) {
+	s := openTest(t) // first: its runtime directory is where the socket goes
+	d := startFakeDaemon(t)
+	d.mu.Lock()
+	d.holdLink = make(chan struct{})
+	d.mu.Unlock()
+	s.ToggleDock("whatsapp")
+	waitFor(t, "the tab", func() bool { return waState(s) != nil })
+
+	if err := s.WhatsApp(WhatsAppAction{Do: "link"}); err == nil {
+		t.Fatal("a link was asked for without the risk accepted")
+	}
+	if waState(s).Link != nil {
+		t.Fatal("a link began without the risk accepted")
+	}
+
+	if err := s.WhatsApp(WhatsAppAction{Do: "link", Accept: true}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the QR code in the tab", func() bool {
+		l := waState(s).Link
+		return l != nil && l.Size > 0 && len(l.QR) == l.Size && len(l.QR[0]) == l.Size
+	})
+	want, size, _ := qrRows("2@stand-in-code,not-whatsapps")
+	if got := waState(s).Link; got.Size != size || got.QR[0] != want[0] || got.Timeout != 60 {
+		t.Errorf("the code drawn is not the daemon's: %d×%d, %ds", got.Size, len(got.QR), got.Timeout)
+	}
+
+	close(d.holdLink) // scanned
+	waitFor(t, "the link ended", func() bool { return waState(s).Link == nil })
 }

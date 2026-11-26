@@ -5,6 +5,7 @@ go 1.27.1
 require (
 	github.com/auth-com-br/tend v0.0.0
 	github.com/mappu/miqt v0.15.0
+	rsc.io/qr v0.2.0
 )
 
 require (

@@ -183,6 +183,9 @@ type waTab struct {
 	// events to subscribe to, and a reply an agent proposes should appear
 	// without the owner pressing anything.
 	polling atomic.Bool
+	// link is a link under way, and linkCancel gives it up (walink.go).
+	link       *WALinkState
+	linkCancel context.CancelFunc
 }
 
 // WhatsAppState is the tab as QML draws it.
@@ -202,6 +205,8 @@ type WhatsAppState struct {
 	Replies  []WAReplyRow   `json:"replies"`
 	Confirm  *WAReplyRow    `json:"confirm,omitempty"`
 	Busy     bool           `json:"busy,omitempty"`
+	// Link is a link under way (walink.go).
+	Link *WALinkState `json:"link,omitempty"`
 }
 
 // WAChatRow is a chat in the list.
@@ -281,6 +286,10 @@ func (s *Session) whatsAppStateLocked() *WhatsAppState {
 		Running: w.running, Linked: w.status.Linked, Connected: w.status.Connected,
 		Number: waNumber(w.status.JID), Name: w.status.Name, Query: w.query, Busy: w.busy,
 		Chats: []WAChatRow{}, Replies: []WAReplyRow{},
+	}
+	if w.link != nil {
+		l := *w.link
+		st.Link = &l
 	}
 	if w.running && w.status.Linked {
 		st.Kept = fmt.Sprintf("%d chats, %d messages kept on this machine", w.status.Chats, w.status.Messages)
@@ -433,6 +442,10 @@ type WhatsAppAction struct {
 	Query string `json:"query"`
 	ID    int64  `json:"id"`
 	Text  string `json:"text"`
+	// Accept is the owner having accepted the link's warning in the tab,
+	// and Phone the number to link by code instead of a QR code.
+	Accept bool   `json:"accept"`
+	Phone  string `json:"phone"`
 }
 
 // WhatsApp does what the tab asks.
@@ -456,6 +469,11 @@ func (s *Session) WhatsApp(a WhatsAppAction) error {
 			err = s.loadWhatsApp()
 		}
 	case "link":
+		err = s.startWALink(a.Phone, a.Accept)
+	case "link-cancel":
+		s.stopWALink()
+	case "link-terminal":
+		// The terminal's way, still there for a pane wide enough for it.
 		err = s.openLinkTab()
 	case "chat":
 		err = s.readChat(ctx, a.Chat)

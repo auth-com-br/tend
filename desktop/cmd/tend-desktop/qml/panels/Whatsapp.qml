@@ -59,29 +59,186 @@ Item {
                   (wa.s.kept ? "\n" + wa.s.kept : "")
         }
 
-        // Not running, or not linked: what to do about it.
+        // Not running, or not linked: linking, in the tab itself
+        // (core/walink.go). The warning is `tend whatsapp link`'s, and
+        // nothing is linked until the owner accepts it here.
         Column {
+            id: linking
             visible: !!wa.s && !wa.linked
             width: parent.width
             spacing: 8
-            Text {
-                width: parent.width
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
-                color: theme.overlay0
-                text: "Linking adds this machine to your number as a companion device, as WhatsApp Web does: "
-                      + "a QR code to scan with the phone, shown in a terminal. It is against WhatsApp's terms, "
-                      + "and the number can be banned for it. The conversations stay on this machine; the agents "
-                      + "read them and propose replies, and only you send."
+            readonly property var l: (wa.s && wa.s.link) || null
+            property bool accepted: false
+            property bool byPhone: false
+
+            Button {
+                visible: !!wa.s && !wa.s.running
+                label: wa.s && wa.s.busy ? "starting…" : "start tend-whatsapp"
+                onClicked: wa.act({ do: "start" })
             }
-            Row {
-                spacing: 8
-                Button { label: "link in a new tab"; primary: true; onClicked: wa.act({ do: "link" }) }
-                Button {
-                    visible: !!wa.s && !wa.s.running
-                    label: wa.s && wa.s.busy ? "starting…" : "start the daemon"
-                    onClicked: wa.act({ do: "start" })
+
+            // The warning, before anything is asked of WhatsApp.
+            Rectangle {
+                visible: !!wa.s && wa.s.running && !linking.l
+                width: parent.width
+                height: warn.implicitHeight + 20
+                radius: 7
+                color: Qt.rgba(theme.red.r, theme.red.g, theme.red.b, 0.08)
+                border.width: 1
+                border.color: Qt.rgba(theme.red.r, theme.red.g, theme.red.b, 0.4)
+                Column {
+                    id: warn
+                    x: 10
+                    y: 10
+                    width: parent.width - 20
+                    spacing: 6
+                    Text { text: "Before linking"; color: theme.red; font.pixelSize: 13; font.bold: true }
+                    Repeater {
+                        model: [
+                            "tend links as a companion device, as WhatsApp Web does, through whatsmeow — a program WhatsApp did not write and does not allow. This is against WhatsApp's terms of service. WhatsApp can BAN THE NUMBER for it, without warning, and a banned number may not come back. Do not link a number you cannot afford to lose.",
+                            "The conversations are kept on this machine only, and are read by the AI agents you give the tools to. The agents send what they read to their providers (Anthropic, OpenAI, …) as part of their work.",
+                            "LGPD: these are conversations with your customers — personal data of theirs. Handing them to AI agents is processing that data; you are the controller, and are answerable for having a basis for it, telling your customers, and erasing it when asked (unlinking with -forget erases everything kept here).",
+                            "No reply is sent without your approval: the agents only propose."
+                        ]
+                        delegate: Text {
+                            required property var modelData
+                            width: warn.width
+                            text: "• " + modelData
+                            color: theme.text
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                    // Said by the owner, not assumed: the box starts empty.
+                    Row {
+                        spacing: 8
+                        Rectangle {
+                            width: 16
+                            height: 16
+                            radius: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: linking.accepted ? theme.red : "transparent"
+                            border.width: 1
+                            border.color: linking.accepted ? theme.red : theme.overlay0
+                            Text { anchors.centerIn: parent; visible: linking.accepted; text: "✓"; color: theme.base; font.pixelSize: 11; font.bold: true }
+                            MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: linking.accepted = !linking.accepted }
+                        }
+                        Text {
+                            width: warn.width - 24
+                            text: "I understand the number can be banned, and I answer for my customers' data"
+                            color: theme.text
+                            font.pixelSize: 11
+                            font.bold: true
+                            wrapMode: Text.Wrap
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: linking.accepted = !linking.accepted }
+                        }
+                    }
                 }
+            }
+            // How: a QR code, or a code typed on the phone.
+            Column {
+                visible: !!wa.s && wa.s.running && !linking.l
+                width: parent.width
+                spacing: 6
+                Row {
+                    spacing: 4
+                    Button { label: "QR code"; primary: !linking.byPhone; onClicked: linking.byPhone = false }
+                    Button { label: "code on the phone"; primary: linking.byPhone; onClicked: linking.byPhone = true }
+                }
+                Rectangle {
+                    visible: linking.byPhone
+                    width: parent.width
+                    height: 30
+                    radius: 6
+                    color: theme.base
+                    border.color: phoneInput.activeFocus ? theme.accent : theme.surface1
+                    TextInput {
+                        id: phoneInput
+                        anchors.fill: parent
+                        anchors.margins: 7
+                        color: theme.text
+                        font.pixelSize: 13
+                        inputMethodHints: Qt.ImhDialableCharactersOnly
+                        selectByMouse: true
+                    }
+                    Text {
+                        visible: phoneInput.text === "" && !phoneInput.activeFocus
+                        x: 8; y: 7
+                        text: "your number, with country code: 5511987654321"
+                        color: theme.overlay0
+                        font.pixelSize: 12
+                    }
+                }
+                Button {
+                    label: "link"
+                    primary: true
+                    enabled: linking.accepted && (!linking.byPhone || phoneInput.text.trim() !== "")
+                    onClicked: wa.act({ do: "link", accept: linking.accepted, phone: linking.byPhone ? phoneInput.text : "" })
+                }
+            }
+
+            // The link under way: the code to scan, drawn here as an image.
+            Column {
+                visible: !!linking.l
+                width: parent.width
+                spacing: 8
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: theme.text
+                    text: !linking.l ? ""
+                        : linking.l.error ? ""
+                        : linking.l.pairCode ? "On the phone: WhatsApp → Linked devices → Link a device → Link with phone number instead, and type:"
+                        : linking.l.waiting ? "Asking WhatsApp for a code…"
+                        : "On the phone: WhatsApp → Linked devices → Link a device, and scan this. A new code comes every " + (linking.l.timeout || 60) + " seconds."
+                }
+                Text {
+                    visible: !!(linking.l && linking.l.pairCode)
+                    text: linking.l ? linking.l.pairCode || "" : ""
+                    color: theme.accent
+                    font.pixelSize: 26
+                    font.bold: true
+                    font.letterSpacing: 3
+                }
+                // Dark on white whatever the theme, with the quiet zone a
+                // reader needs around it.
+                Rectangle {
+                    visible: !!(linking.l && linking.l.qr && linking.l.size)
+                    width: Math.min(parent.width, 300)
+                    height: width
+                    color: "white"
+                    radius: 4
+                    Canvas {
+                        id: qr
+                        anchors.fill: parent
+                        readonly property var rows: (linking.l && linking.l.qr) || []
+                        onRowsChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onPaint: {
+                            var g = getContext("2d")
+                            g.reset()
+                            var n = rows.length
+                            if (!n) return
+                            var quiet = 4
+                            var cell = Math.floor(width / (n + 2 * quiet))
+                            var off = Math.floor((width - cell * n) / 2)
+                            g.fillStyle = "black"
+                            for (var y = 0; y < n; y++)
+                                for (var x = 0; x < n; x++)
+                                    if (rows[y].charAt(x) === "1") g.fillRect(off + x * cell, off + y * cell, cell, cell)
+                        }
+                    }
+                }
+                Text {
+                    visible: !!(linking.l && linking.l.error)
+                    width: parent.width
+                    text: linking.l ? linking.l.error || "" : ""
+                    color: theme.red
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                }
+                Button { label: "give up"; onClicked: wa.act({ do: "link-cancel" }) }
             }
         }
 
@@ -405,6 +562,9 @@ Item {
         width: buttonText.implicitWidth + 20
         height: 26
         radius: 6
+        // Item's own enabled: a button not enabled takes no click, and
+        // says so by fading — the link button until the risk is accepted.
+        opacity: enabled ? 1 : 0.4
         color: primary ? (buttonArea.containsMouse ? Qt.lighter(theme.accent, 1.1) : theme.accent)
                        : (buttonArea.containsMouse ? theme.overlay0 : theme.surface1)
         Text {

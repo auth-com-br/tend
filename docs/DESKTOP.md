@@ -128,6 +128,11 @@ desktop/                 its own Go module: cgo and Qt live only here
   by cgo, which only paints cells Go gives it and reports keys and its size.
   Everything it paints is decided in Go (`core.FrameOf`). The rest of the
   window is QML.
+- **`rsc.io/qr`** (BSD), pure Go, the one other dependency: the WhatsApp tab
+  draws the code to link the number as an image (`core/walink.go`). The
+  terminal's `tend whatsapp link` draws it with blocks some sixty columns
+  wide, which wrapped in the window's narrower panes and could not be read.
+  tend-whatsapp already depends on it, at the same version.
 - **moc** runs from `go generate` (`make desktop` does it) and writes
   `terminalitem.moc`, which is not committed: its output is tied to the Qt
   version that made it.
