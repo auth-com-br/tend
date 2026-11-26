@@ -31,11 +31,20 @@ Item {
                      : wa.s.connected ? theme.green : theme.yellow
             }
             Text {
-                width: parent.width - 17 - refresh.width
+                width: parent.width - 33 - refresh.width - (disconnect.visible ? disconnect.width : 0)
                 text: "WhatsApp"
                 color: theme.text
                 font.pixelSize: 16
                 font.bold: true
+            }
+            Text {
+                id: disconnect
+                visible: wa.linked
+                text: "disconnect"
+                color: disconnectArea.containsMouse ? theme.red : theme.overlay0
+                font.pixelSize: 11
+                anchors.verticalCenter: parent.verticalCenter
+                MouseArea { id: disconnectArea; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: unlinkBox.visible = true }
             }
             Text {
                 id: refresh
@@ -57,6 +66,83 @@ Item {
                   (wa.s.name ? wa.s.name + " · " : "") + (wa.s.number || "") +
                   (wa.s.connected ? " · connected" : " · not connected now") +
                   (wa.s.kept ? "\n" + wa.s.kept : "")
+        }
+
+        // Disconnecting: this machine taken off the number, said plainly,
+        // and asked once more; erasing what is kept is a choice of its own.
+        Rectangle {
+            id: unlinkBox
+            visible: false
+            width: parent.width
+            height: unlinkCol.height + 20
+            radius: 7
+            color: Qt.rgba(theme.red.r, theme.red.g, theme.red.b, 0.08)
+            border.width: 1
+            border.color: Qt.rgba(theme.red.r, theme.red.g, theme.red.b, 0.4)
+            property bool forget: false
+            onVisibleChanged: forget = false
+            Column {
+                id: unlinkCol
+                x: 10
+                y: 10
+                width: parent.width - 20
+                spacing: 8
+                Text {
+                    width: parent.width
+                    text: "Disconnect " + (wa.s && wa.s.number ? wa.s.number : "the number") + " from this machine?"
+                    color: theme.text
+                    font.pixelSize: 13
+                    font.bold: true
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    width: parent.width
+                    text: "This machine leaves the number's linked devices: the agents stop reading new messages, and nothing more is sent from here. Linking again needs the phone."
+                    color: theme.subtext
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                }
+                Row {
+                    spacing: 8
+                    Rectangle {
+                        width: 16
+                        height: 16
+                        radius: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: unlinkBox.forget ? theme.red : "transparent"
+                        border.width: 1
+                        border.color: unlinkBox.forget ? theme.red : theme.overlay0
+                        Text { anchors.centerIn: parent; visible: unlinkBox.forget; text: "✓"; color: theme.base; font.pixelSize: 11; font.bold: true }
+                        MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: unlinkBox.forget = !unlinkBox.forget }
+                    }
+                    Text {
+                        width: unlinkCol.width - 24
+                        text: "Also erase the conversations kept here" + (wa.s && wa.s.kept ? " (" + wa.s.kept + ")" : "")
+                        color: theme.text
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: unlinkBox.forget = !unlinkBox.forget }
+                    }
+                }
+                Row {
+                    spacing: 8
+                    Rectangle {
+                        width: unlinkText.implicitWidth + 20
+                        height: 26
+                        radius: 6
+                        color: unlinkArea.containsMouse ? Qt.lighter(theme.red, 1.1) : theme.red
+                        Text { id: unlinkText; anchors.centerIn: parent; text: unlinkBox.forget ? "disconnect and erase" : "disconnect"; color: theme.base; font.pixelSize: 12; font.bold: true }
+                        MouseArea {
+                            id: unlinkArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { wa.act({ do: "unlink", forget: unlinkBox.forget }); unlinkBox.visible = false }
+                        }
+                    }
+                    Button { label: "cancel"; onClicked: unlinkBox.visible = false }
+                }
+            }
         }
 
         // Not running, or not linked: linking, in the tab itself
@@ -364,8 +450,8 @@ Item {
         visible: wa.linked
         anchors.top: head.bottom
         anchors.topMargin: 8
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24
+        anchors.bottom: composer.visible ? composer.top : parent.bottom
+        anchors.bottomMargin: composer.visible ? 8 : 24
         width: parent.width
         clip: true
         spacing: 4
@@ -477,6 +563,69 @@ Item {
         }
     }
 
+    // Writing to the chat open. "send" proposes it and shows it in the
+    // confirmation below, with the chat and the exact text: it is sent
+    // only from there, as an agent's reply is (core/wasend.go).
+    Column {
+        id: composer
+        visible: wa.linked && !!(wa.s && wa.s.open)
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 4
+        spacing: 6
+        Rectangle {
+            width: parent.width
+            height: Math.min(120, Math.max(36, draft.contentHeight + 16))
+            radius: 8
+            color: theme.base
+            border.color: draft.activeFocus ? theme.accent : theme.surface1
+            TextEdit {
+                id: draft
+                anchors.fill: parent
+                anchors.margins: 8
+                color: theme.text
+                font.pixelSize: 13
+                wrapMode: TextEdit.Wrap
+                selectByMouse: true
+                clip: true
+                // Enter is a new line; Ctrl+Enter asks to send.
+                Keys.onReturnPressed: (e) => {
+                    if (e.modifiers & Qt.ControlModifier) { sendDraft.clicked(); e.accepted = true }
+                    else e.accepted = false
+                }
+            }
+            Text {
+                visible: draft.text === "" && !draft.activeFocus
+                x: 9
+                y: 9
+                text: "Write to " + (wa.s && wa.s.open ? wa.s.open.name : "") + "…"
+                textFormat: Text.PlainText
+                color: theme.overlay0
+                font.pixelSize: 12
+            }
+        }
+        Row {
+            spacing: 8
+            Button {
+                id: sendDraft
+                label: "send…"
+                primary: true
+                enabled: draft.text.trim() !== "" && !(wa.s && wa.s.confirm)
+                onClicked: {
+                    wa.act({ do: "write", chat: wa.s.open.jid, text: draft.text })
+                    draft.text = ""
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Ctrl+Enter · you confirm before it goes"
+                color: theme.overlay0
+                font.pixelSize: 10
+            }
+        }
+    }
+
     // The confirmation: what will be sent, to whom, exactly. "send" is the
     // only thing in the window that calls the daemon's approve.
     Rectangle {
@@ -536,7 +685,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: "It goes from your number, in your name"
-                          + (wa.s && wa.s.confirm && wa.s.confirm.by ? ", proposed by " + wa.s.confirm.by : "") + "."
+                          + (wa.s && wa.s.confirm && wa.s.confirm.by && wa.s.confirm.by !== "you, in tend-desktop" ? ", proposed by " + wa.s.confirm.by : "") + "."
                     textFormat: Text.PlainText
                     color: theme.subtext
                     font.pixelSize: 11

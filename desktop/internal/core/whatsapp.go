@@ -446,6 +446,8 @@ type WhatsAppAction struct {
 	// and Phone the number to link by code instead of a QR code.
 	Accept bool   `json:"accept"`
 	Phone  string `json:"phone"`
+	// Forget, unlinking, erases the conversations kept here too.
+	Forget bool `json:"forget"`
 }
 
 // WhatsApp does what the tab asks.
@@ -516,8 +518,20 @@ func (s *Session) WhatsApp(a WhatsAppAction) error {
 		}
 	case "cancel":
 		s.mu.Lock()
+		shown := s.wa.confirm
 		s.wa.confirm = nil
 		s.mu.Unlock()
+		// A message the owner wrote and then did not send is not left
+		// among the replies waiting: it is turned down, as one of an
+		// agent's is not — that one stays for the owner to decide.
+		if shown != nil && shown.By == ownerBy {
+			_ = waCall(ctx, "replies.reject", map[string]any{"id": shown.ID, "reason": "not sent"}, nil)
+			err = s.loadWhatsApp()
+		}
+	case "write":
+		err = s.writeWhatsApp(ctx, a.Chat, a.Text)
+	case "unlink":
+		say, err = s.unlinkWhatsApp(ctx, a.Forget)
 	case "approve":
 		say, err = s.approveWhatsApp(ctx, a.ID)
 	case "reject":

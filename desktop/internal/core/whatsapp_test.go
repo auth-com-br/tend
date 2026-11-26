@@ -23,6 +23,8 @@ type fakeDaemon struct {
 	replies  map[int64]map[string]any
 	approved []int64
 	rejected []int64
+	// unlinked is each unlink asked, by whether it was to forget.
+	unlinked []bool
 	// holdLink, when set, holds the link's answer after its code until it
 	// is closed: the owner scanning.
 	holdLink chan struct{}
@@ -69,10 +71,13 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 		ID     string `json:"id"`
 		Method string `json:"method"`
 		Params struct {
-			State string `json:"state"`
-			Chat  string `json:"chat"`
-			Query string `json:"query"`
-			ID    int64  `json:"id"`
+			State  string `json:"state"`
+			Chat   string `json:"chat"`
+			Query  string `json:"query"`
+			ID     int64  `json:"id"`
+			Text   string `json:"text"`
+			By     string `json:"by"`
+			Forget bool   `json:"forget"`
 		} `json:"params"`
 	}
 	_ = json.Unmarshal(line, &req)
@@ -143,6 +148,15 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 			d.rejected = append(d.rejected, req.Params.ID)
 			result = map[string]any{"reply": r}
 		}
+	case "replies.propose":
+		id := int64(100 + len(d.replies))
+		r := map[string]any{"id": id, "chat": req.Params.Chat, "chat_name": "Maria", "text": req.Params.Text,
+			"by": req.Params.By, "state": "pending", "created_at": at}
+		d.replies[id] = r
+		result = map[string]any{"reply": r}
+	case "unlink":
+		d.unlinked = append(d.unlinked, req.Params.Forget)
+		result = map[string]any{}
 	default:
 		fail = map[string]string{"code": "unknown_method", "message": "unknown method: " + req.Method}
 	}
@@ -327,4 +341,72 @@ func TestTheTabLinksWithItsOwnQRCodeOnlyOnceTheRiskIsAccepted(t *testing.T) {
 
 	close(d.holdLink) // scanned
 	waitFor(t, "the link ended", func() bool { return waState(s).Link == nil })
+}
+
+// TestTheOwnerWritesToAChatAndConfirmsBeforeItGoes: a message the owner
+// writes in a chat is proposed and shown in the confirmation, with the chat
+// and the exact text, and sent only from there; written and then not sent,
+// it is turned down rather than left among the replies waiting. If it
+// regresses, a message goes out by a slip of Enter, or a draft the owner
+// dropped waits as if an agent had proposed it.
+func TestTheOwnerWritesToAChatAndConfirmsBeforeItGoes(t *testing.T) {
+	s := openTest(t)
+	d := startFakeDaemon(t)
+	s.ToggleDock("whatsapp")
+	waitFor(t, "the tab", func() bool { st := waState(s); return st != nil && st.Linked })
+	maria := "5511999@s.whatsapp.net"
+
+	if err := s.WhatsApp(WhatsAppAction{Do: "write", Chat: maria, Text: "  Chega amanhã.  "}); err != nil {
+		t.Fatal(err)
+	}
+	c := waState(s).Confirm
+	if c == nil || c.Text != "Chega amanhã." || c.Chat != maria || c.By != ownerBy {
+		t.Fatalf("the confirmation: %+v", c)
+	}
+	if len(d.sent()) != 0 {
+		t.Fatal("it was sent before the owner confirmed it")
+	}
+	if err := s.WhatsApp(WhatsAppAction{Do: "approve", ID: c.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.sent(); len(got) != 1 || got[0] != c.ID {
+		t.Errorf("sent: %v, want the message confirmed", got)
+	}
+
+	if err := s.WhatsApp(WhatsAppAction{Do: "write", Chat: maria, Text: "never mind"}); err != nil {
+		t.Fatal(err)
+	}
+	dropped := waState(s).Confirm.ID
+	if err := s.WhatsApp(WhatsAppAction{Do: "cancel"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.turnedDown(); len(got) != 1 || got[0] != dropped {
+		t.Errorf("turned down: %v, want the draft dropped", got)
+	}
+	if len(d.sent()) != 1 {
+		t.Error("the dropped draft was sent")
+	}
+}
+
+// TestDisconnectingAsksTheDaemonToUnlink: disconnecting from the tab
+// unlinks the number, erasing what is kept only when the owner asked. If it
+// regresses, the window has no way off the number but the terminal, or it
+// erases the conversations unasked.
+func TestDisconnectingAsksTheDaemonToUnlink(t *testing.T) {
+	s := openTest(t)
+	d := startFakeDaemon(t)
+	s.ToggleDock("whatsapp")
+	waitFor(t, "the tab", func() bool { st := waState(s); return st != nil && st.Linked })
+	if err := s.WhatsApp(WhatsAppAction{Do: "unlink"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.WhatsApp(WhatsAppAction{Do: "unlink", Forget: true}); err != nil {
+		t.Fatal(err)
+	}
+	d.mu.Lock()
+	got := append([]bool(nil), d.unlinked...)
+	d.mu.Unlock()
+	if len(got) != 2 || got[0] || !got[1] {
+		t.Errorf("unlinked: %v, want [false true]", got)
+	}
 }
