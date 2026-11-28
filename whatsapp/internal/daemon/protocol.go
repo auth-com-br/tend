@@ -37,6 +37,8 @@
 //	chats.list       {limit}                  → chats
 //	chats.resolve    {chat}                   → chat (by JID, phone number or name)
 //	chats.label      {chat, name}             → chat (the owner's name for it; "" takes it away)
+//	audio.transcribe {chat, id}               → chat, id, text (a voice message's words; kept, so once)
+//	transcribe.status                         → ready, missing (what is not set up yet)
 //	messages.read    {chat, limit, before}    → chat, messages (oldest first; before is a message id)
 //	messages.search  {query, chat, limit}     → messages (most recent first)
 //	replies.propose  {chat, text, quoted, by} → reply (pending; nothing is sent)

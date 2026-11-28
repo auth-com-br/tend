@@ -38,6 +38,9 @@ var talksToTheNetwork = map[string]string{
 	// tend-whatsapp, a program of its own (whatsapp/): whatsmeow's client
 	// is the connection, so importing it counts as dialing.
 	"whatsapp/internal/wa/wa.go": "tend-whatsapp, linked to the owner's number: WhatsApp's servers, from link to unlink",
+	// The voice transcription's model, downloaded once when the owner sets
+	// it up; transcribing itself runs on this machine and sends nothing.
+	"whatsapp/internal/transcribe/transcribe.go": "tend whatsapp transcribe-setup: whisper's model, from Hugging Face (huggingface.co/ggerganov/whisper.cpp), once",
 }
 
 // TestOnlyTheFilesListedTalkToTheNetwork: no file reaches the network that

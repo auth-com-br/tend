@@ -28,6 +28,8 @@ type fakeConn struct {
 	// as WhatsApp's does between codes; linkEnded says when it was.
 	holdLink  bool
 	linkEnded chan error
+	// downloaded is each audio downloaded, by message id.
+	downloaded []string
 }
 
 type sent struct {
@@ -66,6 +68,13 @@ func (f *fakeConn) Link(ctx context.Context, phone string, report func(LinkEvent
 }
 
 func (f *fakeConn) Unlink(context.Context) error { return nil }
+
+func (f *fakeConn) DownloadAudio(_ context.Context, m store.Media) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.downloaded = append(f.downloaded, m.ID)
+	return []byte("OggS stand-in sound of " + m.ID), nil
+}
 
 func (f *fakeConn) sends() []sent {
 	f.mu.Lock()
@@ -367,5 +376,76 @@ func TestUnlinkingAlwaysErasesWhatIsKept(t *testing.T) {
 	replies, _ := d.Store.Replies(ctx, "")
 	if len(chats) != 0 || len(replies) != 0 {
 		t.Errorf("after unlinking: %d chats, %d replies kept", len(chats), len(replies))
+	}
+}
+
+// fakeTranscriber stands in for whisper: it counts what it was asked.
+type fakeTranscriber struct {
+	mu    sync.Mutex
+	heard []string
+}
+
+func (f *fakeTranscriber) Transcribe(_ context.Context, audio []byte) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.heard = append(f.heard, string(audio))
+	return "o pedido ainda não chegou", nil
+}
+
+func (f *fakeTranscriber) Missing() []string { return nil }
+
+// TestAVoiceMessageIsTranscribedOnceWhenAsked: a voice message whose
+// download was kept is downloaded and transcribed when asked, its words
+// kept — read with the chat and found by search — so asking again does not
+// transcribe it again; one that arrived before tend kept audio says so; a
+// message that is not audio is not transcribed. If it regresses, the
+// owner's laptop transcribes the same message every time an agent reads
+// it, or an agent gets nothing it can act on.
+func TestAVoiceMessageIsTranscribedOnceWhenAsked(t *testing.T) {
+	c, fc, d := serving(t)
+	ft := &fakeTranscriber{}
+	d.Transcriber = ft
+	ctx := context.Background()
+	now := time.Now()
+	_ = d.Store.PutMessages(ctx,
+		store.Message{Chat: customer, ID: "v1", Sender: customer, At: now, Kind: "audio", Text: "[audio, 7s]"},
+		store.Message{Chat: customer, ID: "v0", Sender: customer, At: now.Add(-time.Hour), Kind: "audio", Text: "[audio, 3s]"})
+	if err := d.Store.PutMedia(ctx, store.Media{Chat: customer, ID: "v1", DirectPath: "/v/t62/x", MediaKey: []byte("key"),
+		EncSHA256: []byte("e"), SHA256: []byte("s"), Seconds: 7}); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		var r TranscriptResult
+		if err := c.Call(ctx, "audio.transcribe", MessageParams{Chat: customer, ID: "v1"}, &r); err != nil {
+			t.Fatal(err)
+		}
+		if r.Text != "o pedido ainda não chegou" {
+			t.Errorf("the words are %q", r.Text)
+		}
+	}
+	if len(ft.heard) != 1 || len(fc.downloaded) != 1 {
+		t.Errorf("transcribed %d times, downloaded %d: once each", len(ft.heard), len(fc.downloaded))
+	}
+	var read ReadResult
+	_ = c.Call(ctx, "messages.read", ReadParams{Chat: customer, Limit: 10}, &read)
+	found := false
+	for _, m := range read.Messages {
+		found = found || (m.ID == "v1" && m.Transcript == "o pedido ainda não chegou" && m.Audio)
+	}
+	if !found {
+		t.Errorf("the chat read does not have the words: %+v", read.Messages)
+	}
+	var hits MessagesResult
+	_ = c.Call(ctx, "messages.search", SearchParams{Query: "ainda nao chegou"}, &hits)
+	if len(hits.Messages) != 1 || hits.Messages[0].ID != "v1" {
+		t.Errorf("searching the words found %+v", hits.Messages)
+	}
+
+	if err := c.Call(ctx, "audio.transcribe", MessageParams{Chat: customer, ID: "v0"}, nil); err == nil || !strings.Contains(err.Error(), "arrived before") {
+		t.Errorf("an audio with no download kept: %v", err)
+	}
+	if err := c.Call(ctx, "audio.transcribe", MessageParams{Chat: customer, ID: "q1"}, nil); err == nil {
+		t.Error("a text message was transcribed")
 	}
 }

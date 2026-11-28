@@ -122,6 +122,62 @@ Item {
             }
         }
 
+        // Transcribing voice messages, not set up yet: what is missing, and
+        // the model downloaded with a click; the apt packages are said,
+        // since installing them needs the owner's password.
+        Rectangle {
+            id: setupBox
+            visible: false
+            width: parent.width
+            height: setupCol.height + 20
+            radius: 7
+            color: theme.surface0
+            Column {
+                id: setupCol
+                x: 10
+                y: 10
+                width: parent.width - 20
+                spacing: 6
+                Text { text: "Transcribing voice messages"; color: theme.text; font.pixelSize: 13; font.bold: true }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                    color: theme.subtext
+                    text: "On this machine, with whisper's small model (about 60 MB), at the lowest priority and one at a time — only when you, or an agent reading a chat, ask. Only voice messages that arrive from now on can be."
+                }
+                Repeater {
+                    model: (wa.s && wa.s.transcribe && wa.s.transcribe.missing) || []
+                    delegate: Text {
+                        required property var modelData
+                        width: setupCol.width
+                        text: "• " + modelData
+                        textFormat: Text.PlainText
+                        color: theme.text
+                        font.pixelSize: 11
+                        wrapMode: Text.WrapAnywhere
+                    }
+                }
+                Text {
+                    visible: !!(wa.s && wa.s.transcribe && wa.s.transcribe.ready)
+                    text: "Ready."
+                    color: theme.green
+                    font.pixelSize: 11
+                }
+                Row {
+                    spacing: 8
+                    Button {
+                        label: wa.s && wa.s.transcribe && wa.s.transcribe.settingUp ? "downloading the model…" : "download the model"
+                        primary: true
+                        visible: !(wa.s && wa.s.transcribe && wa.s.transcribe.ready)
+                        enabled: !(wa.s && wa.s.transcribe && wa.s.transcribe.settingUp)
+                        onClicked: wa.act({ do: "transcribe-setup" })
+                    }
+                    Button { label: "close"; onClicked: setupBox.visible = false }
+                }
+            }
+        }
+
         // Not running, or not linked: linking, in the tab itself
         // (core/walink.go). The warning is `tend whatsapp link`'s, and
         // nothing is linked until the owner accepts it here.
@@ -565,8 +621,9 @@ Item {
             Rectangle {
                 id: bubble
                 x: m.fromMe ? parent.width - width : 0
-                width: Math.min(parent.width * 0.85, Math.max(bodyM.advanceWidth + 2, meta.implicitWidth) + 18)
-                height: body.height + meta.height + 12
+                width: audioRow.visible ? parent.width * 0.85
+                     : Math.min(parent.width * 0.85, Math.max(bodyM.advanceWidth + 2, meta.implicitWidth) + 18)
+                height: body.height + meta.height + 12 + (audioRow.visible ? audioRow.height + 4 : 0)
                 radius: 8
                 color: m.fromMe ? Qt.darker(theme.accent, 2.2) : theme.surface0
                 Text {
@@ -596,6 +653,47 @@ Item {
                     font.pixelSize: 13
                     font.italic: m.kind !== "text"
                     wrapMode: Text.Wrap
+                }
+                // A voice message: its words once transcribed, or the
+                    // button that asks for them (core/waaudio.go). Only when
+                    // asked: it runs on this machine.
+                Column {
+                    id: audioRow
+                    visible: m.kind === "audio" && (!!m.transcript || !!m.canTranscribe || !!m.transcribing)
+                    x: 9
+                    anchors.top: body.bottom
+                    anchors.topMargin: 4
+                    width: bubble.parent.width * 0.85 - 18
+                    spacing: 3
+                    Text {
+                        visible: !!m.transcript
+                        width: parent.width
+                        text: "“" + (m.transcript || "") + "”"
+                        textFormat: Text.PlainText
+                        color: theme.text
+                        font.pixelSize: 12
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        visible: !m.transcript
+                        text: m.transcribing ? "transcribing… (on this machine, a moment)"
+                            : (wa.s && wa.s.transcribe && wa.s.transcribe.ready ? "▸ transcribe" : "▸ transcribe (set up first)")
+                        color: m.transcribing ? theme.overlay0 : (trArea.containsMouse ? theme.text : theme.accent)
+                        font.pixelSize: 11
+                        font.bold: !m.transcribing
+                        MouseArea {
+                            id: trArea
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            enabled: !m.transcribing
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (wa.s && wa.s.transcribe && wa.s.transcribe.ready) wa.act({ do: "transcribe", chat: m.chat, message: m.id })
+                                else setupBox.visible = true
+                            }
+                        }
+                    }
                 }
                 MouseArea {
                     anchors.fill: parent

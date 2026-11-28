@@ -17,6 +17,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/auth-com-br/tend/whatsapp/internal/transcribe"
 	"io"
 	"os"
 	"os/exec"
@@ -54,6 +55,10 @@ usage: tend whatsapp <command> [options]
   pending [-all]    the replies the agents proposed, waiting for you
   approve <id>      send a proposed reply (asks you at the terminal first)
   reject <id> [why] never send it
+  transcribe-setup  get the voice transcription ready: says what to install,
+                    and downloads whisper's small model (about 60 MB)
+  transcribe <chat> <id>  a voice message's words (only when asked: it runs
+                    on this machine, at the lowest priority, one at a time)
   daemon            the process holding the connection (started on demand)
   stop              stop the daemon
   version           print the version
@@ -88,6 +93,10 @@ func main() {
 		err = runReject(args)
 	case "stop":
 		err = runStop(args)
+	case "transcribe-setup":
+		err = runTranscribeSetup(args)
+	case "transcribe":
+		err = runTranscribe(args)
 	case "version":
 		fmt.Printf("tend-whatsapp %s\n", version)
 	case "-h", "--help", "help":
@@ -142,6 +151,7 @@ func runDaemon(args []string) error {
 	defer os.Remove(path)
 
 	d := daemon.New(st, conn)
+	d.Transcriber = &transcribe.Whisper{Dir: transcribe.DefaultDir()}
 	d.Notify = notifier(*session)
 	// whatsmeow's own copy of the contacts goes with the device's keys,
 	// which unlinking deletes; what is left is the daemon's log, which
@@ -530,4 +540,51 @@ func confirm(prompt, word string) bool {
 		return false
 	}
 	return strings.EqualFold(strings.TrimSpace(line), word)
+}
+
+func runTranscribeSetup(args []string) error {
+	fs := flag.NewFlagSet("transcribe-setup", flag.ExitOnError)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	w := &transcribe.Whisper{Dir: transcribe.DefaultDir()}
+	var tools []string
+	for _, m := range w.Missing() {
+		if !strings.HasPrefix(m, "the model") {
+			tools = append(tools, m)
+		}
+	}
+	if err := w.Setup(context.Background(), func(s string) { fmt.Println(s) }); err != nil {
+		return err
+	}
+	if len(tools) > 0 {
+		fmt.Println("still to install:")
+		for _, t := range tools {
+			fmt.Println("  " + t)
+		}
+		return nil
+	}
+	fmt.Println("voice messages can be transcribed: in tend-desktop's WhatsApp tab, or by an agent (transcribe_audio)")
+	return nil
+}
+
+func runTranscribe(args []string) error {
+	fs := flag.NewFlagSet("transcribe", flag.ExitOnError)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 2 {
+		return errors.New("usage: tend whatsapp transcribe <chat> <message id>")
+	}
+	ctx := context.Background()
+	c, err := running(ctx)
+	if err != nil {
+		return err
+	}
+	var r daemon.TranscriptResult
+	if err := c.Call(ctx, "audio.transcribe", daemon.MessageParams{Chat: fs.Arg(0), ID: fs.Arg(1)}, &r); err != nil {
+		return err
+	}
+	fmt.Println(r.Text)
+	return nil
 }

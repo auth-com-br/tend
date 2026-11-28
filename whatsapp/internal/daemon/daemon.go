@@ -29,6 +29,15 @@ type Conn interface {
 	Link(ctx context.Context, phone string, report func(LinkEvent) error) (jid string, err error)
 	// Unlink removes this device from the number and forgets its keys.
 	Unlink(ctx context.Context) error
+	// DownloadAudio is an audio message's sound, from what was kept of it.
+	DownloadAudio(ctx context.Context, m store.Media) ([]byte, error)
+}
+
+// Transcriber turns a voice message into words (internal/transcribe).
+type Transcriber interface {
+	Transcribe(ctx context.Context, audio []byte) (string, error)
+	// Missing is what is not set up yet, in words the owner can act on.
+	Missing() []string
 }
 
 // ConnStatus is what Status says.
@@ -48,6 +57,8 @@ type Daemon struct {
 	Notify func(title, body string)
 	// Forget erases what is kept besides the store (nothing, in tests).
 	Forget func() error
+	// Transcriber transcribes voice messages when asked; nil is none.
+	Transcriber Transcriber
 
 	stopOnce sync.Once
 	stopped  chan struct{}
@@ -171,6 +182,22 @@ type (
 	ChatParams struct {
 		Chat string `json:"chat"`
 	}
+	// MessageParams is one message: its chat (JID, number or name) and id.
+	MessageParams struct {
+		Chat string `json:"chat"`
+		ID   string `json:"id"`
+	}
+	// TranscriptResult is a voice message's words.
+	TranscriptResult struct {
+		Chat string `json:"chat"`
+		ID   string `json:"id"`
+		Text string `json:"text"`
+	}
+	// TranscribeStatus is whether transcribing is set up, and what is not.
+	TranscribeStatus struct {
+		Ready   bool     `json:"ready"`
+		Missing []string `json:"missing,omitempty"`
+	}
 	// LabelParams is the owner's name for a chat; "" takes it away.
 	LabelParams struct {
 		Chat string `json:"chat"`
@@ -288,6 +315,24 @@ func (d *Daemon) Handle(ctx context.Context, req Request, emit func(LinkEvent) e
 		}
 		c, err := d.Store.ResolveChat(ctx, p.Chat)
 		return ChatResult{Chat: c}, err
+	case "audio.transcribe":
+		// A voice message's words, when somebody asks — the owner in the
+		// window, an agent reading the chat — never for every message that
+		// arrives: the owner's laptop must not be kept busy by it. Kept, so
+		// it is transcribed once.
+		var p MessageParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.transcribe(ctx, p.Chat, p.ID)
+	case "transcribe.status":
+		var missing []string
+		if d.Transcriber == nil {
+			missing = []string{"this daemon does not transcribe"}
+		} else {
+			missing = d.Transcriber.Missing()
+		}
+		return TranscribeStatus{Ready: len(missing) == 0, Missing: missing}, nil
 	case "messages.read":
 		var p ReadParams
 		if err := decode(&p); err != nil {
@@ -461,4 +506,44 @@ func (d *Daemon) ForgetAll(ctx context.Context) error {
 		return d.Forget()
 	}
 	return nil
+}
+
+// transcribe is a voice message's words: kept ones, or transcribed now.
+func (d *Daemon) transcribe(ctx context.Context, chat, id string) (TranscriptResult, error) {
+	c, err := d.Store.ResolveChat(ctx, chat)
+	if err != nil {
+		return TranscriptResult{}, err
+	}
+	m, err := d.Store.Message(ctx, c.JID, id)
+	if err != nil {
+		return TranscriptResult{}, err
+	}
+	if m.Kind != "audio" {
+		return TranscriptResult{}, fmt.Errorf("message %s is %s, not audio", id, m.Kind)
+	}
+	if m.Transcript != "" {
+		return TranscriptResult{Chat: c.JID, ID: id, Text: m.Transcript}, nil
+	}
+	if d.Transcriber == nil {
+		return TranscriptResult{}, errors.New("this daemon does not transcribe")
+	}
+	media, err := d.Store.MediaOf(ctx, c.JID, id)
+	if err != nil {
+		return TranscriptResult{}, err
+	}
+	audio, err := d.Conn.DownloadAudio(ctx, media)
+	if err != nil {
+		return TranscriptResult{}, fmt.Errorf("downloading the audio: %w", err)
+	}
+	text, err := d.Transcriber.Transcribe(ctx, audio)
+	if err != nil {
+		return TranscriptResult{}, err
+	}
+	if text == "" {
+		text = "(no words heard)"
+	}
+	if err := d.Store.PutTranscript(ctx, c.JID, id, text); err != nil {
+		return TranscriptResult{}, err
+	}
+	return TranscriptResult{Chat: c.JID, ID: id, Text: text}, nil
 }

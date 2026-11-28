@@ -94,3 +94,18 @@ func fromEvent(evt *events.Message) (store.Message, bool) {
 	m.Kind, m.Text = kind, text
 	return m, ok && info.Chat.Server != types.BroadcastServer
 }
+
+// audioMedia is what it takes to download a message's audio again, when it
+// is one: kept as it arrives (store.PutMedia), for transcribing when asked.
+func audioMedia(chat, id string, msg *waE2E.Message) (store.Media, bool) {
+	a := msg.GetAudioMessage()
+	if a == nil || a.GetDirectPath() == "" || len(a.GetMediaKey()) == 0 {
+		return store.Media{}, false
+	}
+	return store.Media{
+		Chat: chat, ID: id,
+		DirectPath: a.GetDirectPath(), MediaKey: a.GetMediaKey(),
+		EncSHA256: a.GetFileEncSHA256(), SHA256: a.GetFileSHA256(),
+		Length: int64(a.GetFileLength()), Mimetype: a.GetMimetype(), Seconds: int(a.GetSeconds()),
+	}, true
+}

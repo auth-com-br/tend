@@ -91,6 +91,16 @@ var tools = []map[string]any{
 			"quoted": str("The id of the message it answers, to quote it (optional)."),
 		}, "chat", "text"),
 	},
+	{
+		"name": "transcribe_audio",
+		"description": "The words of a voice message, transcribed on this machine. Call it only for an audio message " +
+			"you need to understand — read_chat marks them — not for every one: it runs on the owner's laptop, " +
+			"one at a time, and can take a while. A message transcribed once is kept.",
+		"inputSchema": schema(map[string]any{
+			"chat": chatArg,
+			"id":   str("The audio message's id, from read_chat or search."),
+		}, "chat", "id"),
+	},
 }
 
 // List is the tools.
@@ -98,9 +108,28 @@ func (t *Tools) List() []map[string]any { return tools }
 
 // Call runs one tool.
 func (t *Tools) Call(name string, args map[string]any) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	timeout := 30 * time.Second
+	if name == "transcribe_audio" {
+		// Waiting for the one running before it, then its own turn.
+		timeout = 5 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	switch name {
+	case "transcribe_audio":
+		chat, err := need(args, "chat")
+		if err != nil {
+			return "", err
+		}
+		id, err := need(args, "id")
+		if err != nil {
+			return "", err
+		}
+		var r daemon.TranscriptResult
+		if err := t.Daemon.Call(ctx, "audio.transcribe", daemon.MessageParams{Chat: chat, ID: id}, &r); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("audio %s: %s", id, r.Text), nil
 	case "list_chats":
 		var r daemon.ChatsResult
 		if err := t.Daemon.Call(ctx, "chats.list", daemon.ChatsParams{Limit: num(args, "limit", 30)}, &r); err != nil {
@@ -187,7 +216,14 @@ func (t *Tools) line(m store.Message, withChat bool) string {
 	case who == "":
 		who, _, _ = strings.Cut(m.Sender, "@")
 	}
-	s := fmt.Sprintf("[%s] %s: %s (id %s)", t.when(m.At), who, m.Text, m.ID)
+	body := m.Text
+	switch {
+	case m.Transcript != "":
+		body += " «" + m.Transcript + "»"
+	case m.Kind == "audio" && m.Audio:
+		body += " (not transcribed: transcribe_audio, if you need its words)"
+	}
+	s := fmt.Sprintf("[%s] %s: %s (id %s)", t.when(m.At), who, body, m.ID)
 	if withChat {
 		s = m.Chat + " " + s
 	}

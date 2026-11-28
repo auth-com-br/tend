@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -48,6 +49,10 @@ func (n *neverSends) Link(context.Context, string, func(daemon.LinkEvent) error)
 }
 func (n *neverSends) Unlink(context.Context) error { return nil }
 
+func (n *neverSends) DownloadAudio(context.Context, store.Media) ([]byte, error) {
+	return nil, errors.New("no audio here")
+}
+
 const maria = "5511988887777@s.whatsapp.net"
 
 func setup(t *testing.T) (*Tools, *neverSends, *store.Store) {
@@ -78,11 +83,11 @@ func call(t *testing.T, tools *Tools, name string, args map[string]any) string {
 	return out
 }
 
-// TestTheToolsAreTheFourAndNoneSends: the agent is given list_chats,
-// read_chat, search and propose_reply, over tend's MCP framing. If it
-// regresses — a send tool appears — an agent can write to a customer without
-// the owner.
-func TestTheToolsAreTheFourAndNoneSends(t *testing.T) {
+// TestTheToolsAreTheseAndNoneSends: the agent is given list_chats,
+// read_chat, search, propose_reply and transcribe_audio, over tend's MCP
+// framing — none of them sends. If it regresses — a send tool appears — an
+// agent can write to a customer without the owner.
+func TestTheToolsAreTheseAndNoneSends(t *testing.T) {
 	tools, _, _ := setup(t)
 	in := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}` + "\n" +
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n"
@@ -106,7 +111,7 @@ func TestTheToolsAreTheFourAndNoneSends(t *testing.T) {
 	for _, tool := range list.Result.Tools {
 		names = append(names, tool.Name)
 	}
-	if got := strings.Join(names, ","); got != "list_chats,read_chat,search,propose_reply" {
+	if got := strings.Join(names, ","); got != "list_chats,read_chat,search,propose_reply,transcribe_audio" {
 		t.Fatalf("tools = %s", got)
 	}
 }

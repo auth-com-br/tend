@@ -546,11 +546,32 @@ tend whatsapp pending           # replies the agents proposed
 tend whatsapp approve 3         # shows it, asks you to type "send", sends it
 tend whatsapp reject 3 [why]
 tend whatsapp unlink            # and erases what is kept here, always
+tend whatsapp transcribe-setup  # get voice transcription ready (see below)
+tend whatsapp transcribe <chat> <id>   # a voice message's words
+```
+
+Voice messages are transcribed on this machine, and only when asked — by
+the owner, with "transcribe" under the message in tend-desktop's WhatsApp
+tab, or by an agent reading a chat, with `transcribe_audio` (`read_chat`
+marks the voice messages it can transcribe). Never for every message that
+arrives: it is made to leave a laptop usable. It runs whisper.cpp's
+`whisper-cli` with whisper's base model quantized (about 60 MB, a couple of
+hundred MB of memory while it runs), in Portuguese, at the lowest priority
+(nice 19), on two threads, one message at a time; ffmpeg turns WhatsApp's
+Opus into what whisper reads, and the sound is not left on the disk. The
+words are kept, read with the chat and found by search, so a message is
+transcribed once. Only voice messages that arrive after this was added can
+be: what it takes to download one again was not kept before.
+
+```sh
+sudo apt install whisper.cpp ffmpeg
+tend whatsapp transcribe-setup   # downloads ggml-base-q5_1.bin to ~/.local/share/tend/whisper
 ```
 
 The agent's tools are `list_chats`, `read_chat` (a chat by name, phone
-number or JID; `before` pages back), `search` (accents and case aside) and
-`propose_reply` (with an optional message to quote). There is no tool that
+number or JID; `before` pages back), `search` (accents and case aside),
+`propose_reply` (with an optional message to quote) and `transcribe_audio`
+(a voice message's words, as above). There is no tool that
 sends: a proposal waits, and the tend session is notified ("a reply to Maria
 waits for you"). `approve` asks at a terminal, which an agent's shell tool
 does not have; that is a bar, not a lock — anything running as you can reach

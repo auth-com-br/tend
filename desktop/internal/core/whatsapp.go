@@ -151,6 +151,8 @@ type (
 		At         time.Time `json:"at"`
 		Kind       string    `json:"kind"`
 		Text       string    `json:"text"`
+		Transcript string    `json:"transcript"`
+		Audio      bool      `json:"audio"`
 	}
 	waReply struct {
 		ID        int64     `json:"id"`
@@ -184,6 +186,13 @@ type waTab struct {
 	// events to subscribe to, and a reply an agent proposes should appear
 	// without the owner pressing anything.
 	polling atomic.Bool
+	// transcribing are the voice messages being transcribed now, by id;
+	// transcribeReady and transcribeMissing are whether it is set up
+	// (waaudio.go).
+	transcribing      map[string]bool
+	transcribeReady   bool
+	transcribeMissing []string
+	settingUp         bool
 	// link is a link under way, and linkCancel gives it up (walink.go).
 	link       *WALinkState
 	linkCancel context.CancelFunc
@@ -208,6 +217,9 @@ type WhatsAppState struct {
 	Busy     bool           `json:"busy,omitempty"`
 	// Link is a link under way (walink.go).
 	Link *WALinkState `json:"link,omitempty"`
+	// Transcribe is whether voice messages can be transcribed here, and
+	// what is missing when they cannot (waaudio.go).
+	Transcribe WATranscribe `json:"transcribe"`
 }
 
 // WAChatRow is a chat in the list.
@@ -232,6 +244,12 @@ type WAMessageRow struct {
 	At     string `json:"at"`
 	Kind   string `json:"kind"`
 	Text   string `json:"text"`
+	// Transcript is a voice message's words, once transcribed;
+	// CanTranscribe that it can be (its download was kept), and
+	// Transcribing that it is being, now.
+	Transcript    string `json:"transcript,omitempty"`
+	CanTranscribe bool   `json:"canTranscribe,omitempty"`
+	Transcribing  bool   `json:"transcribing,omitempty"`
 }
 
 // WAReplyRow is a reply an agent proposed.
@@ -276,7 +294,8 @@ func waMessageRow(m waMessage) WAMessageRow {
 	} else if from == "" {
 		from = m.Sender
 	}
-	return WAMessageRow{Chat: m.Chat, ID: m.ID, From: from, FromMe: m.FromMe, At: waStamp(m.At), Kind: m.Kind, Text: m.Text}
+	return WAMessageRow{Chat: m.Chat, ID: m.ID, From: from, FromMe: m.FromMe, At: waStamp(m.At), Kind: m.Kind, Text: m.Text,
+		Transcript: m.Transcript, CanTranscribe: m.Kind == "audio" && m.Audio && m.Transcript == ""}
 }
 
 func waReplyRow(r waReply) WAReplyRow {
@@ -299,6 +318,7 @@ func (s *Session) whatsAppStateLocked() *WhatsAppState {
 		l := *w.link
 		st.Link = &l
 	}
+	st.Transcribe = WATranscribe{Ready: w.transcribeReady, Missing: append([]string(nil), w.transcribeMissing...), SettingUp: w.settingUp}
 	if w.running && w.status.Linked {
 		st.Kept = fmt.Sprintf("%d chats, %d messages kept on this machine", w.status.Chats, w.status.Messages)
 	}
@@ -310,6 +330,7 @@ func (s *Session) whatsAppStateLocked() *WhatsAppState {
 		st.Open = &row
 		for _, m := range w.messages {
 			mr := waMessageRow(m)
+			mr.Transcribing = w.transcribing[m.ID]
 			// A one-to-one chat's other side is called by the chat's
 			// name — the owner's for it, when they gave one — not by the
 			// push name the customer chose for themselves.
@@ -392,7 +413,16 @@ func (s *Session) loadWhatsApp() error {
 	if err != nil {
 		return err
 	}
+	var ts struct {
+		Ready   bool     `json:"ready"`
+		Missing []string `json:"missing"`
+	}
+	if waCall(ctx, "transcribe.status", nil, &ts) != nil {
+		// A daemon from before transcribing: it says nothing of it.
+		ts.Missing = []string{"a tend-whatsapp that transcribes: make whatsapp-install, then restart it"}
+	}
 	s.mu.Lock()
+	s.wa.transcribeReady, s.wa.transcribeMissing = ts.Ready, ts.Missing
 	s.wa.running, s.wa.status, s.wa.chats, s.wa.replies = true, st, chats.Chats, replies
 	open := s.wa.open
 	s.mu.Unlock()
@@ -461,6 +491,8 @@ type WhatsAppAction struct {
 	// and Phone the number to link by code instead of a QR code.
 	Accept bool   `json:"accept"`
 	Phone  string `json:"phone"`
+	// Message is a message's id: the voice message to transcribe.
+	Message string `json:"message"`
 }
 
 // WhatsApp does what the tab asks.
@@ -543,6 +575,10 @@ func (s *Session) WhatsApp(a WhatsAppAction) error {
 		}
 	case "label":
 		err = s.labelWhatsApp(ctx, a.Chat, a.Text)
+	case "transcribe":
+		s.transcribeWhatsApp(a.Chat, a.Message)
+	case "transcribe-setup":
+		s.setupTranscribing()
 	case "write":
 		err = s.writeWhatsApp(ctx, a.Chat, a.Text)
 	case "unlink":

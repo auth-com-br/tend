@@ -23,6 +23,10 @@ type fakeDaemon struct {
 	replies  map[int64]map[string]any
 	approved []int64
 	rejected []int64
+	// transcript is the voice message's words once transcribed, and
+	// transcribed each transcription asked.
+	transcript  string
+	transcribed []string
 	// label is the owner's name for the one chat, once given.
 	label string
 	// unlinked is each unlink asked, by whether it was to forget.
@@ -109,6 +113,8 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 	msgs := []map[string]any{
 		{"chat": "5511999@s.whatsapp.net", "id": "m1", "sender": "5511999@s.whatsapp.net", "sender_name": "Maria", "at": at, "kind": "text", "text": "hello"},
 		{"chat": "5511999@s.whatsapp.net", "id": "m2", "sender": "5511999@s.whatsapp.net", "sender_name": "Maria", "at": at, "kind": "text", "text": "is my order coming?"},
+		{"chat": "5511999@s.whatsapp.net", "id": "v1", "sender": "5511999@s.whatsapp.net", "sender_name": "Maria", "at": at, "kind": "audio", "text": "[audio, 7s]",
+			"audio": true, "transcript": d.transcript},
 	}
 	switch req.Method {
 	case "status":
@@ -161,6 +167,19 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 			"by": req.Params.By, "state": "pending", "created_at": at}
 		d.replies[id] = r
 		result = map[string]any{"reply": r}
+	case "transcribe.status":
+		result = map[string]any{"ready": true}
+	case "audio.transcribe":
+		// A message's id is a string, a reply's (Params.ID) a number.
+		var msg struct {
+			Params struct {
+				ID string `json:"id"`
+			} `json:"params"`
+		}
+		_ = json.Unmarshal(line, &msg)
+		d.transcribed = append(d.transcribed, msg.Params.ID)
+		d.transcript = "o pedido chega amanhã?"
+		result = map[string]any{"chat": req.Params.Chat, "id": msg.Params.ID, "text": d.transcript}
 	case "chats.label":
 		d.label = req.Params.Name
 		chat["name"] = req.Params.Name
@@ -220,7 +239,7 @@ func TestTheWhatsAppTabShowsTheDaemonsChatsAndTheRepliesWaiting(t *testing.T) {
 	if err := s.WhatsApp(WhatsAppAction{Do: "chat", Chat: "5511999@s.whatsapp.net"}); err != nil {
 		t.Fatal(err)
 	}
-	if wa = waState(s); wa.Open == nil || len(wa.Messages) != 2 || wa.Messages[1].From != "Maria" {
+	if wa = waState(s); wa.Open == nil || len(wa.Messages) != 3 || wa.Messages[1].From != "Maria" {
 		t.Errorf("the chat open is %+v, %+v", wa.Open, wa.Messages)
 	}
 	if err := s.WhatsApp(WhatsAppAction{Do: "search", Query: "order"}); err != nil {
@@ -457,5 +476,44 @@ func TestAChatWithNoNameIsItsNumber(t *testing.T) {
 	}
 	if r := waChatRow(waChat{JID: "554499998888@s.whatsapp.net", Name: "Rosa"}); r.Name != "Rosa" || !r.Named || r.Number != "+554499998888" {
 		t.Errorf("a named chat is %+v", r)
+	}
+}
+
+// TestTheOwnerTranscribesAVoiceMessageWhenAsked: a voice message in a chat
+// can be transcribed, and only when the owner asks; its words then show
+// under it. If it regresses, the owner cannot read a customer's audio in
+// the window, or the window transcribes without being asked.
+func TestTheOwnerTranscribesAVoiceMessageWhenAsked(t *testing.T) {
+	s := openTest(t)
+	d := startFakeDaemon(t)
+	s.ToggleDock("whatsapp")
+	waitFor(t, "the tab", func() bool { st := waState(s); return st != nil && st.Linked })
+	maria := "5511999@s.whatsapp.net"
+	if err := s.WhatsApp(WhatsAppAction{Do: "chat", Chat: maria}); err != nil {
+		t.Fatal(err)
+	}
+	voice := func() WAMessageRow {
+		for _, m := range waState(s).Messages {
+			if m.ID == "v1" {
+				return m
+			}
+		}
+		return WAMessageRow{}
+	}
+	if v := voice(); !v.CanTranscribe || v.Transcript != "" || !waState(s).Transcribe.Ready {
+		t.Fatalf("before asking: %+v, %+v", v, waState(s).Transcribe)
+	}
+	d.mu.Lock()
+	asked := len(d.transcribed)
+	d.mu.Unlock()
+	if asked != 0 {
+		t.Fatal("transcribed before anybody asked")
+	}
+	if err := s.WhatsApp(WhatsAppAction{Do: "transcribe", Chat: maria, Message: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the words under the message", func() bool { st := waState(s); return st != nil && voice().Transcript == "o pedido chega amanhã?" })
+	if v := voice(); v.CanTranscribe || v.Transcribing {
+		t.Errorf("after: %+v", v)
 	}
 }

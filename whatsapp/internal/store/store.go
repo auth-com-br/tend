@@ -57,6 +57,10 @@ type Message struct {
 	// none, so an agent reading the chat knows something was there.
 	Kind string `json:"kind"`
 	Text string `json:"text"`
+	// Transcript is an audio message's words, once transcribed; Audio is
+	// that it can be — its download was kept when it arrived.
+	Transcript string `json:"transcript,omitempty"`
+	Audio      bool   `json:"audio,omitempty"`
 }
 
 // Chat is one conversation.
@@ -189,6 +193,31 @@ CREATE TABLE IF NOT EXISTS messages (
 	PRIMARY KEY (chat, id)
 );
 CREATE INDEX IF NOT EXISTS messages_by_time ON messages (chat, at);
+-- What it takes to download an audio message again, kept as it arrives:
+-- transcribing one is done when asked (audio.transcribe), not then, and
+-- the message itself keeps only "[audio, 12s]". Audio that arrived before
+-- this was kept cannot be transcribed.
+CREATE TABLE IF NOT EXISTS media (
+	chat        TEXT NOT NULL,
+	id          TEXT NOT NULL,
+	direct_path TEXT NOT NULL,
+	media_key   BLOB NOT NULL,
+	enc_sha256  BLOB NOT NULL,
+	sha256      BLOB NOT NULL,
+	length      INTEGER NOT NULL DEFAULT 0,
+	mimetype    TEXT NOT NULL DEFAULT '',
+	seconds     INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (chat, id)
+);
+-- An audio message's words, once transcribed: apart from messages.text,
+-- which WhatsApp's history sync writes again, and would undo it.
+CREATE TABLE IF NOT EXISTS transcripts (
+	chat TEXT NOT NULL,
+	id   TEXT NOT NULL,
+	text TEXT NOT NULL,
+	fold TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (chat, id)
+);
 CREATE TABLE IF NOT EXISTS replies (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	chat       TEXT NOT NULL,
@@ -443,9 +472,9 @@ func (s *Store) Messages(ctx context.Context, chat string, limit int, before str
 		until = m.At.UnixMilli()
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT chat, id, sender, sender_name, from_me, at, kind, text FROM messages
-		WHERE chat = ? AND (at < ? OR (at = ? AND id < ?))
-		ORDER BY at DESC, id DESC LIMIT ?`, chat, until, until, before, limit)
+		SELECT `+messageColumns+` FROM messages m
+		WHERE m.chat = ? AND (m.at < ? OR (m.at = ? AND m.id < ?))
+		ORDER BY m.at DESC, m.id DESC LIMIT ?`, chat, until, until, before, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -462,8 +491,8 @@ func (s *Store) Messages(ctx context.Context, chat string, limit int, before str
 // Message is one message, by chat and id.
 func (s *Store) Message(ctx context.Context, chat, id string) (Message, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT chat, id, sender, sender_name, from_me, at, kind, text FROM messages
-		WHERE chat = ? AND id = ?`, chat, id)
+		SELECT `+messageColumns+` FROM messages m
+		WHERE m.chat = ? AND m.id = ?`, chat, id)
 	if err != nil {
 		return Message{}, err
 	}
@@ -488,14 +517,21 @@ func (s *Store) Search(ctx context.Context, query, chat string, limit int) ([]Me
 		limit = 30
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT chat, id, sender, sender_name, from_me, at, kind, text FROM messages
-		WHERE instr(fold, ?) > 0 AND (? = '' OR chat = ?)
-		ORDER BY at DESC LIMIT ?`, query, chat, chat, limit)
+		SELECT `+messageColumns+` FROM messages m
+		WHERE (instr(m.fold, ?) > 0 OR instr(coalesce((SELECT t.fold FROM transcripts t WHERE t.chat = m.chat AND t.id = m.id), ''), ?) > 0)
+			AND (? = '' OR m.chat = ?)
+		ORDER BY m.at DESC LIMIT ?`, query, query, chat, chat, limit)
 	if err != nil {
 		return nil, err
 	}
 	return scanMessages(rows)
 }
+
+// messageColumns are a message's, with its transcript and whether its audio
+// can be transcribed.
+const messageColumns = `m.chat, m.id, m.sender, m.sender_name, m.from_me, m.at, m.kind, m.text,
+	coalesce((SELECT t.text FROM transcripts t WHERE t.chat = m.chat AND t.id = m.id), ''),
+	EXISTS (SELECT 1 FROM media d WHERE d.chat = m.chat AND d.id = m.id)`
 
 func scanMessages(rows *sql.Rows) ([]Message, error) {
 	defer rows.Close()
@@ -503,7 +539,7 @@ func scanMessages(rows *sql.Rows) ([]Message, error) {
 	for rows.Next() {
 		var m Message
 		var at int64
-		if err := rows.Scan(&m.Chat, &m.ID, &m.Sender, &m.SenderName, &m.FromMe, &at, &m.Kind, &m.Text); err != nil {
+		if err := rows.Scan(&m.Chat, &m.ID, &m.Sender, &m.SenderName, &m.FromMe, &at, &m.Kind, &m.Text, &m.Transcript, &m.Audio); err != nil {
 			return nil, err
 		}
 		m.At = time.UnixMilli(at)
@@ -524,7 +560,7 @@ func (s *Store) Counts(ctx context.Context) (chats, messages, pending int, err e
 // when unlinking — always — and what a customer's request to be erased
 // (LGPD's right to deletion) comes down to when it is all of them.
 func (s *Store) Forget(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM chats; DELETE FROM chat_labels; DELETE FROM replies;`); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM chats; DELETE FROM chat_labels; DELETE FROM replies; DELETE FROM media; DELETE FROM transcripts;`); err != nil {
 		return err
 	}
 	// The rows are gone from the tables; VACUUM takes them out of the file's
@@ -656,4 +692,54 @@ func (s *Store) transition(ctx context.Context, id int64, to, sentID, reason str
 		return r, fmt.Errorf("%w: reply %d is %s", ErrDecided, id, r.State)
 	}
 	return r, nil
+}
+
+// Media is what it takes to download an audio message again.
+type Media struct {
+	Chat, ID   string
+	DirectPath string
+	MediaKey   []byte
+	EncSHA256  []byte
+	SHA256     []byte
+	Length     int64
+	Mimetype   string
+	Seconds    int
+}
+
+// PutMedia keeps an audio message's download, as it arrives.
+func (s *Store) PutMedia(ctx context.Context, m Media) error {
+	if m.Chat == "" || m.ID == "" || m.DirectPath == "" || len(m.MediaKey) == 0 {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO media (chat, id, direct_path, media_key, enc_sha256, sha256, length, mimetype, seconds)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (chat, id) DO UPDATE SET direct_path = excluded.direct_path, media_key = excluded.media_key,
+			enc_sha256 = excluded.enc_sha256, sha256 = excluded.sha256, length = excluded.length,
+			mimetype = excluded.mimetype, seconds = excluded.seconds`,
+		m.Chat, m.ID, m.DirectPath, m.MediaKey, m.EncSHA256, m.SHA256, m.Length, m.Mimetype, m.Seconds)
+	return err
+}
+
+// ErrNoMedia is an audio message whose download was not kept: it arrived
+// before tend kept them.
+var ErrNoMedia = errors.New("this audio arrived before tend kept audio to transcribe; only audio that arrives from now on can be")
+
+// MediaOf is an audio message's download.
+func (s *Store) MediaOf(ctx context.Context, chat, id string) (Media, error) {
+	m := Media{Chat: chat, ID: id}
+	err := s.db.QueryRowContext(ctx, `SELECT direct_path, media_key, enc_sha256, sha256, length, mimetype, seconds
+		FROM media WHERE chat = ? AND id = ?`, chat, id).
+		Scan(&m.DirectPath, &m.MediaKey, &m.EncSHA256, &m.SHA256, &m.Length, &m.Mimetype, &m.Seconds)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Media{}, ErrNoMedia
+	}
+	return m, err
+}
+
+// PutTranscript keeps an audio message's words.
+func (s *Store) PutTranscript(ctx context.Context, chat, id, text string) error {
+	text = strings.TrimSpace(text)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO transcripts (chat, id, text, fold) VALUES (?, ?, ?, ?)
+		ON CONFLICT (chat, id) DO UPDATE SET text = excluded.text, fold = excluded.fold`, chat, id, text, Fold(text))
+	return err
 }
