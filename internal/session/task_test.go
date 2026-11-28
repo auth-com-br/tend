@@ -3,6 +3,7 @@ package session
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -173,7 +174,7 @@ func TestTasksComeBackAfterARestartAndLoseAClosedSpace(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("restored %d tasks", len(got))
 	}
-	if *got[0] != *kept {
+	if !reflect.DeepEqual(*got[0], *kept) {
 		t.Errorf("restored\n %+v\nwant\n %+v", *got[0], *kept)
 	}
 	if got[2].Workspace != 0 {

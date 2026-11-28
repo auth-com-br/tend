@@ -466,10 +466,36 @@ notification. A time that passed while the server was down is started when
 it comes back, once. Times are `2026-11-27 09:00`, a date, `09:00` (the next
 one), `+30m`, or RFC 3339.
 
+The agenda's fields place a task in a calendar and keep it organized:
+
+```bash
+tend task add -due "2026-12-05 18:00" -dur 30m -prio high -project Financeiro \
+  -tag cobrança -repeat monthly:5 charge the customers
+tend task add -parent 3 -dur 1h take the backup     # a step of task 3
+tend task edit 3 -prio low -due ""                  # only what is named changes
+tend task list -project financeiro -tag cobrança
+```
+
+- `-dur` how long it takes (`30m`, `1h30m`, or minutes), from its due or
+  start time on;
+- `-prio` none, low, medium or high (or 0–3);
+- `-project` the project or customer, and `-tag` labels, comma-separated;
+- `-parent` the task it is a step of (no loops; deleting a parent leaves
+  its steps on their own);
+- `-repeat` `daily`, `weekdays`, `weekly:mon,thu`, `monthly:5` (the last day
+  in a shorter month) or `every:3d` / `every:2w`. Doing a repeating task
+  plans the next one: the same task, to do, at the next time the rule gives
+  after its own and after now — a task left undone for a week is not owed
+  seven times.
+
+A task can also say what it came from — a WhatsApp message, by chat and id —
+for a client to open.
+
 The same tasks are `task.list`, `task.create`, `task.update` and
-`task.delete` on the automation socket, and `list_tasks`, `add_task` and
-`complete_task` in tend's own MCP server (`tend mcp serve`), so an agent can
-keep the plan too.
+`task.delete` on the automation socket (with `duration`, `priority`,
+`project`, `tags`, `parent_id`, `repeat` and `link`), and `list_tasks`,
+`add_task`, `update_task` and `complete_task` in tend's own MCP server
+(`tend mcp serve`), so an agent can keep and reorganize the plan too.
 
 ## Layouts
 

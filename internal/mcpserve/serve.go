@@ -310,7 +310,32 @@ var tools = []map[string]any{
 			"agent":    str("The agent to start for it: the command, as claude or codex."),
 			"prompt":   str("The first message for that agent."),
 			"space":    str("The space it belongs to (w_3). Default: your own space; none for a space of its own."),
+			"duration": map[string]any{"type": "integer", "description": "How long it takes, in minutes: its place in the calendar."},
+			"priority": map[string]any{"type": "integer", "description": "0 none, 1 low, 2 medium, 3 high."},
+			"project":  str("The project or customer it is for."),
+			"tags":     str("Labels, comma-separated (infra, cobrança)."),
+			"parent":   map[string]any{"type": "integer", "description": "The task this is a step of, by id."},
+			"repeat":   str("A rule to repeat it by: daily, weekdays, weekly:mon,thu, monthly:5, every:3d. Done, the next one is planned."),
 		}, "title"),
+	},
+	{
+		"name": "update_task",
+		"description": "Change a task of the session's plan: reschedule it, retitle it, set its priority, project, labels, " +
+			"duration or repeat, make it a step of another, or set its status. Only what you give is changed; an empty text clears it.",
+		"inputSchema": schema(map[string]any{
+			"task_id":  map[string]any{"type": "integer", "description": "The task's id, from list_tasks."},
+			"title":    str("Its title."),
+			"notes":    str("More about it."),
+			"status":   str("todo, doing or done."),
+			"due":      str("When it is to be done by, RFC 3339; empty clears it."),
+			"start_at": str("When to start its agent, RFC 3339; empty clears it."),
+			"duration": map[string]any{"type": "integer", "description": "How long it takes, in minutes."},
+			"priority": map[string]any{"type": "integer", "description": "0 none, 1 low, 2 medium, 3 high."},
+			"project":  str("The project or customer it is for."),
+			"tags":     str("Labels, comma-separated; empty clears them."),
+			"parent":   map[string]any{"type": "integer", "description": "The task this is a step of; 0 for none."},
+			"repeat":   str("daily, weekdays, weekly:mon,thu, monthly:5, every:3d; empty for none."),
+		}, "task_id"),
 	},
 	{
 		"name":        "complete_task",
@@ -378,6 +403,8 @@ func (s *Server) call(name string, args map[string]any) (string, error) {
 		return s.listTasks(args)
 	case "add_task":
 		return s.addTask(args)
+	case "update_task":
+		return s.updateTask(args)
 	case "complete_task":
 		id, ok := args["task_id"].(float64)
 		if !ok || id <= 0 {
@@ -659,13 +686,28 @@ func (s *Server) listTasks(args map[string]any) (string, error) {
 // describeTask is one task as a line.
 func describeTask(m map[string]any) string {
 	parts := []string{fmt.Sprintf("task %v", m["task_id"]), "status=" + text(m["status"]), fmt.Sprintf("title=%q", text(m["title"]))}
-	for _, k := range []string{"due", "start_at", "agent", "workspace_id", "pane_id", "error"} {
+	for _, k := range []string{"due", "start_at", "agent", "workspace_id", "pane_id", "project", "repeat", "completed", "error"} {
 		if v := text(m[k]); v != "" {
-			if k == "error" {
+			if k == "error" || k == "project" {
 				v = fmt.Sprintf("%q", v)
 			}
 			parts = append(parts, k+"="+v)
 		}
+	}
+	for _, k := range []string{"duration", "priority", "parent_id"} {
+		if n, _ := m[k].(float64); n != 0 {
+			parts = append(parts, fmt.Sprintf("%s=%d", k, int64(n)))
+		}
+	}
+	if tags, _ := m["tags"].([]any); len(tags) > 0 {
+		var ts []string
+		for _, t := range tags {
+			ts = append(ts, text(t))
+		}
+		parts = append(parts, "tags="+strings.Join(ts, ","))
+	}
+	if l, _ := m["link"].(map[string]any); l != nil {
+		parts = append(parts, fmt.Sprintf("from=%s:%s/%s", text(l["kind"]), text(l["chat"]), text(l["message"])))
 	}
 	return strings.Join(parts, " ")
 }
@@ -684,6 +726,7 @@ func (s *Server) addTask(args map[string]any) (string, error) {
 	if params["start_at"] != nil && params["agent"] == nil {
 		return "", errors.New("start_at starts an agent: name it with agent")
 	}
+	agendaParams(args, params)
 	// The caller's own space unless it says otherwise: a task an agent
 	// plans is most often about the project it is in.
 	switch space := strings.TrimSpace(text(args["space"])); space {
@@ -703,4 +746,56 @@ func (s *Server) addTask(args map[string]any) (string, error) {
 	}
 	m, _ := r["task"].(map[string]any)
 	return "added " + describeTask(m), nil
+}
+
+// agendaParams copies the agenda's fields an agent gave into a task.create
+// or task.update's params: numbers as numbers, labels split on commas, and
+// parent as the socket's parent_id. A text given empty is kept empty, which
+// clears it on an update.
+func agendaParams(args, params map[string]any) {
+	for _, k := range []string{"duration", "priority"} {
+		if n, ok := args[k].(float64); ok {
+			params[k] = int(n)
+		}
+	}
+	if n, ok := args["parent"].(float64); ok {
+		params["parent_id"] = int64(n)
+	}
+	for _, k := range []string{"project", "repeat"} {
+		if v, ok := args[k].(string); ok {
+			params[k] = strings.TrimSpace(v)
+		}
+	}
+	if v, ok := args["tags"].(string); ok {
+		tags := []string{}
+		for _, t := range strings.Split(v, ",") {
+			if t = strings.TrimSpace(t); t != "" {
+				tags = append(tags, t)
+			}
+		}
+		params["tags"] = tags
+	}
+}
+
+func (s *Server) updateTask(args map[string]any) (string, error) {
+	id, ok := args["task_id"].(float64)
+	if !ok || id <= 0 {
+		return "", errors.New("task_id is required")
+	}
+	params := map[string]any{"task_id": int64(id)}
+	for _, k := range []string{"title", "notes", "status", "due", "start_at"} {
+		if v, ok := args[k].(string); ok {
+			params[k] = strings.TrimSpace(v)
+		}
+	}
+	agendaParams(args, params)
+	if len(params) == 1 {
+		return "", errors.New("say what to change")
+	}
+	r, err := s.API.Call("task.update", params)
+	if err != nil {
+		return "", err
+	}
+	m, _ := r["task"].(map[string]any)
+	return "changed " + describeTask(m), nil
 }

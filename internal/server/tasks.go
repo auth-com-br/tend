@@ -122,6 +122,19 @@ func taskChange(p proto.TaskParams) (session.TaskChange, error) {
 		ws := session.WorkspaceID(*p.Workspace)
 		c.Workspace = &ws
 	}
+	if p.Duration != nil {
+		d := time.Duration(*p.Duration) * time.Minute
+		c.Duration = &d
+	}
+	c.Priority, c.Project, c.Tags, c.Repeat = p.Priority, p.Project, p.Tags, p.Repeat
+	if p.Parent != nil {
+		parent := session.TaskID(*p.Parent)
+		c.Parent = &parent
+	}
+	if p.Link != nil {
+		l := session.TaskLink{Kind: p.Link.Kind, Chat: p.Link.Chat, Message: p.Link.Message, Label: p.Link.Label}
+		c.Link = &l
+	}
 	if c.Agent != nil && strings.ContainsAny(*c.Agent, "\n\r") {
 		// It is typed into a shell: a line break would run what follows it.
 		return c, errors.New("an agent is one command line")
@@ -136,13 +149,19 @@ func taskInfo(t *session.Task) proto.TaskInfo {
 		}
 		return at.Unix()
 	}
-	return proto.TaskInfo{
+	info := proto.TaskInfo{
 		ID: uint64(t.ID), Title: t.Title, Notes: t.Notes, Status: string(t.Status),
 		Due: sec(t.Due), StartAt: sec(t.StartAt), Workspace: uint64(t.Workspace),
 		Agent: t.Agent, Prompt: t.Prompt, Pane: uint64(t.Pane),
 		Started: sec(t.Started), Error: t.Error,
 		Created: sec(t.Created), Updated: sec(t.Updated),
+		Duration: int(t.Duration / time.Minute), Priority: t.Priority, Project: t.Project,
+		Tags: t.Tags, Parent: uint64(t.Parent), Repeat: t.Repeat, Completed: sec(t.Completed),
 	}
+	if !t.Link.Zero() {
+		info.Link = &proto.TaskLink{Kind: t.Link.Kind, Chat: t.Link.Chat, Message: t.Link.Message, Label: t.Link.Label}
+	}
+	return info
 }
 
 // taskLoop starts each task's agent when its time comes, until the server

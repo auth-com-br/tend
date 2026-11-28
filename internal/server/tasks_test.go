@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -120,7 +121,7 @@ func TestTasksAreToldToClientsAndSurviveARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := taskServer(t, state, clock, policy.Policy{})
-	if again := second.Tasks(); len(again) != 1 || again[0] != got[0] {
+	if again := second.Tasks(); len(again) != 1 || !reflect.DeepEqual(again[0], got[0]) {
 		t.Errorf("after a restart tasks = %+v, want %+v", again, got)
 	}
 }

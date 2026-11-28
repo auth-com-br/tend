@@ -73,6 +73,18 @@ type TaskSnapshot struct {
 	Error     string `json:"error,omitempty"`
 	Created   int64  `json:"created,omitempty"`
 	Updated   int64  `json:"updated,omitempty"`
+	// The agenda's (task.go). Duration is in seconds.
+	Duration    int64    `json:"duration,omitempty"`
+	Priority    int      `json:"priority,omitempty"`
+	Project     string   `json:"project,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+	Parent      uint64   `json:"parent,omitempty"`
+	Repeat      string   `json:"repeat,omitempty"`
+	LinkKind    string   `json:"link_kind,omitempty"`
+	LinkChat    string   `json:"link_chat,omitempty"`
+	LinkMessage string   `json:"link_message,omitempty"`
+	LinkLabel   string   `json:"link_label,omitempty"`
+	Completed   int64    `json:"completed,omitempty"`
 }
 
 // GroupSnapshot is one group and the companies it has had spaces of.
@@ -184,6 +196,10 @@ func (s *Session) SnapshotWith(dirs map[PaneID]string, sessions map[PaneID]Agent
 			Agent: t.Agent, Prompt: t.Prompt, Pane: uint64(t.Pane),
 			Started: unix(t.Started), Error: t.Error,
 			Created: unix(t.Created), Updated: unix(t.Updated),
+			Duration: int64(t.Duration / time.Second), Priority: t.Priority, Project: t.Project,
+			Tags: t.Tags, Parent: uint64(t.Parent), Repeat: t.Repeat,
+			LinkKind: t.Link.Kind, LinkChat: t.Link.Chat, LinkMessage: t.Link.Message, LinkLabel: t.Link.Label,
+			Completed: unix(t.Completed),
 		})
 	}
 	for _, c := range s.companies {
@@ -403,6 +419,10 @@ func Restore(snap Snapshot) (*Session, error) {
 			Agent: ts.Agent, Prompt: ts.Prompt, Pane: PaneID(ts.Pane),
 			Started: fromUnix(ts.Started), Error: ts.Error,
 			Created: fromUnix(ts.Created), Updated: fromUnix(ts.Updated),
+			Duration: time.Duration(ts.Duration) * time.Second, Priority: ts.Priority, Project: ts.Project,
+			Tags: ts.Tags, Parent: TaskID(ts.Parent), Repeat: ts.Repeat,
+			Link:      TaskLink{Kind: ts.LinkKind, Chat: ts.LinkChat, Message: ts.LinkMessage, Label: ts.LinkLabel},
+			Completed: fromUnix(ts.Completed),
 		})
 	}
 	s.sanitizeTasks()

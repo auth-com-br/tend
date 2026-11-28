@@ -65,9 +65,44 @@ type Task struct {
 	Started time.Time
 	Error   string
 
+	// The agenda's (docs/TOOLS.md, "Tasks"): how long it takes, from Due
+	// or StartAt on; how much it matters, 0 to 3 (none, low, medium,
+	// high); the project or customer it is for, and labels; the task it is
+	// a step of; the rule it repeats by (repeat.go); and what it came from
+	// — a WhatsApp message — for a client to open.
+	Duration time.Duration
+	Priority int
+	Project  string
+	Tags     []string
+	Parent   TaskID
+	Repeat   string
+	Link     TaskLink
+	// Completed is when it was done.
+	Completed time.Time
+
 	Created time.Time
 	Updated time.Time
 }
+
+// TaskLink is what a task came from: a WhatsApp message, by its chat and
+// id, with the chat's name to say. The zero value is none.
+type TaskLink struct {
+	Kind    string // "whatsapp"
+	Chat    string
+	Message string
+	Label   string
+}
+
+// Zero reports no link.
+func (l TaskLink) Zero() bool { return l.Kind == "" && l.Chat == "" && l.Message == "" }
+
+// Task priorities, 0 to 3.
+const (
+	PriorityNone = iota
+	PriorityLow
+	PriorityMedium
+	PriorityHigh
+)
 
 // TaskChange is what to set on a task. A nil field is left as it is, so an
 // update names only what it changes; a zero time or id clears the field.
@@ -80,9 +115,21 @@ type TaskChange struct {
 	Workspace *WorkspaceID
 	Agent     *string
 	Prompt    *string
+	Duration  *time.Duration
+	Priority  *int
+	Project   *string
+	Tags      *[]string
+	Parent    *TaskID
+	Repeat    *string
+	Link      *TaskLink
 }
 
 var (
+	// ErrBadPriority is a priority not 0 to 3.
+	ErrBadPriority = errors.New("session: a task's priority is 0 (none) to 3 (high)")
+	// ErrBadParent is a parent that is the task itself, one of its own
+	// steps, or not a task.
+	ErrBadParent = errors.New("session: a task's parent is another task, not itself or one of its steps")
 	// ErrNoSuchTask is a task id the session does not have.
 	ErrNoSuchTask = errors.New("session: no such task")
 	// ErrBadTaskStatus is a status that is not todo, doing or done.
@@ -138,8 +185,59 @@ func (s *Session) UpdateTask(id TaskID, c TaskChange, now time.Time) error {
 		edited.Started, edited.Error = time.Time{}, ""
 	}
 	edited.Updated = second(now)
+	finished := t.Status != TaskDone && edited.Status == TaskDone
+	if finished {
+		edited.Completed = second(now)
+	} else if edited.Status != TaskDone {
+		edited.Completed = time.Time{}
+	}
 	*t = edited
+	if finished {
+		s.repeatTask(t, now)
+	}
 	return nil
+}
+
+// repeatTask makes the next of a repeating task just done: the same task,
+// to do, at the next time its rule gives after its own and after now. The
+// one done keeps no rule, so doing it again — reopened, done twice — does
+// not make a second next one. Its steps are not copied: they were this
+// time's.
+func (s *Session) repeatTask(t *Task, now time.Time) {
+	r, err := ParseRepeat(t.Repeat)
+	if err != nil || r.Zero() {
+		return
+	}
+	anchor := t.Due
+	if anchor.IsZero() {
+		anchor = t.StartAt
+	}
+	if anchor.IsZero() {
+		anchor = now
+	}
+	next := r.NextAfter(anchor, now)
+	if next.IsZero() {
+		return
+	}
+	shift := next.Sub(anchor)
+	n := *t
+	n.Tags = append([]string(nil), t.Tags...)
+	n.Status, n.Completed = TaskTodo, time.Time{}
+	n.Pane, n.Started, n.Error = 0, time.Time{}, ""
+	if !t.Due.IsZero() {
+		n.Due = second(t.Due.Add(shift))
+	}
+	if !t.StartAt.IsZero() {
+		n.StartAt = second(t.StartAt.Add(shift))
+	}
+	if t.Due.IsZero() && t.StartAt.IsZero() {
+		n.Due = second(next)
+	}
+	s.nextTask++
+	n.ID = TaskID(s.nextTask)
+	n.Created, n.Updated = second(now), second(now)
+	t.Repeat = ""
+	s.tasks = append(s.tasks, &n)
 }
 
 // applyTask writes a change into a task, checking it first.
@@ -180,7 +278,80 @@ func (s *Session) applyTask(t *Task, c TaskChange) error {
 	if c.Prompt != nil {
 		t.Prompt = *c.Prompt
 	}
+	if c.Duration != nil {
+		if *c.Duration < 0 {
+			return errors.New("session: a task's duration is not negative")
+		}
+		t.Duration = c.Duration.Truncate(time.Minute)
+	}
+	if c.Priority != nil {
+		if *c.Priority < PriorityNone || *c.Priority > PriorityHigh {
+			return fmt.Errorf("%w: %d", ErrBadPriority, *c.Priority)
+		}
+		t.Priority = *c.Priority
+	}
+	if c.Project != nil {
+		t.Project = strings.TrimSpace(*c.Project)
+	}
+	if c.Tags != nil {
+		t.Tags = cleanTags(*c.Tags)
+	}
+	if c.Parent != nil {
+		if p := *c.Parent; p != 0 {
+			if p == t.ID || s.isStepOf(p, t.ID) {
+				return fmt.Errorf("%w: %d", ErrBadParent, p)
+			}
+			if _, ok := s.Task(p); !ok {
+				return fmt.Errorf("%w: %d", ErrBadParent, p)
+			}
+		}
+		t.Parent = *c.Parent
+	}
+	if c.Repeat != nil {
+		if _, err := ParseRepeat(*c.Repeat); err != nil {
+			return err
+		}
+		t.Repeat = strings.ToLower(strings.TrimSpace(*c.Repeat))
+	}
+	if c.Link != nil {
+		t.Link = *c.Link
+	}
 	return nil
+}
+
+// isStepOf reports whether task id is task of's step, or a step of one,
+// however deep: a parent that is a step of the task would make a loop.
+func (s *Session) isStepOf(id, of TaskID) bool {
+	if of == 0 {
+		return false
+	}
+	for seen := 0; id != 0 && seen < len(s.tasks)+1; seen++ {
+		t, ok := s.Task(id)
+		if !ok {
+			return false
+		}
+		if t.Parent == of {
+			return true
+		}
+		id = t.Parent
+	}
+	return false
+}
+
+// cleanTags is labels as a task keeps them: trimmed, without a leading #,
+// none empty, each once (case aside), in the order given.
+func cleanTags(tags []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, tag := range tags {
+		tag = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(tag), "#"))
+		if tag == "" || seen[strings.ToLower(tag)] {
+			continue
+		}
+		seen[strings.ToLower(tag)] = true
+		out = append(out, tag)
+	}
+	return out
 }
 
 // RemoveTask deletes a task. The agent started for it, if any, is not
@@ -189,6 +360,13 @@ func (s *Session) RemoveTask(id TaskID) error {
 	for i, t := range s.tasks {
 		if t.ID == id {
 			s.tasks = slices.Delete(s.tasks, i, i+1)
+			// Its steps stand on their own: deleting the plan does not
+			// delete the work listed under it.
+			for _, step := range s.tasks {
+				if step.Parent == id {
+					step.Parent = 0
+				}
+			}
 			return nil
 		}
 	}
@@ -304,7 +482,21 @@ func (s *Session) sanitizeTasks() {
 		if !t.Status.Valid() {
 			t.Status = TaskTodo
 		}
+		if t.Priority < PriorityNone || t.Priority > PriorityHigh {
+			t.Priority = PriorityNone
+		}
+		if _, err := ParseRepeat(t.Repeat); err != nil {
+			t.Repeat = ""
+		}
 		s.nextTask = max(s.nextTask, uint64(t.ID))
+	}
+	// A parent gone, or one that loops back, is let go of.
+	for _, t := range s.tasks {
+		if t.Parent != 0 {
+			if _, ok := s.Task(t.Parent); !ok || t.Parent == t.ID || s.isStepOf(t.Parent, t.ID) {
+				t.Parent = 0
+			}
+		}
 	}
 }
 

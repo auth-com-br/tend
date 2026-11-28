@@ -1,6 +1,9 @@
 package api
 
-import "github.com/auth-com-br/tend/internal/session"
+import (
+	"github.com/auth-com-br/tend/internal/proto"
+	"github.com/auth-com-br/tend/internal/session"
+)
 
 // The parameters of each method, as named types: the handlers decode into
 // them and the published schema (tend api schema) is read off them, so
@@ -477,6 +480,17 @@ type TaskParams struct {
 	WorkspaceID *string `json:"workspace_id"`
 	Agent       *string `json:"agent"`
 	Prompt      *string `json:"prompt"`
+	// The agenda's: duration in minutes; priority 0 (none) to 3 (high);
+	// project and tags; parent_id, the task this is a step of (0 for
+	// none); repeat, a rule (daily, weekdays, weekly:mon,thu, monthly:5,
+	// every:3d; "" for none); link, what it came from.
+	Duration *int            `json:"duration"`
+	Priority *int            `json:"priority"`
+	Project  *string         `json:"project"`
+	Tags     *[]string       `json:"tags"`
+	ParentID *uint64         `json:"parent_id"`
+	Repeat   *string         `json:"repeat"`
+	Link     *proto.TaskLink `json:"link"`
 }
 
 // BrowserAttachParams attaches a browser; Name says which, for status.

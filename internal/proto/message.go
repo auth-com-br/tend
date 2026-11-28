@@ -450,6 +450,11 @@ const (
 	// agents at their time, and says when they change with
 	// EventTasksChanged.
 	FeatureTasks = "tasks"
+	// FeatureAgenda: a task keeps the agenda's fields — duration,
+	// priority, project, tags, parent, repeat, link — and doing a
+	// repeating one plans the next. A server without it takes task.* and
+	// drops them without a word, so a client asks before offering them.
+	FeatureAgenda = "agenda"
 )
 
 // KnownFeatures is every feature this build knows of, for the same reason
@@ -460,7 +465,7 @@ var KnownFeatures = []string{
 	FeatureFocusRequest, FeatureScrollRequest, FeatureKittyKeyboard, FeatureAgentView, FeatureServerShell, FeaturePopup, FeatureUpdate,
 	FeatureDockUnless, FeatureContext, FeatureContextArrived, FeatureFollowCwd, FeatureGitHubFolders,
 	FeatureGroups, FeatureWheelKeys, FeatureDormant, FeatureMarkUnread, FeatureUsage,
-	FeatureTasks,
+	FeatureTasks, FeatureAgenda,
 }
 
 // --- session ---------------------------------------------------------------
@@ -1009,6 +1014,27 @@ type TaskInfo struct {
 	Error   string `json:"error,omitempty"`
 	Created int64  `json:"created,omitempty"`
 	Updated int64  `json:"updated,omitempty"`
+	// The agenda's: Duration in minutes; Priority 0 (none) to 3 (high);
+	// Project and Tags; Parent, the task this is a step of; Repeat, its
+	// rule (daily, weekdays, weekly:mon,thu, monthly:5, every:3d); Link,
+	// what it came from; Completed, when it was done.
+	Duration  int       `json:"duration,omitempty"`
+	Priority  int       `json:"priority,omitempty"`
+	Project   string    `json:"project,omitempty"`
+	Tags      []string  `json:"tags,omitempty"`
+	Parent    uint64    `json:"parent,omitempty"`
+	Repeat    string    `json:"repeat,omitempty"`
+	Link      *TaskLink `json:"link,omitempty"`
+	Completed int64     `json:"completed,omitempty"`
+}
+
+// TaskLink is what a task came from: a WhatsApp message, by its chat and
+// id, and the chat's name.
+type TaskLink struct {
+	Kind    string `json:"kind"`
+	Chat    string `json:"chat,omitempty"`
+	Message string `json:"message,omitempty"`
+	Label   string `json:"label,omitempty"`
 }
 
 // TaskParams names a task, for update and delete, and what to set on it,
@@ -1024,6 +1050,14 @@ type TaskParams struct {
 	Workspace *uint64 `json:"workspace,omitempty"`
 	Agent     *string `json:"agent,omitempty"`
 	Prompt    *string `json:"prompt,omitempty"`
+	// The agenda's, as TaskInfo has them; an empty Link takes it away.
+	Duration *int      `json:"duration,omitempty"`
+	Priority *int      `json:"priority,omitempty"`
+	Project  *string   `json:"project,omitempty"`
+	Tags     *[]string `json:"tags,omitempty"`
+	Parent   *uint64   `json:"parent,omitempty"`
+	Repeat   *string   `json:"repeat,omitempty"`
+	Link     *TaskLink `json:"link,omitempty"`
 }
 
 // TaskListResult is task.list's answer, in the order the tasks were made.

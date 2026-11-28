@@ -30,6 +30,15 @@ type TaskInfo struct {
 	Error       string `json:"error,omitempty"`
 	Created     string `json:"created,omitempty"`
 	Updated     string `json:"updated,omitempty"`
+	// The agenda's, as TaskParams has them; completed is when it was done.
+	Duration  int             `json:"duration,omitempty"`
+	Priority  int             `json:"priority,omitempty"`
+	Project   string          `json:"project,omitempty"`
+	Tags      []string        `json:"tags,omitempty"`
+	ParentID  uint64          `json:"parent_id,omitempty"`
+	Repeat    string          `json:"repeat,omitempty"`
+	Link      *proto.TaskLink `json:"link,omitempty"`
+	Completed string          `json:"completed,omitempty"`
 }
 
 // task answers task.list, task.create, task.update and task.delete.
@@ -72,6 +81,8 @@ func (a *API) task(req Request) (any, error) {
 func taskParams(p TaskParams) (proto.TaskParams, error) {
 	out := proto.TaskParams{
 		Task: p.TaskID, Title: p.Title, Notes: p.Notes, Status: p.Status, Agent: p.Agent, Prompt: p.Prompt,
+		Duration: p.Duration, Priority: p.Priority, Project: p.Project, Tags: p.Tags, Parent: p.ParentID,
+		Repeat: p.Repeat, Link: p.Link,
 	}
 	var err error
 	if out.Due, err = taskTime("due", p.Due); err != nil {
@@ -121,6 +132,8 @@ func taskInfo(t proto.TaskInfo) TaskInfo {
 		TaskID: t.ID, Title: t.Title, Notes: t.Notes, Status: t.Status,
 		Due: stamp(t.Due), StartAt: stamp(t.StartAt), Agent: t.Agent, Prompt: t.Prompt,
 		Started: stamp(t.Started), Error: t.Error, Created: stamp(t.Created), Updated: stamp(t.Updated),
+		Duration: t.Duration, Priority: t.Priority, Project: t.Project, Tags: t.Tags, ParentID: t.Parent,
+		Repeat: t.Repeat, Link: t.Link, Completed: stamp(t.Completed),
 	}
 	if t.Workspace != 0 {
 		out.WorkspaceID = WorkspaceID(session.WorkspaceID(t.Workspace))

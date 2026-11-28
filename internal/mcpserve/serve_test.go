@@ -115,7 +115,7 @@ func TestAnMCPClientIsGreetedAndShownTheTools(t *testing.T) {
 			t.Errorf("%s has no input schema", m["name"])
 		}
 	}
-	want := "list_agents start_agent send_message read_screen wait_for_agent list_tasks add_task complete_task focus_agent"
+	want := "list_agents start_agent send_message read_screen wait_for_agent list_tasks add_task update_task complete_task focus_agent"
 	if strings.Join(names, " ") != want {
 		t.Fatalf("tools = %v, want %s", names, want)
 	}
@@ -277,5 +277,38 @@ func TestANewAgentsLostFirstEnterIsPressedAgain(t *testing.T) {
 	}
 	if enters != 1 {
 		t.Fatalf("Enter was pressed again %d times, want once: %v", enters, f.calls)
+	}
+}
+
+// TestAnAgentOrganizesTheAgenda: add_task takes the agenda's fields — a
+// duration, a priority, a project, labels, a parent and a repeat rule —
+// and update_task changes only what it names, an empty text clearing it;
+// a task's line says them back. If it regresses, an agent can plan a task
+// but not place it in the calendar, or rescheduling one blanks the rest.
+func TestAnAgentOrganizesTheAgenda(t *testing.T) {
+	f := newFake()
+	f.answers["task.create"] = map[string]any{"task": map[string]any{"task_id": 4, "title": "cobrar", "status": "todo",
+		"duration": float64(30), "priority": float64(3), "project": "Financeiro", "repeat": "monthly:5", "tags": []any{"cobrança"}}}
+	f.answers["task.update"] = map[string]any{"task": map[string]any{"task_id": 4, "title": "cobrar", "status": "todo", "priority": float64(1)}}
+	s := &Server{API: f}
+	got := session(t, s,
+		callTool("add_task", map[string]any{"title": "cobrar", "duration": 30, "priority": 3, "project": "Financeiro",
+			"tags": "cobrança, ", "parent": 2, "repeat": "monthly:5"}),
+		callTool("update_task", map[string]any{"task_id": 4, "priority": 1, "repeat": ""}),
+		callTool("update_task", map[string]any{"task_id": 4}),
+	)
+	if text, _ := toolText(t, got[0]); !strings.Contains(text, `project="Financeiro"`) || !strings.Contains(text, "priority=3") ||
+		!strings.Contains(text, "duration=30") || !strings.Contains(text, "repeat=monthly:5") || !strings.Contains(text, "tags=cobrança") {
+		t.Errorf("add_task = %q", text)
+	}
+	if _, isErr := toolText(t, got[2]); !isErr {
+		t.Error("an update that changes nothing was taken")
+	}
+	want := []string{
+		`task.create {"duration":30,"parent_id":2,"priority":3,"project":"Financeiro","repeat":"monthly:5","tags":["cobrança"],"title":"cobrar"}`,
+		`task.update {"priority":1,"repeat":"","task_id":4}`,
+	}
+	if strings.Join(f.calls, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("asked:\n%s\nwant:\n%s", strings.Join(f.calls, "\n"), strings.Join(want, "\n"))
 	}
 }
