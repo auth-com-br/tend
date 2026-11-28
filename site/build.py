@@ -136,7 +136,7 @@ LANGS = {
         "desk6_t": "Made for your desktop",
         "desk6_d": "Its own title bar with your desktop's button order, light or dark with your system, the palette on Ctrl+Shift+P, the agenda on Ctrl+Shift+A.",
         "dl_h": "Download the window",
-        "dl_note": "Built against Qt 6.10 on Ubuntu 26.04, and packaged for it; for another Linux, build it from the source (make desktop). Install tend first (above) — the window starts its sessions with it. WhatsApp is its own package and links your number as WhatsApp Web does, which is against WhatsApp's terms. No macOS or Windows window yet.",
+        "dl_note": "Built against Qt 6.10 on Ubuntu 26.04, and packaged for it; for another Linux, build it from the source (make desktop). The window's package needs tend's, of the same version: download both and <code>sudo apt install ./tend_0.19.0_amd64.deb ./tend-desktop_0.19.0_amd64.deb</code>. WhatsApp is its own package and links your number as WhatsApp Web does, which is against WhatsApp's terms. No macOS or Windows window yet.",
         "dl_all": "every file of the release",
         "install_h": "Install",
         "copy": "copy",
@@ -274,7 +274,7 @@ LANGS = {
         "desk6_t": "Feito para o seu desktop",
         "desk6_d": "Barra de títulos própria com os botões na ordem do seu sistema, clara ou escura com ele, a paleta no Ctrl+Shift+P, a agenda no Ctrl+Shift+A.",
         "dl_h": "Baixe a janela",
-        "dl_note": "Compilado com o Qt 6.10 no Ubuntu 26.04 e empacotado para ele; para outro Linux, compile a partir do código (make desktop). Instale o tend antes (acima) — a janela inicia as sessões com ele. O WhatsApp é um pacote à parte e conecta o seu número como o WhatsApp Web, o que vai contra os termos do WhatsApp. Ainda não há janela para macOS nem Windows.",
+        "dl_note": "Compilado com o Qt 6.10 no Ubuntu 26.04 e empacotado para ele; para outro Linux, compile a partir do código (make desktop). O pacote da janela precisa do pacote do tend na mesma versão: baixe os dois e rode <code>sudo apt install ./tend_0.19.0_amd64.deb ./tend-desktop_0.19.0_amd64.deb</code>. O WhatsApp é um pacote à parte e conecta o seu número como o WhatsApp Web, o que vai contra os termos do WhatsApp. Ainda não há janela para macOS nem Windows.",
         "dl_all": "todos os arquivos da versão",
         "install_h": "Instalar",
         "copy": "copiar",
@@ -412,7 +412,7 @@ LANGS = {
         "desk6_t": "Hecho para tu escritorio",
         "desk6_d": "Barra de título propia con los botones en el orden de tu sistema, clara u oscura con él, la paleta en Ctrl+Shift+P, la agenda en Ctrl+Shift+A.",
         "dl_h": "Descarga la ventana",
-        "dl_note": "Compilado con Qt 6.10 en Ubuntu 26.04 y empaquetado para él; para otro Linux, compílalo desde el código (make desktop). Instala tend antes (arriba) — la ventana inicia sus sesiones con él. WhatsApp es un paquete aparte y vincula tu número como WhatsApp Web, lo que va contra los términos de WhatsApp. Aún no hay ventana para macOS ni Windows.",
+        "dl_note": "Compilado con Qt 6.10 en Ubuntu 26.04 y empaquetado para él; para otro Linux, compílalo desde el código (make desktop). El paquete de la ventana necesita el de tend de la misma versión: descarga los dos y ejecuta <code>sudo apt install ./tend_0.19.0_amd64.deb ./tend-desktop_0.19.0_amd64.deb</code>. WhatsApp es un paquete aparte y vincula tu número como WhatsApp Web, lo que va contra los términos de WhatsApp. Aún no hay ventana para macOS ni Windows.",
         "dl_all": "todos los archivos de la versión",
         "install_h": "Instalar",
         "copy": "copiar",
@@ -550,7 +550,7 @@ LANGS = {
         "desk6_t": "あなたのデスクトップのために",
         "desk6_d": "システムのボタン順に従う独自のタイトルバー、システムに合わせたライト/ダーク、Ctrl+Shift+P でパレット、Ctrl+Shift+A でアジェンダ。",
         "dl_h": "ウィンドウをダウンロード",
-        "dl_note": "Ubuntu 26.04 上の Qt 6.10 でビルドし、そのためにパッケージ化しています。ほかの Linux ではソースからビルドしてください（make desktop）。先に tend をインストールしてください（上記）— ウィンドウはそれでセッションを起動します。WhatsApp は別パッケージで、WhatsApp Web と同じ方法で番号を連携します（WhatsApp の規約に反します）。macOS と Windows のウィンドウはまだありません。",
+        "dl_note": "Ubuntu 26.04 上の Qt 6.10 でビルドし、そのためにパッケージ化しています。ほかの Linux ではソースからビルドしてください（make desktop）。ウィンドウのパッケージには同じバージョンの tend のパッケージが必要です。両方をダウンロードして <code>sudo apt install ./tend_0.19.0_amd64.deb ./tend-desktop_0.19.0_amd64.deb</code> を実行してください。WhatsApp は別パッケージで、WhatsApp Web と同じ方法で番号を連携します（WhatsApp の規約に反します）。macOS と Windows のウィンドウはまだありません。",
         "dl_all": "リリースのすべてのファイル",
         "install_h": "インストール",
         "copy": "コピー",
@@ -688,7 +688,7 @@ LANGS = {
         "desk6_t": "为你的桌面而做",
         "desk6_d": "自带标题栏，按钮顺序跟随你的系统，随系统切换明暗，Ctrl+Shift+P 打开命令面板，Ctrl+Shift+A 打开日程。",
         "dl_h": "下载窗口版",
-        "dl_note": "在 Ubuntu 26.04 上用 Qt 6.10 构建并为其打包；其他 Linux 请从源码构建（make desktop）。请先安装 tend（见上方）—— 窗口用它启动会话。WhatsApp 是单独的软件包，以 WhatsApp Web 的方式关联你的号码，这违反 WhatsApp 的条款。暂无 macOS 和 Windows 窗口版。",
+        "dl_note": "在 Ubuntu 26.04 上用 Qt 6.10 构建并为其打包；其他 Linux 请从源码构建（make desktop）。窗口的软件包需要同版本的 tend 软件包：下载两者后运行 <code>sudo apt install ./tend_0.19.0_amd64.deb ./tend-desktop_0.19.0_amd64.deb</code>。WhatsApp 是单独的软件包，以 WhatsApp Web 的方式关联你的号码，这违反 WhatsApp 的条款。暂无 macOS 和 Windows 窗口版。",
         "dl_all": "该版本的全部文件",
         "install_h": "安装",
         "copy": "复制",
@@ -836,6 +836,7 @@ DESKTOP_RELEASE = "v0.19.0"
 DESKTOP_DL = f"https://github.com/auth-com-br/tend/releases/download/{DESKTOP_RELEASE}/"
 DESKTOP_FILES = (
     ("tend-desktop_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "Ubuntu 26.04 · .deb"),
+    ("tend_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "tend · .deb"),
     ("tend-whatsapp_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "tend-whatsapp · .deb"),
 )
 
