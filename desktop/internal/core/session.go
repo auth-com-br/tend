@@ -83,11 +83,13 @@ type Session struct {
 	dock dock
 	// pinned is the one tab a window of its own shows (tend-desktop -tab):
 	// the view stays on it, and the window shows nothing else.
-	pinned   uint64
-	files    filesTab
-	wa       waTab
-	spend    spending
-	agenda   agendaTab
+	pinned uint64
+	files  filesTab
+	wa     waTab
+	spend  spending
+	agenda agendaTab
+	// buttons is the title bar's, as the desktop lays them out (buttons.go).
+	buttons  ButtonLayout
 	docs     docs
 	menu     *ui.Menu
 	prompt   *Prompt

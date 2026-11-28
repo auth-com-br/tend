@@ -47,6 +47,8 @@ type State struct {
 	Toasts []Toast `json:"toasts,omitempty"`
 	// Theme is the window's colours.
 	Theme Theme `json:"theme"`
+	// Buttons is where the window's own title bar puts its buttons.
+	Buttons ButtonLayout `json:"buttons"`
 	// Settings is the settings screen, while it is open.
 	Settings *SettingsState `json:"settings,omitempty"`
 	// Spending is the spending screen, while it is open, and Spent what
@@ -264,6 +266,7 @@ func (s *Session) State() State {
 	st.Zoomed = s.zoom != 0
 	st.Pinned = s.pinned != 0
 	st.Theme = s.theme
+	st.Buttons = s.buttonsLocked()
 	st.Dock = s.dockStateLocked()
 	for _, d := range s.docs.list {
 		if d.Workspace == s.workspace {

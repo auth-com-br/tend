@@ -24,6 +24,9 @@ Window {
     readonly property bool maximized: visibility === Window.Maximized || visibility === Window.FullScreen
     flags: ownBar ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
     function toggleMaximized() { if (maximized) showNormal(); else showMaximized() }
+    // A screen's × goes on the side the desktop puts a window's close
+    // button (core/buttons.go), as the window's own does.
+    readonly property bool closeLeft: !!st.buttons && st.buttons.left.indexOf("close") >= 0
 
     // catppuccin mocha, tend's default theme's family, until the desktop
     // reads the theme from the settings (phase 2).
@@ -456,66 +459,23 @@ Window {
             spacing: 2
             ToolButton { text: "◫"; tip: "split side by side"; onClicked: Bridge.call("pane.split", { direction: "columns" }) }
             ToolButton { text: "⊟"; tip: "split one over the other"; onClicked: Bridge.call("pane.split", { direction: "rows" }) }
-            ToolButton { text: "✕"; tip: "close pane"; onClicked: Bridge.call("pane.close", {}) }
+            // No "close pane" here: next to the window's own buttons it read
+            // as closing the window, and a tab has its own ×; a pane closes
+            // from its menu or with Ctrl+Shift+W.
         }
 
-        // The window's own buttons, at its corner.
+        // The window's own buttons on the right, when the desktop puts
+        // them there; on the left they are the sidebar's (Sidebar.qml).
         Row {
             id: windowButtons
-            visible: root.ownBar
+            visible: root.ownBar && (st.buttons ? st.buttons.right.length > 0 : true)
             anchors.right: parent.right
             anchors.top: parent.top
             height: parent.height
             Rectangle { width: 1; height: 18; anchors.verticalCenter: parent.verticalCenter; color: theme.surface1 }
             Item { width: 6; height: 1 }
-            WindowButton {
-                tip: "minimize"
-                onClicked: root.showMinimized()
-                Rectangle { anchors.centerIn: parent; width: 10; height: 1.5; color: parent.ink }
-            }
-            WindowButton {
-                tip: root.maximized ? "restore" : "maximize"
-                onClicked: root.toggleMaximized()
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 10; height: 10
-                    color: "transparent"
-                    border.color: parent.ink
-                    border.width: 1.5
-                    radius: 1
-                }
-                // Restore: a second square behind the first.
-                Rectangle {
-                    visible: root.maximized
-                    x: parent.width / 2 - 3; y: parent.height / 2 - 7
-                    width: 10; height: 10
-                    color: "transparent"
-                    border.color: parent.ink
-                    border.width: 1
-                    radius: 1
-                    z: -1
-                }
-            }
-            WindowButton {
-                tip: "close the window (the session goes on)"
-                danger: true
-                onClicked: root.close()
-                Text { anchors.centerIn: parent; text: "✕"; color: parent.ink; font.pixelSize: 13 }
-            }
+            WindowButtons { buttons: st.buttons ? st.buttons.right : ["minimize", "maximize", "close"] }
         }
-    }
-
-    // A window button of the title bar: wide and flat, as a desktop's.
-    component WindowButton: Rectangle {
-        id: wb
-        property string tip: ""
-        property bool danger: false
-        readonly property color ink: wbArea.containsMouse && danger ? "white" : theme.subtext
-        signal clicked()
-        width: 42
-        height: 38
-        color: wbArea.containsMouse ? (danger ? "#e81123" : theme.surface0) : "transparent"
-        MouseArea { id: wbArea; anchors.fill: parent; hoverEnabled: true; onClicked: wb.clicked() }
     }
 
     // What moves the window: dragged, the system moves it; double-clicked,

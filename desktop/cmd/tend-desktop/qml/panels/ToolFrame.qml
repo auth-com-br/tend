@@ -42,7 +42,7 @@ Rectangle {
 
         Text {
             id: titleText
-            x: 20
+            x: root.closeLeft ? 42 : 20
             y: 14
             text: frame.title
             color: theme.text
@@ -53,8 +53,8 @@ Rectangle {
             anchors.left: titleText.right
             anchors.leftMargin: 12
             anchors.baseline: titleText.baseline
-            anchors.right: closeMark.left
-            anchors.rightMargin: 12
+            anchors.right: parent.right
+            anchors.rightMargin: root.closeLeft ? 16 : closeMark.width + 28
             text: frame.subtitle
             color: theme.overlay0
             font.pixelSize: 12
@@ -62,8 +62,7 @@ Rectangle {
         }
         Text {
             id: closeMark
-            anchors.right: parent.right
-            anchors.rightMargin: 16
+            x: root.closeLeft ? 16 : parent.width - width - 16
             y: 14
             text: "×"
             color: closeArea.containsMouse ? theme.red : theme.overlay0

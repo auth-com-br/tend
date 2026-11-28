@@ -23,7 +23,7 @@ Rectangle {
         MouseArea { anchors.fill: parent }
 
         Text {
-            x: 20
+            x: root.closeLeft ? 42 : 20
             y: 16
             text: "Settings"
             color: theme.text
@@ -31,8 +31,7 @@ Rectangle {
             font.bold: true
         }
         Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 16
+            x: root.closeLeft ? 16 : parent.width - width - 16
             y: 18
             text: "×"
             color: closeArea.containsMouse ? theme.red : theme.overlay0

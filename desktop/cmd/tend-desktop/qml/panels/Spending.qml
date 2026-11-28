@@ -39,7 +39,7 @@ Rectangle {
         MouseArea { anchors.fill: parent }
 
         Text {
-            x: 20
+            x: root.closeLeft ? 42 : 20
             y: 16
             text: "Spending"
             color: theme.text
@@ -48,7 +48,7 @@ Rectangle {
         }
         // The period.
         Row {
-            x: 130
+            x: root.closeLeft ? 152 : 130
             y: 15
             spacing: 4
             Repeater {
@@ -66,8 +66,7 @@ Rectangle {
             }
         }
         Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 16
+            x: root.closeLeft ? 16 : parent.width - width - 16
             y: 18
             text: "×"
             color: closeArea.containsMouse ? theme.red : theme.overlay0

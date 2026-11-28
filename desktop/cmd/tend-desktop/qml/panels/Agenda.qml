@@ -77,7 +77,7 @@ Rectangle {
         // The head: the range, its arrows, the view.
         Row {
             id: head
-            x: 18
+            x: root.closeLeft ? 42 : 18
             y: 14
             spacing: 8
             Text { text: "Agenda"; color: theme.text; font.pixelSize: 18; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
@@ -88,8 +88,8 @@ Rectangle {
             Text { text: a.title || ""; color: theme.text; font.pixelSize: 15; anchors.verticalCenter: parent.verticalCenter }
         }
         Row {
-            anchors.right: closeText.left
-            anchors.rightMargin: 16
+            anchors.right: parent.right
+            anchors.rightMargin: root.closeLeft ? 16 : closeText.width + 32
             y: 15
             spacing: 4
             ToolButton { label: "+ task"; primary: true; onClicked: screen.call({ do: "new", minute: -1 }) }
@@ -110,8 +110,7 @@ Rectangle {
         }
         Text {
             id: closeText
-            anchors.right: parent.right
-            anchors.rightMargin: 16
+            x: root.closeLeft ? 16 : parent.width - width - 16
             y: 16
             text: "×"
             color: closeArea.containsMouse ? theme.red : theme.overlay0

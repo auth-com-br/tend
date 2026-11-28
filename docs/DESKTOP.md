@@ -315,8 +315,10 @@ shell's kill-to-end-of-line in every pane.
   dark as the desktop is; "tui" wears the TUI's instead.
 - **Its own title bar** ([desktop] title_bar, "tend" by default): the
   window has no frame of the system's; the tab bar is its title bar, as a
-  browser's, with minimize, maximize and close at its corner and the dock
-  under it. Dragging the bar's empty part or the sidebar's header moves the
+  browser's, with minimize, maximize and close where the desktop puts every
+  window's — GNOME's button-layout, read from gsettings (or the desktop
+  portal) and followed as it changes: "close,minimize,maximize:" puts them
+  on the left, in the sidebar's header, as a Mac's — and the dock under it. Dragging the bar's empty part or the sidebar's header moves the
   window, a double click maximizes it, and its edges resize it — all through
   the system (startSystemMove, startSystemResize), so snapping and the
   desktop's rules hold on Wayland and X11. A hairline stands for the shadow

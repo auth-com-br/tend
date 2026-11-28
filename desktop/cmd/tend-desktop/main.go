@@ -132,6 +132,9 @@ func main() {
 		fail(err)
 	}
 	defer sess.Close()
+	if cfg.Desktop.OwnTitleBar() {
+		sess.WatchButtonLayout()
+	}
 	if *pinTab != 0 {
 		if err := sess.Pin(*pinTab); err != nil {
 			fail(err)

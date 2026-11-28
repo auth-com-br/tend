@@ -34,9 +34,23 @@ Rectangle {
                 onDoubleTapped: root.toggleMaximized()
             }
         }
+        // The window's own buttons, when the desktop puts them on the
+        // left, as a Mac's: before everything else in the header.
+        WindowButtons {
+            id: leftButtons
+            visible: root.ownBar && !!st.buttons && st.buttons.left.length > 0
+            anchors.left: parent.left
+            anchors.leftMargin: visible ? 4 : 0
+            anchors.verticalCenter: parent.verticalCenter
+            buttonWidth: 34
+            height: 34
+            width: visible ? implicitWidth : 0
+            buttons: st.buttons ? st.buttons.left : []
+        }
         Rectangle {
             id: mark
-            x: 14
+            anchors.left: leftButtons.right
+            anchors.leftMargin: leftButtons.visible ? 8 : 14
             anchors.verticalCenter: parent.verticalCenter
             width: 22
             height: 22
