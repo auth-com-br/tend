@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -105,5 +106,56 @@ func TestOverlappingTasksStandSideBySide(t *testing.T) {
 				t.Errorf("task %d: column %d of %d, want %d of %d", c.id, it.Column, it.Columns, c.col, c.cols)
 			}
 		}
+	}
+}
+
+// TestAWhatsAppMessageBecomesATaskThatOpensItsChat: "+ task" on a message
+// opens the agenda on a new task — its title the message's first line, its
+// notes the message, the link back to it — which the server keeps when it
+// is saved; and the task's "open chat" gives way to the WhatsApp tab, on
+// that chat, that message marked. If it regresses, a customer's request
+// planned in the agenda loses the conversation it came from.
+func TestAWhatsAppMessageBecomesATaskThatOpensItsChat(t *testing.T) {
+	s := openTest(t)
+	if err := s.Agenda(AgendaAction{Do: "from-whatsapp", Chat: "5511@s.whatsapp.net", Message: "ABC",
+		Text: "Pode me mandar o boleto de dezembro?\nObrigado", Label: "Raduan"}); err != nil {
+		t.Fatal(err)
+	}
+	st := s.State()
+	if st.Panel != panelAgenda || st.Agenda == nil || st.Agenda.Edit == nil {
+		t.Fatalf("the agenda did not open on a new task: panel %q", st.Panel)
+	}
+	e := *st.Agenda.Edit
+	if e.ID != 0 || e.Title != "Pode me mandar o boleto de dezembro?" || !strings.Contains(e.Notes, "From Raduan on WhatsApp") ||
+		e.Link == nil || e.Link.Chat != "5511@s.whatsapp.net" || e.Link.Message != "ABC" {
+		t.Fatalf("the new task: %+v", e)
+	}
+	e.When = time.Now().AddDate(0, 0, 1).Format("2006-01-02") + " 10:00"
+	if err := s.Agenda(AgendaAction{Do: "save", Edit: &e}); err != nil {
+		t.Fatal(err)
+	}
+	var id uint64
+	waitFor(t, "the task kept with its link", func() bool {
+		for _, d := range s.State().Agenda.Days {
+			for _, it := range d.Timed {
+				if it.Link == "Raduan" {
+					id = it.ID
+					return true
+				}
+			}
+		}
+		return false
+	})
+	if err := s.Agenda(AgendaAction{Do: "open", ID: id}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Agenda(AgendaAction{Do: "open-link", ID: id}); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	panel, tab, focus := s.panel, s.dock.tab, s.wa.focus
+	s.mu.Unlock()
+	if panel != "" || tab != "whatsapp" || focus != "ABC" {
+		t.Errorf("open chat: panel %q, dock %q, focus %q", panel, tab, focus)
 	}
 }

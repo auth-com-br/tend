@@ -316,6 +316,10 @@ var tools = []map[string]any{
 			"tags":     str("Labels, comma-separated (infra, cobrança)."),
 			"parent":   map[string]any{"type": "integer", "description": "The task this is a step of, by id."},
 			"repeat":   str("A rule to repeat it by: daily, weekdays, weekly:mon,thu, monthly:5, every:3d. Done, the next one is planned."),
+			"whatsapp_chat": str("When the task comes from a WhatsApp message: its chat's id, as the WhatsApp tools give it (5511…@s.whatsapp.net). " +
+				"The task then opens that chat, at that message, from the owner's agenda."),
+			"whatsapp_message": str("That message's id, from read_chat or search."),
+			"whatsapp_label":   str("The chat's name, as the owner knows it."),
 		}, "title"),
 	},
 	{
@@ -727,6 +731,10 @@ func (s *Server) addTask(args map[string]any) (string, error) {
 		return "", errors.New("start_at starts an agent: name it with agent")
 	}
 	agendaParams(args, params)
+	if chat := strings.TrimSpace(text(args["whatsapp_chat"])); chat != "" {
+		params["link"] = map[string]any{"kind": "whatsapp", "chat": chat,
+			"message": strings.TrimSpace(text(args["whatsapp_message"])), "label": strings.TrimSpace(text(args["whatsapp_label"]))}
+	}
 	// The caller's own space unless it says otherwise: a task an agent
 	// plans is most often about the project it is in.
 	switch space := strings.TrimSpace(text(args["space"])); space {

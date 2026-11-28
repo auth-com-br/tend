@@ -176,9 +176,12 @@ type waTab struct {
 	// open is the chat being read, and messages what was read of it.
 	open     *waChat
 	messages []waMessage
-	query    string
-	results  []waMessage
-	replies  []waReply
+	// focus is the message a task came from, shown marked when the chat
+	// is opened from the task (agenda.go), until another chat is read.
+	focus   string
+	query   string
+	results []waMessage
+	replies []waReply
 	// confirm is the reply the owner pressed "approve" on, shown whole
 	// until they send it or cancel.
 	confirm *waReply
@@ -213,11 +216,14 @@ type WhatsAppState struct {
 	Chats    []WAChatRow    `json:"chats"`
 	Open     *WAChatRow     `json:"open,omitempty"`
 	Messages []WAMessageRow `json:"messages,omitempty"`
-	Query    string         `json:"query,omitempty"`
-	Results  []WAMessageRow `json:"results,omitempty"`
-	Replies  []WAReplyRow   `json:"replies"`
-	Confirm  *WAReplyRow    `json:"confirm,omitempty"`
-	Busy     bool           `json:"busy,omitempty"`
+	// Focus is the id of the message a task came from, to scroll to and
+	// mark: the chat was opened from that task.
+	Focus   string         `json:"focus,omitempty"`
+	Query   string         `json:"query,omitempty"`
+	Results []WAMessageRow `json:"results,omitempty"`
+	Replies []WAReplyRow   `json:"replies"`
+	Confirm *WAReplyRow    `json:"confirm,omitempty"`
+	Busy    bool           `json:"busy,omitempty"`
 	// Link is a link under way (walink.go).
 	Link *WALinkState `json:"link,omitempty"`
 	// Transcribe is whether voice messages can be transcribed here, and
@@ -354,6 +360,7 @@ func (s *Session) whatsAppStateLocked() *WhatsAppState {
 	if w.open != nil {
 		row := waChatRow(*w.open)
 		st.Open = &row
+		st.Focus = w.focus
 		for i, m := range w.messages {
 			mr := waMessageRow(m)
 			mr.Transcribing = w.transcribing[m.ID]
@@ -555,10 +562,13 @@ func (s *Session) WhatsApp(a WhatsAppAction) error {
 		// The terminal's way, still there for a pane wide enough for it.
 		err = s.openLinkTab()
 	case "chat":
+		s.mu.Lock()
+		s.wa.focus = ""
+		s.mu.Unlock()
 		err = s.readChat(ctx, a.Chat)
 	case "back":
 		s.mu.Lock()
-		s.wa.open, s.wa.messages = nil, nil
+		s.wa.open, s.wa.messages, s.wa.focus = nil, nil, ""
 		s.mu.Unlock()
 	case "search":
 		if a.Query == "" {

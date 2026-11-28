@@ -555,7 +555,17 @@ Item {
         spacing: mode === "chat" ? 0 : 4
         readonly property string mode: !wa.s ? "" : wa.s.open ? "chat" : !!wa.s.query ? "found" : "chats"
         model: !wa.s ? [] : mode === "chat" ? (wa.s.messages || []) : mode === "found" ? (wa.s.results || []) : wa.s.chats
-        onCountChanged: if (mode === "chat") positionViewAtEnd()
+        onCountChanged: if (mode === "chat") showFocus()
+        // The chat opens at its end, or, opened from a task, at the
+        // message the task came from.
+        function showFocus() {
+            var f = wa.s && wa.s.focus
+            var ms = (wa.s && wa.s.messages) || []
+            for (var i = 0; f && i < ms.length; i++) {
+                if (ms[i].id === f) { positionViewAtIndex(i, ListView.Center); return }
+            }
+            positionViewAtEnd()
+        }
         delegate: Loader {
             required property var modelData
             width: ListView.view.width
@@ -633,6 +643,29 @@ Item {
             readonly property bool media: ["image", "video", "document", "sticker", "audio"].indexOf(m.kind) >= 0
             readonly property real maxW: width * 0.82
             height: (dayChip.visible ? dayChip.height + 12 : 0) + (m.first ? 8 : 2) + bubble.height
+            readonly property bool focused: !!(wa.s && wa.s.focus) && wa.s.focus === m.id
+            // Hovering a message offers to make it a task, beside it.
+            HoverHandler { id: msgHover }
+            Rectangle {
+                id: toTask
+                visible: msgHover.hovered && !!m.id
+                z: 2
+                anchors.verticalCenter: bubble.verticalCenter
+                x: m.fromMe ? bubble.x - width - 6 : bubble.x + bubble.width + 6
+                width: toTaskText.implicitWidth + 14
+                height: 22
+                radius: 11
+                color: toTaskArea.containsMouse ? theme.accent : theme.surface1
+                Text { id: toTaskText; anchors.centerIn: parent; text: "+ task"; color: toTaskArea.containsMouse ? theme.base : theme.text; font.pixelSize: 11 }
+                MouseArea {
+                    id: toTaskArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Bridge.call("agenda", { do: "from-whatsapp", chat: m.chat || (wa.s.open && wa.s.open.jid) || "", message: m.id,
+                                                       text: m.transcript || m.text || m.caption || "", label: (wa.s.open && wa.s.open.name) || m.from || "" })
+                }
+            }
 
             // The day, once.
             Rectangle {
@@ -658,6 +691,10 @@ Item {
                 height: content.height + 12
                 radius: 10
                 color: m.fromMe ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.22) : theme.surface0
+                // The message a task came from, when the chat was opened
+                // from the task.
+                border.color: msgItem.focused ? theme.yellow : "transparent"
+                border.width: msgItem.focused ? 2 : 0
                 Column {
                     id: content
                     x: 10

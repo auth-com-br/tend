@@ -489,7 +489,9 @@ tend task list -project financeiro -tag cobrança
   seven times.
 
 A task can also say what it came from — a WhatsApp message, by chat and id —
-for a client to open.
+for a client to open: tend-desktop makes one from a message ("+ task") and
+opens the chat from the task, and an agent gives `whatsapp_chat` and
+`whatsapp_message` to `add_task`.
 
 The same tasks are `task.list`, `task.create`, `task.update` and
 `task.delete` on the automation socket (with `duration`, `priority`,

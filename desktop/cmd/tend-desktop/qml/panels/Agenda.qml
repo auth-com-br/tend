@@ -498,13 +498,26 @@ Rectangle {
                         ToolField { id: ePrompt; width: parent.width; visible: eAgent.text !== ""; hint: "its first message" }
                         Label { text: "notes" }
                         DockField { id: eNotes; width: parent.width; multiline: true; hint: "more about it" }
-                        Text {
+                        // What it came from: a WhatsApp message, opened in
+                        // its chat once the task is saved.
+                        Row {
                             visible: !!(a.edit && a.edit.link)
                             width: parent.width
-                            wrapMode: Text.Wrap
-                            text: a.edit && a.edit.link ? "from " + a.edit.link.kind + ": " + (a.edit.link.label || a.edit.link.chat) : ""
-                            color: theme.teal
-                            font.pixelSize: 12
+                            spacing: 6
+                            Text {
+                                width: parent.width - (openChat.visible ? openChat.width + 6 : 0)
+                                anchors.verticalCenter: parent.verticalCenter
+                                wrapMode: Text.Wrap
+                                text: a.edit && a.edit.link ? "💬 from " + (a.edit.link.label || a.edit.link.chat) + " on WhatsApp" : ""
+                                color: theme.teal
+                                font.pixelSize: 12
+                            }
+                            ToolButton {
+                                id: openChat
+                                visible: !!(a.edit && a.edit.id && a.edit.link && a.edit.link.kind === "whatsapp")
+                                label: "open chat"
+                                onClicked: screen.call({ do: "open-link", id: a.edit.id })
+                            }
                         }
                         Text {
                             visible: !!(a.edit && a.edit.error)

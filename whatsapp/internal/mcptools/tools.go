@@ -66,7 +66,8 @@ var tools = []map[string]any{
 	{
 		"name": "read_chat",
 		"description": "A chat's messages, oldest first, each with its time, who wrote it and its id. " +
-			"before (a message id from an earlier read) reads further back.",
+			"before (a message id from an earlier read) reads further back. To plan work a message asks for, " +
+			"tend's add_task takes whatsapp_chat and whatsapp_message, and the task opens this chat at that message.",
 		"inputSchema": schema(map[string]any{
 			"chat":   chatArg,
 			"limit":  intg("How many messages. Default 40."),

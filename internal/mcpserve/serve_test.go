@@ -312,3 +312,23 @@ func TestAnAgentOrganizesTheAgenda(t *testing.T) {
 		t.Fatalf("asked:\n%s\nwant:\n%s", strings.Join(f.calls, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// TestAnAgentPlansATaskFromAWhatsAppMessage: add_task given the chat and
+// the message a task comes from links it to them, so the owner's agenda
+// opens that chat at that message. If it regresses, a task an agent planned
+// from a customer's message says nothing of where it came from.
+func TestAnAgentPlansATaskFromAWhatsAppMessage(t *testing.T) {
+	f := newFake()
+	f.answers["task.create"] = map[string]any{"task": map[string]any{"task_id": 5, "title": "enviar boleto", "status": "todo",
+		"link": map[string]any{"kind": "whatsapp", "chat": "5511@s.whatsapp.net", "message": "ABC"}}}
+	s := &Server{API: f}
+	got := session(t, s, callTool("add_task", map[string]any{"title": "enviar boleto",
+		"whatsapp_chat": "5511@s.whatsapp.net", "whatsapp_message": "ABC", "whatsapp_label": "Raduan"}))
+	if text, _ := toolText(t, got[0]); !strings.Contains(text, "from=whatsapp:5511@s.whatsapp.net/ABC") {
+		t.Errorf("add_task = %q", text)
+	}
+	want := `task.create {"link":{"chat":"5511@s.whatsapp.net","kind":"whatsapp","label":"Raduan","message":"ABC"},"title":"enviar boleto"}`
+	if len(f.calls) != 1 || f.calls[0] != want {
+		t.Fatalf("asked:\n%s\nwant:\n%s", strings.Join(f.calls, "\n"), want)
+	}
+}

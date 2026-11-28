@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sort"
@@ -401,6 +402,12 @@ type AgendaAction struct {
 	Tag      *string     `json:"tag"`
 	Priority *int        `json:"priority"`
 	Edit     *AgendaEdit `json:"edit"`
+	// From a WhatsApp message (from-whatsapp): its chat, its id, its
+	// words, and the chat's name.
+	Chat    string `json:"chat"`
+	Message string `json:"message"`
+	Text    string `json:"text"`
+	Label   string `json:"label"`
 }
 
 // Agenda does what the screen asks.
@@ -444,6 +451,44 @@ func (s *Session) Agenda(a AgendaAction) error {
 		}
 	case "close-edit":
 		ag.edit = nil
+	case "from-whatsapp":
+		// A message made a task: the agenda opens on a new one, its title
+		// the message's first line, its notes the message, and the link
+		// back to it — kept by the server, so the task opens the chat
+		// from any client.
+		s.panel = panelAgenda
+		if ag.view == "" {
+			ag.view, ag.priority = "week", -1
+		}
+		if ag.anchor.IsZero() {
+			ag.anchor = time.Now()
+		}
+		ag.loading = true
+		ag.edit = whatsAppEdit(a)
+		s.mu.Unlock()
+		s.stateChanged()
+		go s.loadAgenda()
+		return nil
+	case "open-link":
+		var link *proto.TaskLink
+		for _, t := range ag.tasks {
+			if t.ID == a.ID {
+				link = t.Link
+			}
+		}
+		if link == nil || link.Kind != "whatsapp" || link.Chat == "" {
+			s.mu.Unlock()
+			return fmt.Errorf("task %d came from nothing this window opens", a.ID)
+		}
+		// The agenda gives way to the WhatsApp tab, on the chat, the
+		// message marked.
+		s.panel = ""
+		s.dock.tab, s.dock.loading = "whatsapp", true
+		s.wa.focus = link.Message
+		s.mu.Unlock()
+		s.stateChanged()
+		go s.openTaskChat(link.Chat, link.Message)
+		return nil
 	case "new":
 		e := &AgendaEdit{Status: "todo", Duration: 30, Project: ag.project, Tags: ag.tag}
 		if a.Date != "" {
@@ -619,4 +664,55 @@ func agendaParams(e AgendaEdit, now time.Time) (proto.TaskParams, error) {
 		p.Link = e.Link
 	}
 	return p, nil
+}
+
+// whatsAppEdit is a new task from a WhatsApp message.
+func whatsAppEdit(a AgendaAction) *AgendaEdit {
+	text := strings.TrimSpace(a.Text)
+	title := text
+	if i := strings.IndexByte(title, '\n'); i >= 0 {
+		title = strings.TrimSpace(title[:i])
+	}
+	if r := []rune(title); len(r) > 80 {
+		title = strings.TrimSpace(string(r[:79])) + "…"
+	}
+	if title == "" {
+		title = "WhatsApp: " + a.Label
+	}
+	notes := text
+	if a.Label != "" {
+		notes = strings.TrimSpace("From " + a.Label + " on WhatsApp:\n" + text)
+	}
+	return &AgendaEdit{Title: title, Notes: notes, Status: "todo", Duration: 30,
+		Link: &proto.TaskLink{Kind: "whatsapp", Chat: a.Chat, Message: a.Message, Label: a.Label}}
+}
+
+// openTaskChat reads the chat a task came from into the WhatsApp tab, and
+// keeps it read while the tab is open. A message older than what is read
+// of the chat is not there to mark: said, rather than nothing shown.
+func (s *Session) openTaskChat(chat, message string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	err := s.loadWhatsApp()
+	if err == nil {
+		err = s.readChat(ctx, chat)
+	}
+	s.pollWhatsApp(whatsAppPoll)
+	s.mu.Lock()
+	s.dock.loading = false
+	found := false
+	for _, m := range s.wa.messages {
+		found = found || m.ID == message
+	}
+	if s.wa.open == nil || s.wa.open.JID != chat {
+		found = true // nothing to say: the chat did not open, err says why
+	}
+	s.mu.Unlock()
+	switch {
+	case err != nil:
+		s.say(err.Error())
+	case message != "" && !found:
+		s.say("the task's message is older than the chat's last 200: search the chat for it")
+	}
+	s.stateChanged()
 }

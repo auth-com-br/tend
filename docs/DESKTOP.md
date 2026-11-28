@@ -373,6 +373,13 @@ shell's kill-to-end-of-line in every pane.
   window's; the tasks are the server's, read again on `tasks-changed`. A
   server without the `agenda` feature is said to be older on the screen,
   since it would drop the new fields without a word.
+  A WhatsApp message becomes a task from the tab: hovering it offers
+  "+ task", which opens the agenda on a new one — the message's first line
+  its title, the message its notes — linked to the message. A linked task's
+  "open chat" gives way to the WhatsApp tab on that chat, scrolled to the
+  message and marked; one older than the chat's last 200 is said to be.
+  An agent does the same with add_task's `whatsapp_chat` and
+  `whatsapp_message`, from the ids the WhatsApp tools give it.
 - **The integrations tend has** come over as native panels: git and jj,
   GitHub and GitLab issues and PRs, errors (GlitchTip, and Sentry through the
   same client — tested against a stand-in of Sentry's API, not sentry.io),
