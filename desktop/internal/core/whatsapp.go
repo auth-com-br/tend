@@ -153,6 +153,7 @@ type (
 		Text       string    `json:"text"`
 		Transcript string    `json:"transcript"`
 		Audio      bool      `json:"audio"`
+		Media      bool      `json:"media"`
 	}
 	waReply struct {
 		ID        int64     `json:"id"`
@@ -189,7 +190,9 @@ type waTab struct {
 	// transcribing are the voice messages being transcribed now, by id;
 	// transcribeReady and transcribeMissing are whether it is set up
 	// (waaudio.go).
-	transcribing      map[string]bool
+	transcribing map[string]bool
+	// opening are the media being downloaded to be opened, by message id.
+	opening           map[string]bool
 	transcribeReady   bool
 	transcribeMissing []string
 	settingUp         bool
@@ -250,6 +253,20 @@ type WAMessageRow struct {
 	Transcript    string `json:"transcript,omitempty"`
 	CanTranscribe bool   `json:"canTranscribe,omitempty"`
 	Transcribing  bool   `json:"transcribing,omitempty"`
+	// How the chat is laid out, decided here (waLayout): the day it is
+	// on, said once above the first message of each day (DayBreak); its
+	// time alone, in the bubble's corner; whether it begins a run of one
+	// person's messages (First), which alone carries their name in a
+	// group; and that its media can be opened (CanOpen).
+	Day      string `json:"day,omitempty"`
+	DayBreak bool   `json:"dayBreak,omitempty"`
+	Time     string `json:"time,omitempty"`
+	First    bool   `json:"first,omitempty"`
+	CanOpen  bool   `json:"canOpen,omitempty"`
+	Opening  bool   `json:"opening,omitempty"`
+	// Caption is what a media card says under what it is: a photo's or a
+	// video's caption, a document's name, a voice message's length.
+	Caption string `json:"caption,omitempty"`
 }
 
 // WAReplyRow is a reply an agent proposed.
@@ -337,9 +354,15 @@ func (s *Session) whatsAppStateLocked() *WhatsAppState {
 	if w.open != nil {
 		row := waChatRow(*w.open)
 		st.Open = &row
-		for _, m := range w.messages {
+		for i, m := range w.messages {
 			mr := waMessageRow(m)
 			mr.Transcribing = w.transcribing[m.ID]
+			var prev *waMessage
+			if i > 0 {
+				prev = &w.messages[i-1]
+			}
+			waLayout(&mr, m, prev, time.Now())
+			mr.Opening = w.opening[m.ID]
 			// A one-to-one chat's other side is called by the chat's
 			// name — the owner's for it, when they gave one — not by the
 			// push name the customer chose for themselves.
@@ -586,6 +609,8 @@ func (s *Session) WhatsApp(a WhatsAppAction) error {
 		err = s.labelWhatsApp(ctx, a.Chat, a.Text)
 	case "transcribe":
 		s.transcribeWhatsApp(a.Chat, a.Message)
+	case "open-media":
+		s.openWhatsAppMedia(a.Chat, a.Message)
 	case "transcribe-setup":
 		s.setupTranscribing()
 	case "write":
@@ -678,4 +703,71 @@ func firstLine(s string) string {
 		}
 	}
 	return s
+}
+
+// waLayout lays a message out as a messenger does: the day above the
+// first message of each day, its time alone in its bubble, and one
+// person's messages in a run — the same sender, within a few minutes —
+// carrying their name once. Every bubble had its sender and its full date
+// over it, which the owner found hard to read.
+func waLayout(r *WAMessageRow, m waMessage, prev *waMessage, now time.Time) {
+	at := m.At.Local()
+	r.Time = at.Format("15:04")
+	r.Day = waDay(at, now)
+	r.DayBreak = prev == nil || waDay(prev.At.Local(), now) != r.Day
+	r.First = r.DayBreak || prev.FromMe != m.FromMe || prev.Sender != m.Sender || m.At.Sub(prev.At) > 5*time.Minute
+	r.CanOpen = m.Media && m.Kind != "audio"
+	r.Caption = waCaption(m.Kind, m.Text)
+}
+
+// waCaption is a media message's caption, out of the placeholder the store
+// keeps for it (whatsapp/internal/wa/content.go): "[image] the panel",
+// "[document nota.pdf] see this", "[audio, 42s]".
+func waCaption(kind, text string) string {
+	if !strings.HasPrefix(text, "[") {
+		return ""
+	}
+	end := strings.Index(text, "]")
+	if end < 0 {
+		return ""
+	}
+	inside, after := text[1:end], strings.TrimSpace(text[end+1:])
+	switch kind {
+	case "audio", "video":
+		var secs int
+		if _, err := fmt.Sscanf(strings.TrimPrefix(inside, kind+", "), "%ds", &secs); err == nil && secs > 0 {
+			length := fmt.Sprintf("%d:%02d", secs/60, secs%60)
+			if after != "" {
+				return length + " · " + after
+			}
+			return length
+		}
+	case "document":
+		if name := strings.TrimSpace(strings.TrimPrefix(inside, "document")); name != "" {
+			if after != "" {
+				return name + " · " + after
+			}
+			return name
+		}
+	}
+	return after
+}
+
+// waDay is a day as a chat says it: today, yesterday, a weekday this week,
+// else its date.
+func waDay(t, now time.Time) string {
+	y, mo, d := now.Date()
+	today := time.Date(y, mo, d, 0, 0, 0, 0, now.Location())
+	day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, now.Location())
+	switch days := int(today.Sub(day).Hours() / 24); {
+	case days == 0:
+		return "Today"
+	case days == 1:
+		return "Yesterday"
+	case days > 1 && days < 7:
+		return t.Format("Monday")
+	case t.Year() == now.Year():
+		return t.Format("2 January")
+	}
+	return t.Format("2 January 2006")
 }

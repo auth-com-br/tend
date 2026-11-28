@@ -91,3 +91,41 @@ func (s *Session) setupTranscribing() {
 		s.stateChanged()
 	}()
 }
+
+// openWhatsAppMedia downloads a message's media — an image, a PDF — and
+// opens it with the desktop's program for it (media.download, then
+// xdg-open): the owner looking at what a customer sent.
+func (s *Session) openWhatsAppMedia(chat, id string) {
+	s.mu.Lock()
+	if s.wa.opening == nil {
+		s.wa.opening = map[string]bool{}
+	}
+	if s.wa.opening[id] {
+		s.mu.Unlock()
+		return
+	}
+	s.wa.opening[id] = true
+	s.mu.Unlock()
+	s.stateChanged()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		var res struct {
+			Path string `json:"path"`
+		}
+		err := waCall(ctx, "media.download", map[string]any{"chat": chat, "id": id}, &res)
+		s.mu.Lock()
+		delete(s.wa.opening, id)
+		s.mu.Unlock()
+		if err == nil {
+			cmd := exec.Command("xdg-open", res.Path)
+			if err = cmd.Start(); err == nil {
+				go func() { _ = cmd.Wait() }()
+			}
+		}
+		if err != nil {
+			s.say("opening it: " + err.Error())
+		}
+		s.stateChanged()
+	}()
+}

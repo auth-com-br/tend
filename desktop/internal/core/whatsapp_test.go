@@ -528,3 +528,38 @@ func TestAChatsPreviewIsOneLine(t *testing.T) {
 		t.Errorf("the row is %+v", r)
 	}
 }
+
+// TestAChatIsLaidOutByDayAndRun: messages carry the day once, above the
+// first of each day; a run of one person's within a few minutes begins
+// once; a media card says its caption, its file's name or its length, not
+// the store's placeholder. If it regresses, every bubble carries its
+// sender and date again, or a card says "[audio, 42s]".
+func TestAChatIsLaidOutByDayAndRun(t *testing.T) {
+	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.Local)
+	c := "5544@s.whatsapp.net"
+	msgs := []waMessage{
+		{Sender: c, At: now.AddDate(0, 0, -1), Kind: "text", Text: "ontem"},
+		{Sender: c, At: now.Add(-time.Hour), Kind: "text", Text: "oi"},
+		{Sender: c, At: now.Add(-time.Hour + time.Minute), Kind: "audio", Text: "[audio, 42s]", Media: true, Audio: true},
+		{FromMe: true, At: now.Add(-50 * time.Minute), Kind: "document", Text: "[document nota.pdf] veja", Media: true},
+	}
+	var rows []WAMessageRow
+	for i, m := range msgs {
+		r := waMessageRow(m)
+		var prev *waMessage
+		if i > 0 {
+			prev = &msgs[i-1]
+		}
+		waLayout(&r, m, prev, now)
+		rows = append(rows, r)
+	}
+	if !rows[0].DayBreak || rows[0].Day != "Yesterday" || !rows[1].DayBreak || rows[1].Day != "Today" || rows[2].DayBreak {
+		t.Errorf("days: %+v", rows)
+	}
+	if !rows[1].First || rows[2].First || !rows[3].First {
+		t.Errorf("runs: %v %v %v", rows[1].First, rows[2].First, rows[3].First)
+	}
+	if rows[2].Caption != "0:42" || rows[2].CanOpen || rows[3].Caption != "nota.pdf · veja" || !rows[3].CanOpen {
+		t.Errorf("cards: %+v / %+v", rows[2], rows[3])
+	}
+}
