@@ -95,7 +95,8 @@ func call(t *testing.T, tools *Tools, name string, args map[string]any) string {
 }
 
 // TestTheToolsAreTheseAndNoneSends: the agent is given list_chats,
-// read_chat, search, propose_reply, download_media and transcribe_audio,
+// read_chat, search, propose_reply, download_media, transcribe_audio and
+// name_chat,
 // over tend's MCP framing — none of them sends. If it regresses — a send tool appears — an
 // agent can write to a customer without the owner.
 func TestTheToolsAreTheseAndNoneSends(t *testing.T) {
@@ -122,7 +123,7 @@ func TestTheToolsAreTheseAndNoneSends(t *testing.T) {
 	for _, tool := range list.Result.Tools {
 		names = append(names, tool.Name)
 	}
-	if got := strings.Join(names, ","); got != "list_chats,read_chat,search,propose_reply,download_media,transcribe_audio" {
+	if got := strings.Join(names, ","); got != "list_chats,read_chat,search,propose_reply,download_media,transcribe_audio,name_chat" {
 		t.Fatalf("tools = %s", got)
 	}
 }
@@ -220,5 +221,41 @@ func TestAnImageIsShownAndADocumentGivenByItsPath(t *testing.T) {
 	}
 	if data, err := os.ReadFile(path); err != nil || !strings.HasPrefix(string(data), "%PDF") {
 		t.Errorf("the PDF at %s: %q, %v", path, data, err)
+	}
+}
+
+// TestAnAgentNamesOnlyAChatThatIsANumber: list_chats with unnamed lists
+// the chats that are only a number; name_chat names one of them, and the
+// name is the chat's from then on; a chat the phone or the owner named is
+// refused, as are a blank and a multi-line name. If it regresses, an agent
+// renames a customer the owner knows by another name, or cannot help name
+// the numbers the owner asked it to.
+func TestAnAgentNamesOnlyAChatThatIsANumber(t *testing.T) {
+	tools, _, st := setup(t)
+	const joao = "5521977776666@s.whatsapp.net"
+	if out := call(t, tools, "list_chats", map[string]any{"unnamed": true}); !strings.Contains(out, joao) || strings.Contains(out, "Maria") {
+		t.Errorf("unnamed chats: %q", out)
+	}
+	if out := call(t, tools, "name_chat", map[string]any{"chat": joao, "name": " João (Acme) "}); !strings.Contains(out, `"João (Acme)"`) {
+		t.Errorf("name_chat = %q", out)
+	}
+	c, err := st.ResolveChat(context.Background(), joao)
+	if err != nil || c.Name != "João (Acme)" {
+		t.Errorf("the chat is called %q (%v)", c.Name, err)
+	}
+	for _, bad := range []map[string]any{
+		{"chat": maria, "name": "Outra"},
+		{"chat": joao, "name": "Renamed"},
+		{"chat": "5599@s.whatsapp.net", "name": "x"},
+	} {
+		if _, err := tools.Call("name_chat", bad); err == nil {
+			t.Errorf("name_chat %v was taken", bad)
+		}
+	}
+	if _, err := tools.Call("name_chat", map[string]any{"chat": joao, "name": "two\nlines"}); err == nil {
+		t.Error("a name of two lines was taken")
+	}
+	if out := call(t, tools, "list_chats", map[string]any{"unnamed": true}); out != "every chat has a name" {
+		t.Errorf("after naming: %q", out)
 	}
 }

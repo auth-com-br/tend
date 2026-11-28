@@ -59,9 +59,13 @@ var chatArg = str("The chat: its name (or a part of it only one chat has), a pho
 
 var tools = []map[string]any{
 	{
-		"name":        "list_chats",
-		"description": "The WhatsApp chats, the most recent first: name, JID, when the last message was and what it said.",
-		"inputSchema": schema(map[string]any{"limit": intg("How many. Default 30.")}),
+		"name": "list_chats",
+		"description": "The WhatsApp chats, the most recent first: name, JID, when the last message was and what it said. " +
+			"unnamed lists only the chats with no name — a number the phone has no contact for — which name_chat can name.",
+		"inputSchema": schema(map[string]any{
+			"limit":   intg("How many. Default 30."),
+			"unnamed": map[string]any{"type": "boolean", "description": "Only the chats that are a number with no name."},
+		}),
 	},
 	{
 		"name": "read_chat",
@@ -113,6 +117,18 @@ var tools = []map[string]any{
 			"chat": chatArg,
 			"id":   str("The audio message's id, from read_chat or search."),
 		}, "chat", "id"),
+	},
+	{
+		"name": "name_chat",
+		"description": "Give a name to a chat that is only a number — a customer the phone has no contact for — so the owner " +
+			"sees who it is. Name it only from what the chat says: the person introduced themselves, signed a message, " +
+			"or was called by name; read_chat first. Do not guess, and add their company when the chat says it " +
+			"(\"Raduan (Rastreaqui)\"). Only a chat with no name is taken: one the phone or the owner named stays as it is. " +
+			"Nothing is sent to anybody; the name is kept on this machine.",
+		"inputSchema": schema(map[string]any{
+			"chat": str("The chat's JID, from list_chats (5511…@s.whatsapp.net)."),
+			"name": str("The name, one line, at most 60 characters."),
+		}, "chat", "name"),
 	},
 }
 
@@ -199,8 +215,26 @@ func (t *Tools) call(name string, args map[string]any) (string, error) {
 		return fmt.Sprintf("audio %s: %s", id, r.Text), nil
 	case "list_chats":
 		var r daemon.ChatsResult
-		if err := t.Daemon.Call(ctx, "chats.list", daemon.ChatsParams{Limit: num(args, "limit", 30)}, &r); err != nil {
+		unnamed, _ := args["unnamed"].(bool)
+		limit := num(args, "limit", 30)
+		ask := limit
+		if unnamed {
+			ask = 1 << 20 // every chat, to find the unnamed among them
+		}
+		if err := t.Daemon.Call(ctx, "chats.list", daemon.ChatsParams{Limit: ask}, &r); err != nil {
 			return "", err
+		}
+		if unnamed {
+			var only []store.Chat
+			for _, c := range r.Chats {
+				if c.Name == "" && strings.HasSuffix(c.JID, "@s.whatsapp.net") && len(only) < limit {
+					only = append(only, c)
+				}
+			}
+			if len(only) == 0 {
+				return "every chat has a name", nil
+			}
+			r.Chats = only
 		}
 		if len(r.Chats) == 0 {
 			return "no chats are kept yet: the number may not be linked, or the history not synced", nil
@@ -214,6 +248,20 @@ func (t *Tools) call(name string, args map[string]any) (string, error) {
 			fmt.Fprintf(&b, "%s — %s — last %s: %q\n", name, c.JID, t.when(c.LastAt), excerpt(c.LastText, 80))
 		}
 		return strings.TrimRight(b.String(), "\n"), nil
+	case "name_chat":
+		chat, err := need(args, "chat")
+		if err != nil {
+			return "", err
+		}
+		name, err := need(args, "name")
+		if err != nil {
+			return "", err
+		}
+		var r daemon.ChatResult
+		if err := t.Daemon.Call(ctx, "chats.label", daemon.LabelParams{Chat: chat, Name: name, OnlyUnnamed: true}, &r); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("%s is now called %q, on this machine", r.Chat.JID, r.Chat.Name), nil
 	case "read_chat":
 		chat, err := need(args, "chat")
 		if err != nil {

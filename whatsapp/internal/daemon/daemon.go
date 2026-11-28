@@ -75,6 +75,10 @@ type Daemon struct {
 // stays pending rather than becoming a failed send.
 var ErrNotConnected = errors.New("WhatsApp is not connected; the reply stays pending")
 
+// ErrChatNamed is an agent asking to name a chat that has a name already:
+// the name is the phone's or the owner's, and only the owner changes it.
+var ErrChatNamed = errors.New("the chat has a name already; only the owner renames it, in tend-desktop")
+
 // New is a daemon on a store and a connection.
 func New(s *store.Store, c Conn) *Daemon {
 	return &Daemon{Store: s, Conn: c, stopped: make(chan struct{})}
@@ -223,6 +227,10 @@ type (
 	LabelParams struct {
 		Chat string `json:"chat"`
 		Name string `json:"name"`
+		// OnlyUnnamed is an agent naming a chat: taken only for a chat
+		// with no name at all — WhatsApp's, the phone's or the owner's —
+		// so an agent never renames anybody; the owner can (the window).
+		OnlyUnnamed bool `json:"only_unnamed,omitempty"`
 	}
 	ReadParams struct {
 		Chat   string `json:"chat"`
@@ -326,14 +334,33 @@ func (d *Daemon) Handle(ctx context.Context, req Request, emit func(LinkEvent) e
 	case "chats.label":
 		// The owner's name for a chat, over WhatsApp's: tend-desktop's
 		// chat view names one the phone has no contact for. Only a chat's
-		// JID is taken, not a name or a number an agent might give: it is
-		// the owner's to name.
+		// JID is taken, not a name or a number an agent might give, which
+		// could name the wrong customer. An agent (name_chat) names only a
+		// chat with no name at all (OnlyUnnamed): the owner renames.
 		var p LabelParams
 		if err := decode(&p); err != nil {
 			return nil, err
 		}
 		if !strings.Contains(p.Chat, "@") {
 			return nil, fmt.Errorf("%w: a chat's JID, please", store.ErrNoSuchChat)
+		}
+		if p.OnlyUnnamed {
+			// The owner asked that agents name the chats that are only a
+			// number — a customer the phone has no contact for — from what
+			// the conversation says. A name, one line, not a blank: an
+			// agent names, it does not unname.
+			name := strings.TrimSpace(p.Name)
+			if name == "" || strings.ContainsAny(name, "\n\r@") || len([]rune(name)) > 60 {
+				return nil, errors.New("a name is one line of at most 60 characters, with no @")
+			}
+			c, err := d.Store.ResolveChat(ctx, p.Chat)
+			if err != nil {
+				return nil, err
+			}
+			if c.Name != "" {
+				return nil, fmt.Errorf("%w: it is %q", ErrChatNamed, c.Name)
+			}
+			p.Name = name
 		}
 		if err := d.Store.LabelChat(ctx, p.Chat, p.Name); err != nil {
 			return nil, err

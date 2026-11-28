@@ -611,6 +611,13 @@ waits for you"). `approve` asks at a terminal, which an agent's shell tool
 does not have; that is a bar, not a lock — anything running as you can reach
 the daemon's socket, as it can tend's.
 
+An agent can also name the chats that are only a number — a customer your
+phone has no contact for — with `name_chat`, from what the chat says (they
+introduced themselves, signed a message); `list_chats` with `unnamed` lists
+those. Only a chat with no name at all is taken: one your phone or you named
+stays as it is, and you rename any chat in tend-desktop. The name is kept on
+this machine and sent to nobody.
+
 A daemon holds the one connection (a number linked once has one) and starts
 on demand; `tend whatsapp stop` stops it. It keeps the messages it receives,
 live and from the history the phone sends after linking, in
