@@ -23,7 +23,8 @@ func standIns(t *testing.T) (*Whisper, string) {
 	if err := os.WriteFile(ffmpeg, []byte("#!/bin/sh\necho \"ffmpeg $*\" >> "+log+"\nfor a; do last=$a; done\nprintf wav > \"$last\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cli, []byte("#!/bin/sh\necho \"whisper-cli $*\" >> "+log+"\nprintf '\\n [MUSIC]\\n o pedido chegou\\n amanhã eu pago\\n'\n"), 0o755); err != nil {
+	// As the real one: its own lines on stderr, the words on stdout.
+	if err := os.WriteFile(cli, []byte("#!/bin/sh\necho \"whisper-cli $*\" >> "+log+"\necho 'load_backend: loaded CPU backend from /usr/lib/libggml-cpu.so' >&2\nprintf '\\n [MUSIC]\\n o pedido chegou\\n amanhã eu pago\\n'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	models := filepath.Join(dir, "models")

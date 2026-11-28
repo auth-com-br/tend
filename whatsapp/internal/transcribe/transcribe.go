@@ -116,28 +116,31 @@ func (w *Whisper) Transcribe(ctx context.Context, audio []byte) (string, error) 
 	ffmpeg, _ := w.bin("ffmpeg", w.FFmpeg)
 	// whisper reads 16 kHz mono; WhatsApp's voice is Opus, which
 	// whisper-cli does not read.
-	if out, err := run(ctx, ffmpeg, "-nostdin", "-loglevel", "error", "-i", in, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav); err != nil {
-		return "", fmt.Errorf("ffmpeg: %v: %s", err, firstLine(out))
+	if _, said, err := run(ctx, ffmpeg, "-nostdin", "-loglevel", "error", "-i", in, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav); err != nil {
+		return "", fmt.Errorf("ffmpeg: %v: %s", err, firstLine(said))
 	}
 	cli, _ := w.bin("whisper-cli", w.Bin)
-	out, err := run(ctx, cli, "-m", w.ModelPath(), "-l", Language, "-t", fmt.Sprint(Threads), "-nt", "-np", "-f", wav)
+	words, said, err := run(ctx, cli, "-m", w.ModelPath(), "-l", Language, "-t", fmt.Sprint(Threads), "-nt", "-np", "-f", wav)
 	if err != nil {
-		return "", fmt.Errorf("whisper-cli: %v: %s", err, firstLine(out))
+		return "", fmt.Errorf("whisper-cli: %v: %s", err, firstLine(said))
 	}
-	return clean(out), nil
+	return clean(words), nil
 }
 
 // run runs a program at the lowest priority there is, so the machine stays
-// the owner's while it runs.
-func run(ctx context.Context, name string, args ...string) (string, error) {
+// the owner's while it runs. Its output and what it said on stderr are
+// apart: whisper-cli writes the words on stdout and its own lines — the
+// backend it loaded, "load_backend: loaded CPU backend from …" — on
+// stderr, which a transcription taken from both had in its words.
+func run(ctx context.Context, name string, args ...string) (stdout, stderr string, err error) {
 	cmd := exec.CommandContext(ctx, "nice", append([]string{"-n", "19", name}, args...)...)
-	if _, err := exec.LookPath("nice"); err != nil {
+	if _, lerr := exec.LookPath("nice"); lerr != nil {
 		cmd = exec.CommandContext(ctx, name, args...)
 	}
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
-	err := cmd.Run()
-	return out.String(), err
+	var out, said bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &said
+	err = cmd.Run()
+	return out.String(), said.String(), err
 }
 
 // clean is whisper's text: its lines joined, the blank ones and its
