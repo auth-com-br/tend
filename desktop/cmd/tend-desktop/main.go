@@ -26,6 +26,7 @@ import (
 	"github.com/mappu/miqt/qt6/qml"
 
 	"github.com/auth-com-br/tend/internal/config"
+	"github.com/auth-com-br/tend/internal/launcher"
 	"github.com/auth-com-br/tend/internal/transport"
 	"github.com/auth-com-br/tend/internal/ui"
 
@@ -117,6 +118,12 @@ func main() {
 	qt.QCoreApplication_SetApplicationName("tend-desktop")
 	qt.QGuiApplication_SetDesktopFileName("tend-desktop")
 	qt.NewQApplication(os.Args)
+	// The window's own icon, tend's: on Wayland the dock takes it from the
+	// launcher entry, but an X11 session, alt-tab and a window opened before
+	// the entry was installed take it from here.
+	appIcon := qt.NewQPixmap()
+	appIcon.LoadFromData4(launcher.Icon(), "SVG")
+	qt.QGuiApplication_SetWindowIcon(qt.NewQIcon2(appIcon))
 	qtterm.Register()
 	qtterm.SetStartURL(*startURL)
 

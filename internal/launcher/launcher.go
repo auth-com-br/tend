@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -172,10 +173,29 @@ func install(p Paths, entry string) (Paths, error) {
 	if err := write(p.Icon, icon); err != nil {
 		return Paths{}, err
 	}
+	refreshIconCache(p.Icon)
 	if err := write(p.Entry, []byte(entry)); err != nil {
 		return Paths{}, err
 	}
 	return p, nil
+}
+
+// refreshIconCache brings the icon theme's cache up to date with the icon
+// just written, when the theme has one. GTK — GNOME's dock, its app grid —
+// trusts a cache it finds over the files beside it: the owner's had one
+// from another program, older than tend's icon, and tend showed with no
+// icon at all. Without a cache GTK reads the files, and there is nothing
+// to do; without gtk-update-icon-cache, nothing can be done.
+func refreshIconCache(iconPath string) {
+	theme := filepath.Dir(filepath.Dir(filepath.Dir(iconPath))) // …/hicolor
+	if _, err := os.Stat(filepath.Join(theme, "icon-theme.cache")); err != nil {
+		return
+	}
+	tool, err := exec.LookPath("gtk-update-icon-cache")
+	if err != nil {
+		return
+	}
+	_ = exec.Command(tool, "-f", "-t", theme).Run()
 }
 
 // Remove takes the entry and its icon away. Not being there is not an

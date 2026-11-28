@@ -154,3 +154,39 @@ func TestTheTwoEntriesShareTheIconAndRemovingOneKeepsIt(t *testing.T) {
 		t.Fatal("a tend-desktop named without its path was taken")
 	}
 }
+
+// TestInstallingRefreshesAnIconCacheThatIsThere: with an icon cache in the
+// theme, installing the entry brings it up to date — GTK trusts a cache it
+// finds over the files beside it, and the owner's, made by another program
+// before tend's icon was there, left tend with no icon in the dock. With no
+// cache there is nothing to refresh, and nothing runs. If it regresses,
+// tend shows in the dock as a blank.
+func TestInstallingRefreshesAnIconCacheThatIsThere(t *testing.T) {
+	bin := t.TempDir()
+	ran := filepath.Join(bin, "ran")
+	tool := "#!/bin/sh\necho \"$@\" >> " + ran + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "gtk-update-icon-cache"), []byte(tool), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	data := t.TempDir()
+	if _, err := InstallWindow(data, "/opt/tend-desktop", "default"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(ran); err == nil {
+		t.Error("the cache tool ran with no cache to refresh")
+	}
+
+	theme := filepath.Join(data, "icons", "hicolor")
+	if err := os.WriteFile(filepath.Join(theme, "icon-theme.cache"), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallWindow(data, "/opt/tend-desktop", "default"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(ran)
+	if !strings.Contains(string(got), "-f -t "+theme) {
+		t.Errorf("the cache was not refreshed: %q", got)
+	}
+}
