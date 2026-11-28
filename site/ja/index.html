@@ -17,7 +17,7 @@
   <link rel="alternate" hreflang="zh-CN" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="zh" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="x-default" href="https://tend.auth.com.br/">
-  <link rel="stylesheet" href="../site.css?v=213d55cabb">
+  <link rel="stylesheet" href="../site.css?v=c3b889b2e0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -98,6 +98,7 @@
     <nav>
       <a href="#install"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>インストール</a>
       <a href="#session"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>セッション</a>
+      <a href="#desktop"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>デスクトップ</a>
       <a href="#tools"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>ツール</a>
       <a href="#phone"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>スマホ</a>
       <a href="#keys"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg>キー</a>
@@ -188,6 +189,30 @@
     <section class="usage">
       <p>引数なしで tend を実行するとセッションを開き、サーバーがなければ起動します。<code>tend new -- claude</code> でペインを開き、<code>tend ls</code> で一覧、<code>-s NAME</code> で別セッションを並べます。</p>
       <p>Go 製。単一バイナリ。cgo なし。</p>
+    </section>
+
+    <section id="desktop">
+      <p class="badge-new">v0.19 の新機能</p>
+      <h2>tend をウィンドウでも</h2>
+      <p class="deck">tend-desktop は同じセッションをネイティブウィンドウで開きます — Qt 製で、ブラウザエンジンは入っていません。ターミナルとウィンドウを同時に開き、どちらを閉じてもエージェントは動き続けます。ターミナルの機能すべてに加えて、アジェンダ、WhatsApp、ファイル・Issue・エラー・チケットのドックがあります。</p>
+      <div class="stage">
+        <a class="desktop-shot" href="../img/desktop.png"><img src="../img/desktop.png" width="1280" height="800" loading="lazy" alt="エージェントはそれぞれのマークで表示され、あなたを待っているものが一番上に。シェルから見たアジェンダ、右側にプロジェクトのファイル。"></a>
+        <p class="stage-cap">エージェントはそれぞれのマークで表示され、あなたを待っているものが一番上に。シェルから見たアジェンダ、右側にプロジェクトのファイル。</p>
+      </div>
+      <div class="cards">
+        <article class="card"><a class="card-shot" href="../img/desktop-agenda.png"><img src="../img/desktop-agenda.png" loading="lazy" alt=""></a><h3>アジェンダ</h3><p>タスクを日・週・月で表示。別の時間へドラッグし、引き伸ばして時間を延ばし、毎週月曜や毎月5日に繰り返せます。期限切れや日付なしのタスクは横に並び、エージェントも計画・整理できます。</p></article>
+        <article class="card"><a class="card-shot" href="../img/desktop-whatsapp.png"><img src="../img/desktop-whatsapp.png" loading="lazy" alt=""></a><h3>メッセンジャーのような WhatsApp</h3><p>チャットを専用画面で。エージェントは読み、検索し、返信を提案します — 正確な文面をあなたが確認するまで何も送られません。メッセージにカーソルを合わせればタスクになります。</p></article>
+        <article class="card plain"><h3>エージェントが聞き、見る</h3><p>音声メッセージは求められたときだけ、軽量モデルで手元のマシン上で文字起こし。写真や PDF はエージェントに渡して見てもらえます。</p></article>
+        <article class="card plain"><h3>ファイルとレビュー</h3><p>プロジェクトのツリー、検索、変更、左右に並ぶ diff。行へのコメントは、その行を書いたエージェントに届きます。</p></article>
+        <article class="card plain"><h3>ひとつのセッション、ふたつの顔</h3><p>ターミナルで始めてウィンドウで続ける、あるいは両方を使う。デスクトップ通知からあなたを必要とするエージェントへ移動できます。</p></article>
+        <article class="card plain"><h3>あなたのデスクトップのために</h3><p>システムのボタン順に従う独自のタイトルバー、システムに合わせたライト/ダーク、Ctrl+Shift+P でパレット、Ctrl+Shift+A でアジェンダ。</p></article>
+      </div>
+      <h3 class="dl-h">ウィンドウをダウンロード</h3>
+      <p class="dl-links">
+        <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.19.0/tend-desktop_0.19.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 · .deb</a>
+        <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.19.0/tend-whatsapp_0.19.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>tend-whatsapp · .deb</a>
+      </p>
+      <p class="note">Ubuntu 26.04 上の Qt 6.10 でビルドし、そのためにパッケージ化しています。ほかの Linux ではソースからビルドしてください（make desktop）。先に tend をインストールしてください（上記）— ウィンドウはそれでセッションを起動します。WhatsApp は別パッケージで、WhatsApp Web と同じ方法で番号を連携します（WhatsApp の規約に反します）。macOS と Windows のウィンドウはまだありません。 <a href="https://github.com/auth-com-br/tend/releases/tag/v0.19.0">リリースのすべてのファイル</a></p>
     </section>
 
     <section id="tools">

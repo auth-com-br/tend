@@ -17,7 +17,7 @@
   <link rel="alternate" hreflang="zh-CN" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="zh" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="x-default" href="https://tend.auth.com.br/">
-  <link rel="stylesheet" href="../site.css?v=213d55cabb">
+  <link rel="stylesheet" href="../site.css?v=c3b889b2e0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -98,6 +98,7 @@
     <nav>
       <a href="#install"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>安装</a>
       <a href="#session"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>会话</a>
+      <a href="#desktop"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>桌面版</a>
       <a href="#tools"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>工具</a>
       <a href="#phone"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>手机</a>
       <a href="#keys"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg>快捷键</a>
@@ -188,6 +189,30 @@
     <section class="usage">
       <p>不带参数时，tend 打开会话，若没有服务器则启动一个。<code>tend new -- claude</code> 打开窗格。<code>tend ls</code> 列出正在运行的。<code>-s NAME</code> 在旁边再开一个会话。</p>
       <p>用 Go 写成。单一二进制。无 cgo。</p>
+    </section>
+
+    <section id="desktop">
+      <p class="badge-new">v0.19 新增</p>
+      <h2>tend 也有窗口版</h2>
+      <p class="deck">tend-desktop 是在原生窗口中打开的同一个会话 —— 基于 Qt，内部没有浏览器引擎。可以同时打开终端和窗口，关掉任意一个，智能体都会继续运行。终端能做的它都能做，另外还有日程、WhatsApp，以及文件、Issue、错误和工单的侧栏。</p>
+      <div class="stage">
+        <a class="desktop-shot" href="../img/desktop.png"><img src="../img/desktop.png" width="1280" height="800" loading="lazy" alt="每个智能体都显示自己的标志，等待你的排在最上面；从终端查看的日程；右侧是项目文件。"></a>
+        <p class="stage-cap">每个智能体都显示自己的标志，等待你的排在最上面；从终端查看的日程；右侧是项目文件。</p>
+      </div>
+      <div class="cards">
+        <article class="card"><a class="card-shot" href="../img/desktop-agenda.png"><img src="../img/desktop-agenda.png" loading="lazy" alt=""></a><h3>日程</h3><p>按日、周或月查看任务。拖到另一个时间，拉长让它持续更久，设置每周一或每月 5 号重复。逾期和无日期的任务在旁边等待；智能体也能规划和整理它们。</p></article>
+        <article class="card"><a class="card-shot" href="../img/desktop-whatsapp.png"><img src="../img/desktop-whatsapp.png" loading="lazy" alt=""></a><h3>像聊天软件一样的 WhatsApp</h3><p>你的聊天有独立的界面。智能体可以阅读、搜索并提议回复 —— 在你确认确切文字之前什么都不会发出。把鼠标悬停在一条消息上，它就能变成任务。</p></article>
+        <article class="card plain"><h3>智能体能听也能看</h3><p>语音消息只在需要时、用轻量模型在你自己的电脑上转写。照片和 PDF 交给智能体查看。</p></article>
+        <article class="card plain"><h3>文件与审阅</h3><p>项目文件树、搜索、改动和并排 diff；对某一行的评论会发给写下它的智能体。</p></article>
+        <article class="card plain"><h3>一个会话，两种界面</h3><p>在终端开始，在窗口继续，或者两者都用。桌面通知会带你到需要你的智能体。</p></article>
+        <article class="card plain"><h3>为你的桌面而做</h3><p>自带标题栏，按钮顺序跟随你的系统，随系统切换明暗，Ctrl+Shift+P 打开命令面板，Ctrl+Shift+A 打开日程。</p></article>
+      </div>
+      <h3 class="dl-h">下载窗口版</h3>
+      <p class="dl-links">
+        <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.19.0/tend-desktop_0.19.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 · .deb</a>
+        <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.19.0/tend-whatsapp_0.19.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>tend-whatsapp · .deb</a>
+      </p>
+      <p class="note">在 Ubuntu 26.04 上用 Qt 6.10 构建并为其打包；其他 Linux 请从源码构建（make desktop）。请先安装 tend（见上方）—— 窗口用它启动会话。WhatsApp 是单独的软件包，以 WhatsApp Web 的方式关联你的号码，这违反 WhatsApp 的条款。暂无 macOS 和 Windows 窗口版。 <a href="https://github.com/auth-com-br/tend/releases/tag/v0.19.0">该版本的全部文件</a></p>
     </section>
 
     <section id="tools">

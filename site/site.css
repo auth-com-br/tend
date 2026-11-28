@@ -740,3 +740,20 @@ footer p { width: min(68rem, 100%); margin: 0 auto; }
   .client-logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cards { grid-template-columns: 1fr; }
 }
+
+/* The desktop section (build.py): a "new" badge, the window's screenshot
+   framed as the session's is, and its download buttons in a row. */
+.badge-new {
+  display: inline-block;
+  margin: 0 0 0.6rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--idle);
+  border: 1px solid currentColor;
+}
+.desktop-shot { display: block; border-radius: 10px; overflow: hidden; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35); }
+.desktop-shot img { display: block; width: 100%; height: auto; }
+.dl-h { margin: 2.2rem 0 0.8rem; font-family: var(--mono); font-weight: 500; }
+.dl-links { display: flex; flex-wrap: wrap; gap: 0.6rem; }

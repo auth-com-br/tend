@@ -118,6 +118,26 @@ LANGS = {
         "k_agents": "show every agent, grouped",
         "k_jump": "pick one and jump to it",
         "k_detach": "detach, leaving everything running",
+        "nav_desktop": "desktop",
+        "desktop_badge": "new in v0.19",
+        "desktop_h": "tend in a window, too",
+        "desktop_p": "tend-desktop is the same session in a native window — Qt, no browser engine inside. Open the terminal and the window at once, close either one, and your agents keep running. Everything the terminal does, plus an agenda, WhatsApp, and a dock of files, issues, errors and tickets.",
+        "desktop_cap": "Each agent by its mark, the one waiting for you on top; the agenda from the shell; the project's files on the right.",
+        "desk1_t": "An agenda",
+        "desk1_d": "Your tasks by day, week or month. Drag one to another hour, stretch it to take longer, repeat it every Monday or on the 5th. Overdue and undated tasks wait on the side; agents plan and reorganize them too.",
+        "desk2_t": "WhatsApp, read like a messenger",
+        "desk2_d": "Your chats on a screen of their own. Agents read, search and propose replies — nothing goes out until you confirm the exact text. Hover a message and it becomes a task.",
+        "desk3_t": "Agents hear and see",
+        "desk3_d": "Voice messages transcribed on your own machine, only when asked, with a light model. Photos and PDFs handed to the agent to look at.",
+        "desk4_t": "Files and review",
+        "desk4_d": "The project's tree, search, changes and a diff side by side; a comment on a line goes to the agent that wrote it.",
+        "desk5_t": "One session, two faces",
+        "desk5_d": "Start in the terminal, carry on in the window, or keep both. A notification from your desktop takes you to the agent that needs you.",
+        "desk6_t": "Made for your desktop",
+        "desk6_d": "Its own title bar with your desktop's button order, light or dark with your system, the palette on Ctrl+Shift+P, the agenda on Ctrl+Shift+A.",
+        "dl_h": "Download the window",
+        "dl_note": "Built against Qt 6.10 on Ubuntu 26.04, and packaged for it; for another Linux, build it from the source (make desktop). Install tend first (above) — the window starts its sessions with it. WhatsApp is its own package and links your number as WhatsApp Web does, which is against WhatsApp's terms. No macOS or Windows window yet.",
+        "dl_all": "every file of the release",
         "install_h": "Install",
         "copy": "copy",
         "copied": "copied",
@@ -236,6 +256,26 @@ LANGS = {
         "k_agents": "mostrar todos os agentes, agrupados",
         "k_jump": "escolher um e ir até ele",
         "k_detach": "desconectar, deixando tudo rodando",
+        "nav_desktop": "desktop",
+        "desktop_badge": "novo na v0.19",
+        "desktop_h": "O tend também numa janela",
+        "desktop_p": "O tend-desktop é a mesma sessão numa janela nativa — Qt, sem motor de navegador dentro. Abra o terminal e a janela ao mesmo tempo, feche qualquer um, e os agentes continuam rodando. Tudo o que o terminal faz, mais uma agenda, o WhatsApp e um painel com arquivos, issues, erros e tickets.",
+        "desktop_cap": "Cada agente com a sua marca, quem espera por você no topo; a agenda vista pelo terminal; os arquivos do projeto à direita.",
+        "desk1_t": "Uma agenda",
+        "desk1_d": "Suas tarefas por dia, semana ou mês. Arraste para outro horário, estique para durar mais, repita toda segunda ou todo dia 5. As atrasadas e as sem data esperam ao lado; os agentes também planejam e reorganizam.",
+        "desk2_t": "WhatsApp com cara de mensageiro",
+        "desk2_d": "Suas conversas numa tela própria. Os agentes leem, buscam e propõem respostas — nada sai sem você confirmar o texto exato. Passe o mouse numa mensagem e ela vira tarefa.",
+        "desk3_t": "Os agentes ouvem e veem",
+        "desk3_d": "Áudios transcritos na sua própria máquina, só quando pedido, com um modelo leve. Fotos e PDFs entregues ao agente para ele olhar.",
+        "desk4_t": "Arquivos e revisão",
+        "desk4_d": "A árvore do projeto, busca, alterações e o diff lado a lado; um comentário numa linha vai para o agente que a escreveu.",
+        "desk5_t": "Uma sessão, duas caras",
+        "desk5_d": "Comece no terminal, continue na janela, ou fique com os dois. Uma notificação do seu desktop leva ao agente que precisa de você.",
+        "desk6_t": "Feito para o seu desktop",
+        "desk6_d": "Barra de títulos própria com os botões na ordem do seu sistema, clara ou escura com ele, a paleta no Ctrl+Shift+P, a agenda no Ctrl+Shift+A.",
+        "dl_h": "Baixe a janela",
+        "dl_note": "Compilado com o Qt 6.10 no Ubuntu 26.04 e empacotado para ele; para outro Linux, compile a partir do código (make desktop). Instale o tend antes (acima) — a janela inicia as sessões com ele. O WhatsApp é um pacote à parte e conecta o seu número como o WhatsApp Web, o que vai contra os termos do WhatsApp. Ainda não há janela para macOS nem Windows.",
+        "dl_all": "todos os arquivos da versão",
         "install_h": "Instalar",
         "copy": "copiar",
         "copied": "copiado",
@@ -354,6 +394,26 @@ LANGS = {
         "k_agents": "mostrar todos los agentes, agrupados",
         "k_jump": "elegir uno e ir a él",
         "k_detach": "desconectar, dejando todo en marcha",
+        "nav_desktop": "escritorio",
+        "desktop_badge": "nuevo en v0.19",
+        "desktop_h": "tend también en una ventana",
+        "desktop_p": "tend-desktop es la misma sesión en una ventana nativa — Qt, sin motor de navegador dentro. Abre la terminal y la ventana a la vez, cierra cualquiera, y tus agentes siguen trabajando. Todo lo que hace la terminal, más una agenda, WhatsApp y un panel de archivos, issues, errores y tickets.",
+        "desktop_cap": "Cada agente con su marca, el que te espera arriba; la agenda desde la terminal; los archivos del proyecto a la derecha.",
+        "desk1_t": "Una agenda",
+        "desk1_d": "Tus tareas por día, semana o mes. Arrastra una a otra hora, estírala para que dure más, repítela cada lunes o el día 5. Las atrasadas y sin fecha esperan al lado; los agentes también las planifican y reorganizan.",
+        "desk2_t": "WhatsApp, como un mensajero",
+        "desk2_d": "Tus chats en una pantalla propia. Los agentes leen, buscan y proponen respuestas — nada sale hasta que confirmes el texto exacto. Pasa el ratón por un mensaje y se vuelve tarea.",
+        "desk3_t": "Los agentes oyen y ven",
+        "desk3_d": "Audios transcritos en tu propia máquina, solo cuando se pide, con un modelo ligero. Fotos y PDF entregados al agente para que los mire.",
+        "desk4_t": "Archivos y revisión",
+        "desk4_d": "El árbol del proyecto, búsqueda, cambios y un diff lado a lado; un comentario en una línea va al agente que la escribió.",
+        "desk5_t": "Una sesión, dos caras",
+        "desk5_d": "Empieza en la terminal, sigue en la ventana, o quédate con las dos. Una notificación de tu escritorio te lleva al agente que te necesita.",
+        "desk6_t": "Hecho para tu escritorio",
+        "desk6_d": "Barra de título propia con los botones en el orden de tu sistema, clara u oscura con él, la paleta en Ctrl+Shift+P, la agenda en Ctrl+Shift+A.",
+        "dl_h": "Descarga la ventana",
+        "dl_note": "Compilado con Qt 6.10 en Ubuntu 26.04 y empaquetado para él; para otro Linux, compílalo desde el código (make desktop). Instala tend antes (arriba) — la ventana inicia sus sesiones con él. WhatsApp es un paquete aparte y vincula tu número como WhatsApp Web, lo que va contra los términos de WhatsApp. Aún no hay ventana para macOS ni Windows.",
+        "dl_all": "todos los archivos de la versión",
         "install_h": "Instalar",
         "copy": "copiar",
         "copied": "copiado",
@@ -472,6 +532,26 @@ LANGS = {
         "k_agents": "エージェント一覧（グループ表示）",
         "k_jump": "選んでジャンプ",
         "k_detach": "デタッチ（実行はそのまま）",
+        "nav_desktop": "デスクトップ",
+        "desktop_badge": "v0.19 の新機能",
+        "desktop_h": "tend をウィンドウでも",
+        "desktop_p": "tend-desktop は同じセッションをネイティブウィンドウで開きます — Qt 製で、ブラウザエンジンは入っていません。ターミナルとウィンドウを同時に開き、どちらを閉じてもエージェントは動き続けます。ターミナルの機能すべてに加えて、アジェンダ、WhatsApp、ファイル・Issue・エラー・チケットのドックがあります。",
+        "desktop_cap": "エージェントはそれぞれのマークで表示され、あなたを待っているものが一番上に。シェルから見たアジェンダ、右側にプロジェクトのファイル。",
+        "desk1_t": "アジェンダ",
+        "desk1_d": "タスクを日・週・月で表示。別の時間へドラッグし、引き伸ばして時間を延ばし、毎週月曜や毎月5日に繰り返せます。期限切れや日付なしのタスクは横に並び、エージェントも計画・整理できます。",
+        "desk2_t": "メッセンジャーのような WhatsApp",
+        "desk2_d": "チャットを専用画面で。エージェントは読み、検索し、返信を提案します — 正確な文面をあなたが確認するまで何も送られません。メッセージにカーソルを合わせればタスクになります。",
+        "desk3_t": "エージェントが聞き、見る",
+        "desk3_d": "音声メッセージは求められたときだけ、軽量モデルで手元のマシン上で文字起こし。写真や PDF はエージェントに渡して見てもらえます。",
+        "desk4_t": "ファイルとレビュー",
+        "desk4_d": "プロジェクトのツリー、検索、変更、左右に並ぶ diff。行へのコメントは、その行を書いたエージェントに届きます。",
+        "desk5_t": "ひとつのセッション、ふたつの顔",
+        "desk5_d": "ターミナルで始めてウィンドウで続ける、あるいは両方を使う。デスクトップ通知からあなたを必要とするエージェントへ移動できます。",
+        "desk6_t": "あなたのデスクトップのために",
+        "desk6_d": "システムのボタン順に従う独自のタイトルバー、システムに合わせたライト/ダーク、Ctrl+Shift+P でパレット、Ctrl+Shift+A でアジェンダ。",
+        "dl_h": "ウィンドウをダウンロード",
+        "dl_note": "Ubuntu 26.04 上の Qt 6.10 でビルドし、そのためにパッケージ化しています。ほかの Linux ではソースからビルドしてください（make desktop）。先に tend をインストールしてください（上記）— ウィンドウはそれでセッションを起動します。WhatsApp は別パッケージで、WhatsApp Web と同じ方法で番号を連携します（WhatsApp の規約に反します）。macOS と Windows のウィンドウはまだありません。",
+        "dl_all": "リリースのすべてのファイル",
         "install_h": "インストール",
         "copy": "コピー",
         "copied": "コピー済み",
@@ -590,6 +670,26 @@ LANGS = {
         "k_agents": "显示全部智能体（分组）",
         "k_jump": "选一个并跳转",
         "k_detach": "断开，保持一切运行",
+        "nav_desktop": "桌面版",
+        "desktop_badge": "v0.19 新增",
+        "desktop_h": "tend 也有窗口版",
+        "desktop_p": "tend-desktop 是在原生窗口中打开的同一个会话 —— 基于 Qt，内部没有浏览器引擎。可以同时打开终端和窗口，关掉任意一个，智能体都会继续运行。终端能做的它都能做，另外还有日程、WhatsApp，以及文件、Issue、错误和工单的侧栏。",
+        "desktop_cap": "每个智能体都显示自己的标志，等待你的排在最上面；从终端查看的日程；右侧是项目文件。",
+        "desk1_t": "日程",
+        "desk1_d": "按日、周或月查看任务。拖到另一个时间，拉长让它持续更久，设置每周一或每月 5 号重复。逾期和无日期的任务在旁边等待；智能体也能规划和整理它们。",
+        "desk2_t": "像聊天软件一样的 WhatsApp",
+        "desk2_d": "你的聊天有独立的界面。智能体可以阅读、搜索并提议回复 —— 在你确认确切文字之前什么都不会发出。把鼠标悬停在一条消息上，它就能变成任务。",
+        "desk3_t": "智能体能听也能看",
+        "desk3_d": "语音消息只在需要时、用轻量模型在你自己的电脑上转写。照片和 PDF 交给智能体查看。",
+        "desk4_t": "文件与审阅",
+        "desk4_d": "项目文件树、搜索、改动和并排 diff；对某一行的评论会发给写下它的智能体。",
+        "desk5_t": "一个会话，两种界面",
+        "desk5_d": "在终端开始，在窗口继续，或者两者都用。桌面通知会带你到需要你的智能体。",
+        "desk6_t": "为你的桌面而做",
+        "desk6_d": "自带标题栏，按钮顺序跟随你的系统，随系统切换明暗，Ctrl+Shift+P 打开命令面板，Ctrl+Shift+A 打开日程。",
+        "dl_h": "下载窗口版",
+        "dl_note": "在 Ubuntu 26.04 上用 Qt 6.10 构建并为其打包；其他 Linux 请从源码构建（make desktop）。请先安装 tend（见上方）—— 窗口用它启动会话。WhatsApp 是单独的软件包，以 WhatsApp Web 的方式关联你的号码，这违反 WhatsApp 的条款。暂无 macOS 和 Windows 窗口版。",
+        "dl_all": "该版本的全部文件",
         "install_h": "安装",
         "copy": "复制",
         "copied": "已复制",
@@ -728,6 +828,17 @@ LANG_JS = """
 BIN_LINUX = "https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-amd64"
 RELEASES = "https://github.com/auth-com-br/tend/releases/latest"
 
+# tend-desktop is built on one machine against its Qt (make deb, make
+# appimage), so its files carry the release's version in their names, and a
+# release without them would leave latest/download/ links dead: the desktop's
+# links name the release they were published with.
+DESKTOP_RELEASE = "v0.19.0"
+DESKTOP_DL = f"https://github.com/auth-com-br/tend/releases/download/{DESKTOP_RELEASE}/"
+DESKTOP_FILES = (
+    ("tend-desktop_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "Ubuntu 26.04 · .deb"),
+    ("tend-whatsapp_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "tend-whatsapp · .deb"),
+)
+
 # Keep the customer list shared across locales so a new company cannot appear
 # in one language and disappear when the visitor switches to another.
 CLIENTS = (
@@ -774,6 +885,7 @@ def menu_icon(name: str) -> str:
         "keys": '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/>',
         "github": '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/>',
         "star": '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/>',
+        "window": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
     }
     return (
         '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" '
@@ -857,6 +969,23 @@ def page(code: str, t: dict) -> str:
         ]
     )
 
+    desktop_cards = "\n".join(
+        [
+            '      <div class="cards">',
+            card(t["desk1_t"], t["desk1_d"], "desktop-agenda"),
+            card(t["desk2_t"], t["desk2_d"], "desktop-whatsapp"),
+            card(t["desk3_t"], t["desk3_d"]),
+            card(t["desk4_t"], t["desk4_d"]),
+            card(t["desk5_t"], t["desk5_d"]),
+            card(t["desk6_t"], t["desk6_d"]),
+            "      </div>",
+        ]
+    )
+    desktop_links = "\n".join(
+        f'        <a class="btn{" primary" if i == 0 else ""}" href="{DESKTOP_DL}{name}">{menu_icon("download")}{label}</a>'
+        for i, (name, label) in enumerate(DESKTOP_FILES)
+    )
+
     langs = " · ".join(
         [
             lang_link("pt", "pt"),
@@ -898,6 +1027,7 @@ def page(code: str, t: dict) -> str:
     <nav>
       <a href="#install">{menu_icon("download")}{t["nav_install"]}</a>
       <a href="#session">{menu_icon("terminal")}{t["nav_session"]}</a>
+      <a href="#desktop">{menu_icon("window")}{t["nav_desktop"]}</a>
       <a href="#tools">{menu_icon("tools")}{t["nav_tools"]}</a>
       <a href="#phone">{menu_icon("phone")}{t["nav_phone"]}</a>
       <a href="#keys">{menu_icon("keys")}{t["nav_keys"]}</a>
@@ -988,6 +1118,22 @@ def page(code: str, t: dict) -> str:
     <section class="usage">
       <p>{t["install_p2"]}</p>
       <p>{t["install_p3"]}</p>
+    </section>
+
+    <section id="desktop">
+      <p class="badge-new">{t["desktop_badge"]}</p>
+      <h2>{t["desktop_h"]}</h2>
+      <p class="deck">{t["desktop_p"]}</p>
+      <div class="stage">
+        <a class="desktop-shot" href="{img}desktop.png"><img src="{img}desktop.png" width="1280" height="800" loading="lazy" alt="{t["desktop_cap"]}"></a>
+        <p class="stage-cap">{t["desktop_cap"]}</p>
+      </div>
+{desktop_cards}
+      <h3 class="dl-h">{t["dl_h"]}</h3>
+      <p class="dl-links">
+{desktop_links}
+      </p>
+      <p class="note">{t["dl_note"]} <a href="https://github.com/auth-com-br/tend/releases/tag/{DESKTOP_RELEASE}">{t["dl_all"]}</a></p>
     </section>
 
     <section id="tools">
