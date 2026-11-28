@@ -38,7 +38,10 @@ Item {
                 model: dock.tabs
                 delegate: Rectangle {
                     required property var modelData
-                    readonly property bool chosen: dock.tab === modelData.name
+                    // WhatsApp opens its screen (Messenger.qml), the way the
+                    // owner reads it; the tab is a button away from there.
+                    readonly property bool screen: modelData.name === "whatsapp"
+                    readonly property bool chosen: dock.tab === modelData.name || (screen && st.panel === "whatsapp")
                     x: 4
                     width: 32
                     height: 32
@@ -55,7 +58,14 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: Bridge.call("dock", { name: modelData.name })
+                        onClicked: {
+                            if (!parent.screen) Bridge.call("dock", { name: modelData.name })
+                            else if (st.panel === "whatsapp") Bridge.call("panel", { name: "" })
+                            else {
+                                if (dock.tab === "whatsapp") Bridge.call("dock", { name: "whatsapp" })
+                                Bridge.call("whatsapp.open", {})
+                            }
+                        }
                     }
                 }
             }

@@ -63,6 +63,15 @@ Rectangle {
                 font.pixelSize: 18
                 MouseArea { id: closeArea; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; onClicked: screen.close() }
             }
+            // The tab at the window's edge, for a glance while working — and
+            // where the number is linked or disconnected.
+            Pill {
+                anchors.right: parent.right
+                anchors.rightMargin: root.closeLeft ? 14 : 14
+                y: 14
+                label: "⇥ side panel"
+                onClicked: { screen.close(); Bridge.call("dock", { name: "whatsapp" }) }
+            }
             Text {
                 id: who
                 x: 16
