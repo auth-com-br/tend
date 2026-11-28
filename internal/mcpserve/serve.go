@@ -19,6 +19,7 @@ package mcpserve
 
 import (
 	"bufio"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -91,6 +92,20 @@ type Tools interface {
 	// Call runs one tool. An error wrapping ErrUnknownTool is a protocol
 	// error; any other is the tool's own failure, which the agent reads.
 	Call(name string, args map[string]any) (string, error)
+}
+
+// Image is a picture a tool answers with beside its text, which the agent
+// sees: an image a customer sent, handed to a model that has vision.
+type Image struct {
+	Data     []byte
+	MimeType string
+}
+
+// ImageTools is Tools whose calls may answer with images too. A server
+// implementing it is called through CallImages; Call is still its
+// text-only form.
+type ImageTools interface {
+	CallImages(name string, args map[string]any) (string, []Image, error)
 }
 
 // ErrUnknownTool is a tools/call naming a tool the server does not have.
@@ -177,7 +192,14 @@ func handle(t Tools, version string, line []byte) (response, bool) {
 			resp.Error = &rpcError{-32602, "invalid params"}
 			break
 		}
-		text, err := t.Call(p.Name, p.Arguments)
+		var text string
+		var images []Image
+		var err error
+		if it, ok := t.(ImageTools); ok {
+			text, images, err = it.CallImages(p.Name, p.Arguments)
+		} else {
+			text, err = t.Call(p.Name, p.Arguments)
+		}
 		if errors.Is(err, ErrUnknownTool) {
 			resp.Error = &rpcError{-32602, err.Error()}
 			break
@@ -189,7 +211,13 @@ func handle(t Tools, version string, line []byte) (response, bool) {
 			resp.Result = map[string]any{"content": []any{textContent(err.Error())}, "isError": true}
 			break
 		}
-		resp.Result = map[string]any{"content": []any{textContent(text)}}
+		content := []any{textContent(text)}
+		for _, img := range images {
+			content = append(content, map[string]any{
+				"type": "image", "data": base64.StdEncoding.EncodeToString(img.Data), "mimeType": img.MimeType,
+			})
+		}
+		resp.Result = map[string]any{"content": content}
 	default:
 		resp.Error = &rpcError{-32601, "method not found: " + req.Method}
 	}

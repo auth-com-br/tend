@@ -61,6 +61,9 @@ type Message struct {
 	// that it can be — its download was kept when it arrived.
 	Transcript string `json:"transcript,omitempty"`
 	Audio      bool   `json:"audio,omitempty"`
+	// Media is that its media — an image, a document, an audio — can be
+	// downloaded (media.download): its download was kept when it arrived.
+	Media bool `json:"media,omitempty"`
 }
 
 // Chat is one conversation.
@@ -193,10 +196,11 @@ CREATE TABLE IF NOT EXISTS messages (
 	PRIMARY KEY (chat, id)
 );
 CREATE INDEX IF NOT EXISTS messages_by_time ON messages (chat, at);
--- What it takes to download an audio message again, kept as it arrives:
--- transcribing one is done when asked (audio.transcribe), not then, and
--- the message itself keeps only "[audio, 12s]". Audio that arrived before
--- this was kept cannot be transcribed.
+-- What it takes to download a message's media again — an audio, an image,
+-- a document — kept as it arrives: downloading it (media.download) or
+-- transcribing it (audio.transcribe) is done when asked, not then, and the
+-- message itself keeps only "[audio, 12s]" or "[image]". Media that
+-- arrived before this was kept cannot be downloaded.
 CREATE TABLE IF NOT EXISTS media (
 	chat        TEXT NOT NULL,
 	id          TEXT NOT NULL,
@@ -233,7 +237,42 @@ CREATE TABLE IF NOT EXISTS replies (
 `
 
 func (s *Store) migrate() error {
-	_, err := s.db.Exec(schema)
+	if _, err := s.db.Exec(schema); err != nil {
+		return err
+	}
+	// Columns added to tables a store already has: media was audio's only,
+	// and became every kind's (an image, a PDF) for the agents to download.
+	for _, c := range []struct{ table, column, def string }{
+		{"media", "kind", "TEXT NOT NULL DEFAULT 'audio'"},
+		{"media", "file_name", "TEXT NOT NULL DEFAULT ''"},
+	} {
+		if err := s.addColumn(c.table, c.column, c.def); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// addColumn adds a column to a table that lacks it.
+func (s *Store) addColumn(table, column, def string) error {
+	rows, err := s.db.Query(`SELECT name FROM pragma_table_info(?)`, table)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		if name == column {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + column + ` ` + def)
 	return err
 }
 
@@ -531,6 +570,7 @@ func (s *Store) Search(ctx context.Context, query, chat string, limit int) ([]Me
 // can be transcribed.
 const messageColumns = `m.chat, m.id, m.sender, m.sender_name, m.from_me, m.at, m.kind, m.text,
 	coalesce((SELECT t.text FROM transcripts t WHERE t.chat = m.chat AND t.id = m.id), ''),
+	EXISTS (SELECT 1 FROM media d WHERE d.chat = m.chat AND d.id = m.id AND d.kind = 'audio'),
 	EXISTS (SELECT 1 FROM media d WHERE d.chat = m.chat AND d.id = m.id)`
 
 func scanMessages(rows *sql.Rows) ([]Message, error) {
@@ -539,7 +579,7 @@ func scanMessages(rows *sql.Rows) ([]Message, error) {
 	for rows.Next() {
 		var m Message
 		var at int64
-		if err := rows.Scan(&m.Chat, &m.ID, &m.Sender, &m.SenderName, &m.FromMe, &at, &m.Kind, &m.Text, &m.Transcript, &m.Audio); err != nil {
+		if err := rows.Scan(&m.Chat, &m.ID, &m.Sender, &m.SenderName, &m.FromMe, &at, &m.Kind, &m.Text, &m.Transcript, &m.Audio, &m.Media); err != nil {
 			return nil, err
 		}
 		m.At = time.UnixMilli(at)
@@ -694,9 +734,13 @@ func (s *Store) transition(ctx context.Context, id int64, to, sentID, reason str
 	return r, nil
 }
 
-// Media is what it takes to download an audio message again.
+// Media is what it takes to download a message's media again.
 type Media struct {
-	Chat, ID   string
+	Chat, ID string
+	// Kind is the message's: audio, image, video, document, sticker.
+	Kind string
+	// FileName is a document's name, as it was sent.
+	FileName   string
 	DirectPath string
 	MediaKey   []byte
 	EncSHA256  []byte
@@ -711,25 +755,36 @@ func (s *Store) PutMedia(ctx context.Context, m Media) error {
 	if m.Chat == "" || m.ID == "" || m.DirectPath == "" || len(m.MediaKey) == 0 {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO media (chat, id, direct_path, media_key, enc_sha256, sha256, length, mimetype, seconds)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (chat, id) DO UPDATE SET direct_path = excluded.direct_path, media_key = excluded.media_key,
+	if m.Kind == "" {
+		m.Kind = "audio"
+	}
+	// Hashes WhatsApp left out are kept empty, not NULL, which the table
+	// refuses: the download checks what it has.
+	for _, b := range []*[]byte{&m.EncSHA256, &m.SHA256} {
+		if *b == nil {
+			*b = []byte{}
+		}
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO media (chat, id, kind, file_name, direct_path, media_key, enc_sha256, sha256, length, mimetype, seconds)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (chat, id) DO UPDATE SET kind = excluded.kind, file_name = excluded.file_name,
+			direct_path = excluded.direct_path, media_key = excluded.media_key,
 			enc_sha256 = excluded.enc_sha256, sha256 = excluded.sha256, length = excluded.length,
 			mimetype = excluded.mimetype, seconds = excluded.seconds`,
-		m.Chat, m.ID, m.DirectPath, m.MediaKey, m.EncSHA256, m.SHA256, m.Length, m.Mimetype, m.Seconds)
+		m.Chat, m.ID, m.Kind, m.FileName, m.DirectPath, m.MediaKey, m.EncSHA256, m.SHA256, m.Length, m.Mimetype, m.Seconds)
 	return err
 }
 
-// ErrNoMedia is an audio message whose download was not kept: it arrived
+// ErrNoMedia is a message whose media's download was not kept: it arrived
 // before tend kept them.
-var ErrNoMedia = errors.New("this audio arrived before tend kept audio to transcribe; only audio that arrives from now on can be")
+var ErrNoMedia = errors.New("this arrived before tend kept media to download; only media that arrives from now on can be")
 
 // MediaOf is an audio message's download.
 func (s *Store) MediaOf(ctx context.Context, chat, id string) (Media, error) {
 	m := Media{Chat: chat, ID: id}
-	err := s.db.QueryRowContext(ctx, `SELECT direct_path, media_key, enc_sha256, sha256, length, mimetype, seconds
+	err := s.db.QueryRowContext(ctx, `SELECT kind, file_name, direct_path, media_key, enc_sha256, sha256, length, mimetype, seconds
 		FROM media WHERE chat = ? AND id = ?`, chat, id).
-		Scan(&m.DirectPath, &m.MediaKey, &m.EncSHA256, &m.SHA256, &m.Length, &m.Mimetype, &m.Seconds)
+		Scan(&m.Kind, &m.FileName, &m.DirectPath, &m.MediaKey, &m.EncSHA256, &m.SHA256, &m.Length, &m.Mimetype, &m.Seconds)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Media{}, ErrNoMedia
 	}

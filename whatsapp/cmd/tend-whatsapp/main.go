@@ -152,11 +152,17 @@ func runDaemon(args []string) error {
 
 	d := daemon.New(st, conn)
 	d.Transcriber = &transcribe.Whisper{Dir: transcribe.DefaultDir()}
+	// Media downloaded for the agents: beside the conversations, the
+	// owner's alone, and erased with them.
+	d.MediaDir = filepath.Join(dir, "media")
 	d.Notify = notifier(*session)
 	// whatsmeow's own copy of the contacts goes with the device's keys,
 	// which unlinking deletes; what is left is the daemon's log, which
 	// names chats in its errors.
 	d.Forget = func() error {
+		if err := os.RemoveAll(d.MediaDir); err != nil {
+			return err
+		}
 		err := os.Truncate(logPath(), 0)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil

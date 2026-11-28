@@ -570,8 +570,14 @@ tend whatsapp transcribe-setup   # downloads ggml-base-q5_1.bin to ~/.local/shar
 
 The agent's tools are `list_chats`, `read_chat` (a chat by name, phone
 number or JID; `before` pages back), `search` (accents and case aside),
-`propose_reply` (with an optional message to quote) and `transcribe_audio`
-(a voice message's words, as above). There is no tool that
+`propose_reply` (with an optional message to quote), `download_media` and
+`transcribe_audio` (a voice message's words, as above). `download_media`
+downloads a message's image, PDF or other document, audio, video or sticker
+to `~/.local/state/tend/whatsapp/media/` — yours alone, erased with the
+conversations when the number is unlinked — and returns its path for the
+agent to open; an image is also handed to the agent as an image, which a
+model with vision sees. Up to 100 MB; only media that arrived after tend
+began keeping what it takes to download it. There is no tool that
 sends: a proposal waits, and the tend session is notified ("a reply to Maria
 waits for you"). `approve` asks at a terminal, which an agent's shell tool
 does not have; that is a bar, not a lock — anything running as you can reach

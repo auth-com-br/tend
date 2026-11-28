@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -49,8 +50,16 @@ func (n *neverSends) Link(context.Context, string, func(daemon.LinkEvent) error)
 }
 func (n *neverSends) Unlink(context.Context) error { return nil }
 
-func (n *neverSends) DownloadAudio(context.Context, store.Media) ([]byte, error) {
-	return nil, errors.New("no audio here")
+// DownloadMedia is a picture for an image and a PDF for a document; nothing
+// for the rest.
+func (n *neverSends) DownloadMedia(_ context.Context, m store.Media) ([]byte, error) {
+	switch m.Kind {
+	case "image":
+		return []byte("\xff\xd8 a jpeg"), nil
+	case "document":
+		return []byte("%PDF-1.4 a pdf"), nil
+	}
+	return nil, errors.New("nothing to download here")
 }
 
 const maria = "5511988887777@s.whatsapp.net"
@@ -71,7 +80,9 @@ func setup(t *testing.T) (*Tools, *neverSends, *store.Store) {
 	)
 	_ = st.NameChat(ctx, maria, "Maria Souza", false)
 	conn := &neverSends{}
-	return &Tools{Daemon: inProcess{daemon.New(st, conn)}, By: "p_4", Location: time.UTC}, conn, st
+	d := daemon.New(st, conn)
+	d.MediaDir = filepath.Join(t.TempDir(), "media")
+	return &Tools{Daemon: inProcess{d}, By: "p_4", Location: time.UTC}, conn, st
 }
 
 func call(t *testing.T, tools *Tools, name string, args map[string]any) string {
@@ -84,8 +95,8 @@ func call(t *testing.T, tools *Tools, name string, args map[string]any) string {
 }
 
 // TestTheToolsAreTheseAndNoneSends: the agent is given list_chats,
-// read_chat, search, propose_reply and transcribe_audio, over tend's MCP
-// framing — none of them sends. If it regresses — a send tool appears — an
+// read_chat, search, propose_reply, download_media and transcribe_audio,
+// over tend's MCP framing — none of them sends. If it regresses — a send tool appears — an
 // agent can write to a customer without the owner.
 func TestTheToolsAreTheseAndNoneSends(t *testing.T) {
 	tools, _, _ := setup(t)
@@ -111,7 +122,7 @@ func TestTheToolsAreTheseAndNoneSends(t *testing.T) {
 	for _, tool := range list.Result.Tools {
 		names = append(names, tool.Name)
 	}
-	if got := strings.Join(names, ","); got != "list_chats,read_chat,search,propose_reply,transcribe_audio" {
+	if got := strings.Join(names, ","); got != "list_chats,read_chat,search,propose_reply,download_media,transcribe_audio" {
 		t.Fatalf("tools = %s", got)
 	}
 }
@@ -164,5 +175,50 @@ func TestAnAmbiguousChatIsTheAgentsToResolve(t *testing.T) {
 	_, err := tools.Call("propose_reply", map[string]any{"chat": "mari", "text": "oi"})
 	if err == nil || !strings.Contains(err.Error(), "Mariana") || !strings.Contains(err.Error(), "Maria Souza") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// TestAnImageIsShownAndADocumentGivenByItsPath: download_media hands the
+// agent an image to see — and its file — and a document by its path, to
+// open; read_chat marks the messages that have media. If it regresses, an
+// agent told "[image]" cannot see what the customer sent, or cannot read
+// the PDF they asked about.
+func TestAnImageIsShownAndADocumentGivenByItsPath(t *testing.T) {
+	tools, _, st := setup(t)
+	ctx := context.Background()
+	at := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
+	_ = st.PutMessages(ctx,
+		store.Message{Chat: maria, ID: "i1", Sender: maria, At: at, Kind: "image", Text: "[image] o painel"},
+		store.Message{Chat: maria, ID: "d1", Sender: maria, At: at.Add(time.Minute), Kind: "document", Text: "[document nota.pdf]"})
+	for _, m := range []store.Media{
+		{Chat: maria, ID: "i1", Kind: "image", Mimetype: "image/jpeg", DirectPath: "/i", MediaKey: []byte("k")},
+		{Chat: maria, ID: "d1", Kind: "document", Mimetype: "application/pdf", FileName: "nota.pdf", DirectPath: "/d", MediaKey: []byte("k")},
+	} {
+		if err := st.PutMedia(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out := call(t, tools, "read_chat", map[string]any{"chat": "Maria"}); !strings.Contains(out, "[image] o painel (download_media to open it) (id i1)") {
+		t.Errorf("read_chat does not mark the image:\n%s", out)
+	}
+
+	text, images, err := tools.CallImages("download_media", map[string]any{"chat": "Maria", "id": "i1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(images) != 1 || images[0].MimeType != "image/jpeg" || string(images[0].Data) != "\xff\xd8 a jpeg" || !strings.Contains(text, ".jpg") {
+		t.Errorf("the image: %q, %+v", text, images)
+	}
+
+	text, images, err = tools.CallImages("download_media", map[string]any{"chat": "Maria", "id": "d1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := text[strings.LastIndex(text, " ")+1:]
+	if len(images) != 0 || filepath.Base(path) != "d1.pdf" {
+		t.Errorf("the document: %q, %d images", text, len(images))
+	}
+	if data, err := os.ReadFile(path); err != nil || !strings.HasPrefix(string(data), "%PDF") {
+		t.Errorf("the PDF at %s: %q, %v", path, data, err)
 	}
 }

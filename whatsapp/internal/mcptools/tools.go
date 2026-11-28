@@ -10,6 +10,7 @@ package mcptools
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -92,6 +93,17 @@ var tools = []map[string]any{
 		}, "chat", "text"),
 	},
 	{
+		"name": "download_media",
+		"description": "A message's media — an image, a PDF or other document, an audio, a video, a sticker — downloaded " +
+			"to a file on this machine, whose path is returned for you to open and work with. An image is also shown " +
+			"to you, so you can see what the customer sent. read_chat marks the messages that have media to download. " +
+			"For an audio's words, transcribe_audio.",
+		"inputSchema": schema(map[string]any{
+			"chat": chatArg,
+			"id":   str("The message's id, from read_chat or search."),
+		}, "chat", "id"),
+	},
+	{
 		"name": "transcribe_audio",
 		"description": "The words of a voice message, transcribed on this machine. Call it only for an audio message " +
 			"you need to understand — read_chat marks them — not for every one: it runs on the owner's laptop, " +
@@ -106,8 +118,62 @@ var tools = []map[string]any{
 // List is the tools.
 func (t *Tools) List() []map[string]any { return tools }
 
-// Call runs one tool.
+// Call runs one tool, its images left out.
 func (t *Tools) Call(name string, args map[string]any) (string, error) {
+	text, _, err := t.CallImages(name, args)
+	return text, err
+}
+
+// maxShown is the largest image handed to the agent to see: what models
+// take. A larger one is said by its path alone.
+const maxShown = 5 << 20
+
+// CallImages runs one tool; download_media answers with the image too.
+func (t *Tools) CallImages(name string, args map[string]any) (string, []mcpserve.Image, error) {
+	if name == "download_media" {
+		return t.download(args)
+	}
+	text, err := t.call(name, args)
+	return text, nil, err
+}
+
+// download is download_media: the file, and the image to see.
+func (t *Tools) download(args map[string]any) (string, []mcpserve.Image, error) {
+	chat, err := need(args, "chat")
+	if err != nil {
+		return "", nil, err
+	}
+	id, err := need(args, "id")
+	if err != nil {
+		return "", nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var r daemon.MediaResult
+	if err := t.Daemon.Call(ctx, "media.download", daemon.MessageParams{Chat: chat, ID: id}, &r); err != nil {
+		return "", nil, err
+	}
+	what := r.Kind
+	if r.FileName != "" {
+		what += " " + r.FileName
+	}
+	text := fmt.Sprintf("%s (%s, %d KB) downloaded to %s", what, r.Mimetype, (r.Size+1023)/1024, r.Path)
+	if (r.Kind != "image" && r.Kind != "sticker") || r.Size > maxShown {
+		return text, nil, nil
+	}
+	data, err := os.ReadFile(r.Path)
+	if err != nil {
+		return text, nil, nil
+	}
+	mimetype, _, _ := strings.Cut(r.Mimetype, ";")
+	if mimetype == "" {
+		mimetype = "image/jpeg"
+	}
+	return text + "; it is shown below", []mcpserve.Image{{Data: data, MimeType: strings.TrimSpace(mimetype)}}, nil
+}
+
+// call runs one of the text tools.
+func (t *Tools) call(name string, args map[string]any) (string, error) {
 	timeout := 30 * time.Second
 	if name == "transcribe_audio" {
 		// Waiting for the one running before it, then its own turn.
@@ -222,6 +288,9 @@ func (t *Tools) line(m store.Message, withChat bool) string {
 		body += " «" + m.Transcript + "»"
 	case m.Kind == "audio" && m.Audio:
 		body += " (not transcribed: transcribe_audio, if you need its words)"
+	}
+	if m.Media && m.Kind != "audio" {
+		body += " (download_media to open it)"
 	}
 	s := fmt.Sprintf("[%s] %s: %s (id %s)", t.when(m.At), who, body, m.ID)
 	if withChat {

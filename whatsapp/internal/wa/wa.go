@@ -275,7 +275,7 @@ func (c *Conn) handle(cli *whatsmeow.Client, evt any) {
 		if err := c.store.PutMessages(ctx, m); err != nil {
 			c.log.Errorf("keeping message %s: %v", m.ID, err)
 		}
-		if media, ok := audioMedia(m.Chat, m.ID, e.Message); ok {
+		if media, ok := mediaOf(m.Chat, m.ID, e.Message); ok {
 			_ = c.store.PutMedia(ctx, media)
 		}
 		if !e.Info.IsGroup && !e.Info.IsFromMe {
@@ -314,7 +314,7 @@ func (c *Conn) history(ctx context.Context, cli *whatsmeow.Client, e *events.His
 			}
 			if m, ok := fromEvent(evt); ok {
 				batch = append(batch, m)
-				if media, ok := audioMedia(m.Chat, m.ID, evt.Message); ok {
+				if media, ok := mediaOf(m.Chat, m.ID, evt.Message); ok {
 					_ = c.store.PutMedia(ctx, media)
 				}
 			}
@@ -346,12 +346,20 @@ func (c *Conn) nameFromContacts(ctx context.Context, cli *whatsmeow.Client) {
 	}
 }
 
-// DownloadAudio is an audio message's sound, downloaded again from what was
-// kept of it (store.Media): an Ogg file of Opus, as WhatsApp records voice.
-func (c *Conn) DownloadAudio(ctx context.Context, m store.Media) ([]byte, error) {
+// DownloadMedia is a message's media, downloaded again from what was kept
+// of it (store.Media): an audio's Ogg/Opus, an image, a document.
+func (c *Conn) DownloadMedia(ctx context.Context, m store.Media) ([]byte, error) {
 	cli := c.current()
 	if cli.Store.ID == nil {
 		return nil, errors.New("no number is linked")
 	}
-	return cli.DownloadMediaWithPath(ctx, m.DirectPath, m.EncSHA256, m.SHA256, m.MediaKey, whatsmeow.MediaAudio, "", false)
+	kinds := map[string]whatsmeow.MediaType{
+		"audio": whatsmeow.MediaAudio, "image": whatsmeow.MediaImage, "sticker": whatsmeow.MediaImage,
+		"video": whatsmeow.MediaVideo, "document": whatsmeow.MediaDocument,
+	}
+	kind, ok := kinds[m.Kind]
+	if !ok {
+		return nil, fmt.Errorf("a %s cannot be downloaded", m.Kind)
+	}
+	return cli.DownloadMediaWithPath(ctx, m.DirectPath, m.EncSHA256, m.SHA256, m.MediaKey, kind, "", false)
 }

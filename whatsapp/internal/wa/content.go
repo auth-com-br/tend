@@ -95,17 +95,42 @@ func fromEvent(evt *events.Message) (store.Message, bool) {
 	return m, ok && info.Chat.Server != types.BroadcastServer
 }
 
-// audioMedia is what it takes to download a message's audio again, when it
-// is one: kept as it arrives (store.PutMedia), for transcribing when asked.
-func audioMedia(chat, id string, msg *waE2E.Message) (store.Media, bool) {
-	a := msg.GetAudioMessage()
-	if a == nil || a.GetDirectPath() == "" || len(a.GetMediaKey()) == 0 {
+// mediaOf is what it takes to download a message's media again, when it
+// has some — an audio, an image, a video, a document, a sticker: kept as
+// it arrives (store.PutMedia), for downloading or transcribing when asked.
+func mediaOf(chat, id string, msg *waE2E.Message) (store.Media, bool) {
+	type downloadable interface {
+		GetDirectPath() string
+		GetMediaKey() []byte
+		GetFileEncSHA256() []byte
+		GetFileSHA256() []byte
+		GetFileLength() uint64
+		GetMimetype() string
+	}
+	var d downloadable
+	m := store.Media{Chat: chat, ID: id}
+	switch {
+	case msg.GetAudioMessage() != nil:
+		a := msg.GetAudioMessage()
+		d, m.Kind, m.Seconds = a, "audio", int(a.GetSeconds())
+	case msg.GetImageMessage() != nil:
+		d, m.Kind = msg.GetImageMessage(), "image"
+	case msg.GetVideoMessage() != nil:
+		v := msg.GetVideoMessage()
+		d, m.Kind, m.Seconds = v, "video", int(v.GetSeconds())
+	case msg.GetDocumentMessage() != nil:
+		doc := msg.GetDocumentMessage()
+		d, m.Kind, m.FileName = doc, "document", doc.GetFileName()
+	case msg.GetStickerMessage() != nil:
+		d, m.Kind = msg.GetStickerMessage(), "sticker"
+	default:
 		return store.Media{}, false
 	}
-	return store.Media{
-		Chat: chat, ID: id,
-		DirectPath: a.GetDirectPath(), MediaKey: a.GetMediaKey(),
-		EncSHA256: a.GetFileEncSHA256(), SHA256: a.GetFileSHA256(),
-		Length: int64(a.GetFileLength()), Mimetype: a.GetMimetype(), Seconds: int(a.GetSeconds()),
-	}, true
+	if d.GetDirectPath() == "" || len(d.GetMediaKey()) == 0 {
+		return store.Media{}, false
+	}
+	m.DirectPath, m.MediaKey = d.GetDirectPath(), d.GetMediaKey()
+	m.EncSHA256, m.SHA256 = d.GetFileEncSHA256(), d.GetFileSHA256()
+	m.Length, m.Mimetype = int64(d.GetFileLength()), d.GetMimetype()
+	return m, true
 }

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -29,8 +31,9 @@ type Conn interface {
 	Link(ctx context.Context, phone string, report func(LinkEvent) error) (jid string, err error)
 	// Unlink removes this device from the number and forgets its keys.
 	Unlink(ctx context.Context) error
-	// DownloadAudio is an audio message's sound, from what was kept of it.
-	DownloadAudio(ctx context.Context, m store.Media) ([]byte, error)
+	// DownloadMedia is a message's media — an audio's sound, an image, a
+	// document — from what was kept of it.
+	DownloadMedia(ctx context.Context, m store.Media) ([]byte, error)
 }
 
 // Transcriber turns a voice message into words (internal/transcribe).
@@ -59,6 +62,10 @@ type Daemon struct {
 	Forget func() error
 	// Transcriber transcribes voice messages when asked; nil is none.
 	Transcriber Transcriber
+	// MediaDir is where media downloaded for the agents is kept (the
+	// owner's alone, erased with the rest when the number is unlinked);
+	// "" downloads nothing.
+	MediaDir string
 
 	stopOnce sync.Once
 	stopped  chan struct{}
@@ -193,6 +200,16 @@ type (
 		ID   string `json:"id"`
 		Text string `json:"text"`
 	}
+	// MediaResult is a message's media, downloaded to a file.
+	MediaResult struct {
+		Chat     string `json:"chat"`
+		ID       string `json:"id"`
+		Kind     string `json:"kind"`
+		Mimetype string `json:"mimetype"`
+		FileName string `json:"file_name,omitempty"`
+		Path     string `json:"path"`
+		Size     int64  `json:"size"`
+	}
 	// TranscribeStatus is whether transcribing is set up, and what is not.
 	TranscribeStatus struct {
 		Ready   bool     `json:"ready"`
@@ -325,6 +342,14 @@ func (d *Daemon) Handle(ctx context.Context, req Request, emit func(LinkEvent) e
 			return nil, err
 		}
 		return d.transcribe(ctx, p.Chat, p.ID)
+	case "media.download":
+		// A message's media as a file the agent can open — an image it
+		// looks at, a PDF it reads — when an agent asks for it.
+		var p MessageParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.download(ctx, p.Chat, p.ID)
 	case "transcribe.status":
 		var missing []string
 		if d.Transcriber == nil {
@@ -531,7 +556,10 @@ func (d *Daemon) transcribe(ctx context.Context, chat, id string) (TranscriptRes
 	if err != nil {
 		return TranscriptResult{}, err
 	}
-	audio, err := d.Conn.DownloadAudio(ctx, media)
+	if media.Kind != "audio" {
+		return TranscriptResult{}, fmt.Errorf("message %s is %s, not audio", id, media.Kind)
+	}
+	audio, err := d.Conn.DownloadMedia(ctx, media)
 	if err != nil {
 		return TranscriptResult{}, fmt.Errorf("downloading the audio: %w", err)
 	}
@@ -546,4 +574,111 @@ func (d *Daemon) transcribe(ctx context.Context, chat, id string) (TranscriptRes
 		return TranscriptResult{}, err
 	}
 	return TranscriptResult{Chat: c.JID, ID: id, Text: text}, nil
+}
+
+// maxMedia is the largest a download may be: a video of an hour must not
+// fill the owner's disk for an agent's curiosity.
+const maxMedia = 100 << 20
+
+// download is a message's media as a file: the one kept from before, or
+// downloaded now.
+func (d *Daemon) download(ctx context.Context, chat, id string) (MediaResult, error) {
+	if d.MediaDir == "" {
+		return MediaResult{}, errors.New("this daemon downloads no media")
+	}
+	c, err := d.Store.ResolveChat(ctx, chat)
+	if err != nil {
+		return MediaResult{}, err
+	}
+	if _, err := d.Store.Message(ctx, c.JID, id); err != nil {
+		return MediaResult{}, err
+	}
+	media, err := d.Store.MediaOf(ctx, c.JID, id)
+	if err != nil {
+		return MediaResult{}, err
+	}
+	if media.Length > maxMedia {
+		return MediaResult{}, fmt.Errorf("it is %d MB; tend downloads up to %d MB", media.Length>>20, maxMedia>>20)
+	}
+	r := MediaResult{Chat: c.JID, ID: id, Kind: media.Kind, Mimetype: media.Mimetype, FileName: media.FileName}
+	user, _, _ := strings.Cut(c.JID, "@")
+	dir := filepath.Join(d.MediaDir, safeName(user))
+	r.Path = filepath.Join(dir, safeName(id)+mediaExt(media))
+	if info, err := os.Stat(r.Path); err == nil {
+		r.Size = info.Size()
+		return r, nil
+	}
+	data, err := d.Conn.DownloadMedia(ctx, media)
+	if err != nil {
+		return MediaResult{}, fmt.Errorf("downloading it: %w", err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return MediaResult{}, err
+	}
+	tmp, err := os.CreateTemp(dir, ".download-*")
+	if err != nil {
+		return MediaResult{}, err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return MediaResult{}, err
+	}
+	if err := tmp.Close(); err != nil {
+		return MediaResult{}, err
+	}
+	if err := os.Rename(tmp.Name(), r.Path); err != nil {
+		return MediaResult{}, err
+	}
+	r.Size = int64(len(data))
+	return r, nil
+}
+
+// safeName is a name a file can have: what WhatsApp's ids and numbers are
+// made of, anything else dropped, so no id reaches outside MediaDir.
+func safeName(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return "_"
+	}
+	return b.String()
+}
+
+// mediaExt is the extension a downloaded file is given, so the agent and
+// the programs it opens it with know what it is: a document's own, else
+// the mimetype's.
+func mediaExt(m store.Media) string {
+	if ext := strings.ToLower(filepath.Ext(m.FileName)); ext != "" && len(ext) <= 8 && safeName(ext[1:]) == ext[1:] {
+		return ext
+	}
+	mimetype, _, _ := strings.Cut(m.Mimetype, ";")
+	switch strings.TrimSpace(mimetype) {
+	case "image/jpeg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	case "image/gif":
+		return ".gif"
+	case "audio/ogg":
+		return ".ogg"
+	case "audio/mpeg":
+		return ".mp3"
+	case "audio/mp4", "audio/aac":
+		return ".m4a"
+	case "video/mp4":
+		return ".mp4"
+	case "application/pdf":
+		return ".pdf"
+	}
+	if m.Kind == "sticker" {
+		return ".webp"
+	}
+	return ".bin"
 }

@@ -39,6 +39,7 @@
 //	chats.label      {chat, name}             → chat (the owner's name for it; "" takes it away)
 //	audio.transcribe {chat, id}               → chat, id, text (a voice message's words; kept, so once)
 //	transcribe.status                         → ready, missing (what is not set up yet)
+//	media.download   {chat, id}               → kind, mimetype, file_name, path, size (the media as a file here)
 //	messages.read    {chat, limit, before}    → chat, messages (oldest first; before is a message id)
 //	messages.search  {query, chat, limit}     → messages (most recent first)
 //	replies.propose  {chat, text, quoted, by} → reply (pending; nothing is sent)

@@ -69,7 +69,7 @@ func (f *fakeConn) Link(ctx context.Context, phone string, report func(LinkEvent
 
 func (f *fakeConn) Unlink(context.Context) error { return nil }
 
-func (f *fakeConn) DownloadAudio(_ context.Context, m store.Media) ([]byte, error) {
+func (f *fakeConn) DownloadMedia(_ context.Context, m store.Media) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.downloaded = append(f.downloaded, m.ID)
@@ -447,5 +447,51 @@ func TestAVoiceMessageIsTranscribedOnceWhenAsked(t *testing.T) {
 	}
 	if err := c.Call(ctx, "audio.transcribe", MessageParams{Chat: customer, ID: "q1"}, nil); err == nil {
 		t.Error("a text message was transcribed")
+	}
+}
+
+// TestAMessagesMediaIsDownloadedToAFileOnce: an image whose download was
+// kept is downloaded when asked, to a file of the owner's alone under
+// MediaDir, named so the agent knows what it is; asked again, the file is
+// the one kept; media from before has no download; unlinking erases the
+// files with the rest. If it regresses, an agent cannot see what a customer
+// sent, or a customer's photos outlive the number on this machine.
+func TestAMessagesMediaIsDownloadedToAFileOnce(t *testing.T) {
+	c, fc, d := serving(t)
+	d.MediaDir = filepath.Join(t.TempDir(), "media")
+	d.Forget = func() error { return os.RemoveAll(d.MediaDir) }
+	ctx := context.Background()
+	now := time.Now()
+	_ = d.Store.PutMessages(ctx,
+		store.Message{Chat: customer, ID: "img1", Sender: customer, At: now, Kind: "image", Text: "[image] o painel"},
+		store.Message{Chat: customer, ID: "img0", Sender: customer, At: now.Add(-time.Hour), Kind: "image", Text: "[image]"})
+	if err := d.Store.PutMedia(ctx, store.Media{Chat: customer, ID: "img1", Kind: "image", Mimetype: "image/jpeg",
+		DirectPath: "/v/t62/i", MediaKey: []byte("key"), EncSHA256: []byte("e"), SHA256: []byte("s")}); err != nil {
+		t.Fatal(err)
+	}
+	var r MediaResult
+	for range 2 {
+		if err := c.Call(ctx, "media.download", MessageParams{Chat: customer, ID: "img1"}, &r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !strings.HasPrefix(r.Path, d.MediaDir) || filepath.Ext(r.Path) != ".jpg" || r.Kind != "image" {
+		t.Errorf("downloaded as %+v", r)
+	}
+	info, err := os.Stat(r.Path)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the file: %v, %v", info, err)
+	}
+	if len(fc.downloaded) != 1 {
+		t.Errorf("downloaded %d times: the second ask is the file kept", len(fc.downloaded))
+	}
+	if err := c.Call(ctx, "media.download", MessageParams{Chat: customer, ID: "img0"}, nil); err == nil || !strings.Contains(err.Error(), "arrived before") {
+		t.Errorf("media from before: %v", err)
+	}
+	if err := c.Call(ctx, "unlink", UnlinkParams{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(d.MediaDir); !os.IsNotExist(err) {
+		t.Errorf("the media outlived the unlink: %v", err)
 	}
 }

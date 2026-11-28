@@ -314,3 +314,40 @@ func TestTheOwnersNameForAChatOutlivesWhatsAppsNames(t *testing.T) {
 		t.Errorf("with the owner's name taken away, it is %q", chats[0].Name)
 	}
 }
+
+// TestAStoreFromBeforeGetsTheMediaColumns: a store whose media table was
+// audio's only — the owner's, made by the version before — is given the
+// kind and file name columns as it opens, and keeps an image's download.
+// If it regresses, the daemon stops at its own store after an update.
+func TestAStoreFromBeforeGetsTheMediaColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "wa", "messages.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Back to the table as it was.
+	if _, err := s.db.Exec(`DROP TABLE media; CREATE TABLE media (
+		chat TEXT NOT NULL, id TEXT NOT NULL, direct_path TEXT NOT NULL, media_key BLOB NOT NULL,
+		enc_sha256 BLOB NOT NULL, sha256 BLOB NOT NULL, length INTEGER NOT NULL DEFAULT 0,
+		mimetype TEXT NOT NULL DEFAULT '', seconds INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (chat, id));
+		INSERT INTO media (chat, id, direct_path, media_key, enc_sha256, sha256) VALUES ('c@s.whatsapp.net', 'a1', '/a', x'01', x'', x'')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close()
+
+	s, err = Open(path)
+	if err != nil {
+		t.Fatalf("opening the store from before: %v", err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	if old, err := s.MediaOf(ctx, "c@s.whatsapp.net", "a1"); err != nil || old.Kind != "audio" {
+		t.Errorf("what was kept before: %+v, %v", old, err)
+	}
+	if err := s.PutMedia(ctx, Media{Chat: "c@s.whatsapp.net", ID: "i1", Kind: "image", FileName: "", DirectPath: "/i", MediaKey: []byte("k")}); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := s.MediaOf(ctx, "c@s.whatsapp.net", "i1"); err != nil || m.Kind != "image" {
+		t.Errorf("an image kept now: %+v, %v", m, err)
+	}
+}
