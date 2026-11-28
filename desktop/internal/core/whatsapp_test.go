@@ -563,3 +563,47 @@ func TestAChatIsLaidOutByDayAndRun(t *testing.T) {
 		t.Errorf("cards: %+v / %+v", rows[2], rows[3])
 	}
 }
+
+// TestAChatIsListedAsAMessengerListsIt: the WhatsApp screen's list says
+// when a chat last spoke as a messenger does (the time today, Yesterday,
+// the weekday this week, else the date), its last message with media said
+// by an icon rather than the daemon's "[audio, 42s]" — a group's sender
+// kept before it — and its avatar's initials. If it regresses, the list
+// reads as a log, not as the owner's chats.
+func TestAChatIsListedAsAMessengerListsIt(t *testing.T) {
+	now := time.Date(2026, 11, 28, 15, 0, 0, 0, time.Local) // a Saturday
+	for _, c := range []struct {
+		at   time.Time
+		want string
+	}{
+		{time.Date(2026, 11, 28, 8, 32, 0, 0, time.Local), "08:32"},
+		{time.Date(2026, 11, 27, 23, 0, 0, 0, time.Local), "Yesterday"},
+		{time.Date(2026, 11, 26, 9, 0, 0, 0, time.Local), "Thu"},
+		{time.Date(2026, 11, 20, 9, 0, 0, 0, time.Local), "20/11"},
+		{time.Date(2025, 12, 31, 9, 0, 0, 0, time.Local), "31/12/25"},
+		{time.Time{}, ""},
+	} {
+		if got := waWhen(c.at, now); got != c.want {
+			t.Errorf("waWhen(%s) = %q, want %q", c.at, got, c.want)
+		}
+	}
+	for in, want := range map[string]string{
+		"[audio, 42s]":                      "🎤 Voice message 0:42",
+		"[image] print do painel":           "📷 print do painel",
+		"[image]":                           "📷 Photo",
+		"[document relatorio-novembro.pdf]": "📄 relatorio-novembro.pdf",
+		"Mãe: [image] foto do almoço":       "Mãe: 📷 foto do almoço",
+		"Valeu! [sic]":                      "Valeu! [sic]",
+		"[link] something":                  "[link] something",
+		"ok":                                "ok",
+	} {
+		if got := waPreview(in); got != want {
+			t.Errorf("waPreview(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for in, want := range map[string]string{"Carla Financeiro": "CF", "Raduan (rastreamento)": "R", "+55 21 9": "", "joão da silva acme": "JD", "": ""} {
+		if got := waInitials(in); got != want {
+			t.Errorf("waInitials(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

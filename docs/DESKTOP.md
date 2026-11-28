@@ -393,6 +393,16 @@ shell's kill-to-end-of-line in every pane.
   message and marked; one older than the chat's last 200 is said to be.
   An agent does the same with add_task's `whatsapp_chat` and
   `whatsapp_message`, from the ids the WhatsApp tools give it.
+- **The WhatsApp screen** (`panels/Messenger.qml`; ⤢ on the tab, or the
+  palette's "WhatsApp"): the dock's tab drawn as a messenger's window, which
+  the owner asked for, finding the tab cramped to read a conversation in.
+  The chats on the left, each with an avatar (initials on its colour, 👥 for
+  a group, 👤 for a number with no name), when it last spoke (09:12,
+  Yesterday, Thu, 20/11) and its last message with media said by an icon
+  (🎤 Voice message 0:42, 📷 its caption); the chat open on the right, its
+  messages as the tab draws them (`WAMessage.qml`, shared), its agents'
+  proposed replies above, and a box to write in whose message is sent only
+  once confirmed. The tab stays, for a glance.
 - **The integrations tend has** come over as native panels: git and jj,
   GitHub and GitLab issues and PRs, errors (GlitchTip, and Sentry through the
   same client — tested against a stand-in of Sentry's API, not sentry.io),

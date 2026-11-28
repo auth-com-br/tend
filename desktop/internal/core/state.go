@@ -62,6 +62,9 @@ type State struct {
 	Spent    float64        `json:"spent,omitempty"`
 	// Agenda is the agenda's screen, while it is open (agenda.go).
 	Agenda *AgendaState `json:"agenda,omitempty"`
+	// Messenger is the WhatsApp screen, while it is open: the dock's tab's
+	// state, drawn large (whatsapp.go).
+	Messenger *WhatsAppState `json:"messenger,omitempty"`
 	// The global menu's tools' screens, each while it is open (tools.go).
 	MCP          *MCPState      `json:"mcp,omitempty"`
 	Perm         *PermState     `json:"perm,omitempty"`
@@ -291,6 +294,9 @@ func (s *Session) State() State {
 	}
 	if s.panel == panelAgenda {
 		st.Agenda = s.agendaStateLocked(view.Now)
+	}
+	if s.panel == panelWhatsApp {
+		st.Messenger = s.whatsAppStateLocked()
 	}
 	st.Spent = s.liveCostLocked()
 	s.toolStateLocked(&st)

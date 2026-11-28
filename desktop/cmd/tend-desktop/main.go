@@ -463,6 +463,9 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 	case "spending":
 		sess.OpenSpending(a.Name)
 		return nil
+	case "whatsapp.open":
+		sess.OpenWhatsApp()
+		return nil
 	case "agenda.open":
 		sess.OpenAgenda()
 		return nil

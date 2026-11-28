@@ -1096,6 +1096,12 @@ Window {
     }
     Loader {
         anchors.fill: parent
+        z: 180
+        active: st.panel === "whatsapp"
+        source: "panels/Messenger.qml"
+    }
+    Loader {
+        anchors.fill: parent
         z: 185
         active: st.panel === "welcome"
         source: "panels/Welcome.qml"

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/transport"
@@ -242,6 +243,14 @@ type WAChatRow struct {
 	Last     string `json:"last,omitempty"`
 	LastText string `json:"lastText,omitempty"`
 	Count    int    `json:"count"`
+	// For the WhatsApp screen's list, as a messenger shows a chat: When,
+	// the last message's day or time (09:12, Yesterday, Mon, 27/11);
+	// Preview, the last message with its media said by an icon; Group,
+	// that it is a group; Initials, for its avatar.
+	When     string `json:"when,omitempty"`
+	Preview  string `json:"preview,omitempty"`
+	Group    bool   `json:"group,omitempty"`
+	Initials string `json:"initials,omitempty"`
 }
 
 // WAMessageRow is a message as the tab shows it.
@@ -307,7 +316,9 @@ func waChatRow(c waChat) WAChatRow {
 		name = waNumber(c.JID)
 	}
 	return WAChatRow{JID: c.JID, Name: oneLine(name), Named: c.Name != "", Number: waNumber(c.JID),
-		Last: waStamp(c.LastAt), LastText: oneLine(c.LastText), Count: c.Messages}
+		Last: waStamp(c.LastAt), LastText: oneLine(c.LastText), Count: c.Messages,
+		When: waWhen(c.LastAt, time.Now()), Preview: waPreview(oneLine(c.LastText)),
+		Group: strings.HasSuffix(c.JID, "@g.us"), Initials: waInitials(c.Name)}
 }
 
 // oneLine is text for one line of a list: its line breaks and runs of
@@ -502,7 +513,7 @@ func (s *Session) pollWhatsApp(every time.Duration) {
 			case <-t.C:
 			}
 			s.mu.Lock()
-			open, confirming := s.dock.tab == "whatsapp", s.wa.confirm != nil
+			open, confirming := s.dock.tab == "whatsapp" || s.panel == panelWhatsApp, s.wa.confirm != nil
 			s.mu.Unlock()
 			if !open {
 				return
@@ -780,4 +791,115 @@ func waDay(t, now time.Time) string {
 		return t.Format("2 January")
 	}
 	return t.Format("2 January 2006")
+}
+
+// waWhen is a chat's last message's time as a messenger's list says it:
+// the time today, Yesterday, the weekday this week, else the date.
+func waWhen(t, now time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	t = t.In(now.Location())
+	switch day := waDay(t, now); day {
+	case "Today":
+		return t.Format("15:04")
+	case "Yesterday":
+		return day
+	}
+	y, mo, d := now.Date()
+	if days := int(time.Date(y, mo, d, 0, 0, 0, 0, now.Location()).Sub(time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, now.Location())).Hours() / 24); days < 7 {
+		return t.Format("Mon")
+	}
+	if t.Year() == now.Year() {
+		return t.Format("02/01")
+	}
+	return t.Format("02/01/06")
+}
+
+// waPreview is a chat's last message for its line in the list: media said
+// with an icon and a word ("🎤 Voice message 0:42", "📷 Photo · its
+// caption", "📄 relatorio.pdf") rather than the daemon's "[audio, 42s]",
+// keeping a group's "Name: " before it.
+func waPreview(text string) string {
+	who, body := "", text
+	if i := strings.Index(text, ": ["); i > 0 && !strings.Contains(text[:i], "[") {
+		who, body = text[:i+2], text[i+2:]
+	}
+	if !strings.HasPrefix(body, "[") {
+		return text
+	}
+	end := strings.Index(body, "]")
+	if end < 0 {
+		return text
+	}
+	inside := body[1:end]
+	kind := strings.Fields(strings.ReplaceAll(inside, ",", " "))
+	if len(kind) == 0 {
+		return text
+	}
+	icon, word := "", ""
+	switch kind[0] {
+	case "audio":
+		icon, word = "🎤", "Voice message"
+	case "image":
+		icon, word = "📷", "Photo"
+	case "video":
+		icon, word = "🎬", "Video"
+	case "document":
+		icon, word = "📄", "Document"
+	case "sticker":
+		icon, word = "🙂", "Sticker"
+	default:
+		return text
+	}
+	// A document is said by its name, a photo by its caption when it has
+	// one; a voice message or a video keeps its word and adds its length.
+	if c := waCaption(kind[0], body); c != "" {
+		switch kind[0] {
+		case "document", "image", "sticker":
+			word = c
+		default:
+			word += " " + c
+		}
+	}
+	return who + icon + " " + word
+}
+
+// waInitials is a name's first letters, two at most, for an avatar; a
+// number gets none, and its avatar a person's outline.
+func waInitials(name string) string {
+	var out []rune
+	for _, w := range strings.Fields(name) {
+		r := []rune(w)
+		if len(r) == 0 || !unicode.IsLetter(r[0]) {
+			continue
+		}
+		out = append(out, unicode.ToUpper(r[0]))
+		if len(out) == 2 {
+			break
+		}
+	}
+	return string(out)
+}
+
+// panelWhatsApp is the WhatsApp screen: the dock's tab drawn large, as a
+// messenger's window — the chats on the left, the one open on the right.
+// The owner found the tab, a column at the window's edge, cramped to read
+// a conversation in. The tab stays, for a glance.
+const panelWhatsApp = "whatsapp"
+
+// OpenWhatsApp opens the WhatsApp screen and reads the chats, then keeps
+// them read while it is open.
+func (s *Session) OpenWhatsApp() {
+	s.mu.Lock()
+	s.panel = panelWhatsApp
+	s.mu.Unlock()
+	s.stateChanged()
+	go func() {
+		if err := s.loadWhatsApp(); err != nil {
+			s.say(err.Error())
+		}
+		s.stateChanged()
+		s.pollWhatsApp(whatsAppPoll)
+	}()
 }
