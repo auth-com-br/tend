@@ -13,3 +13,9 @@ Version 2.0.
 
 tend is not affiliated with or endorsed by the herdr project, and does not
 use the herdr name or marks.
+
+The agents' marks in tend-desktop (desktop/cmd/tend-desktop/qml/
+agentmarks.js) are from Simple Icons (https://simpleicons.org), released
+under CC0 1.0, except GitHub Copilot's, under the MIT License, Copyright
+GitHub, Inc. Each mark is its owner's trademark, shown only to say which
+agent a pane runs; tend is not affiliated with or endorsed by them.

@@ -520,6 +520,7 @@ Rectangle {
                     y: 9
                     round: true
                     letter: ac.c ? ac.c.name : "?"
+                    kind: ac.c ? ac.c.kind : ""
                     tint: root.agentTint(ac.c ? ac.c.kind : "")
                     // Its state, as a dot on the avatar's corner.
                     Rectangle {
@@ -685,7 +686,11 @@ Rectangle {
     }
 
     component Avatar: Rectangle {
+        id: av
         property string letter: ""
+        // kind is the agent's, whose mark is drawn in place of the letter
+        // when there is one (AgentIcon.qml).
+        property string kind: ""
         property color tint: theme.accent
         property bool round: false
         width: 30
@@ -694,7 +699,14 @@ Rectangle {
         color: Qt.rgba(tint.r, tint.g, tint.b, 0.2)
         border.width: 1
         border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.45)
+        AgentIcon {
+            id: avMark
+            anchors.centerIn: parent
+            kind: av.kind
+            colour: av.tint
+        }
         Text {
+            visible: !avMark.has
             anchors.centerIn: parent
             text: (parent.letter.replace(/^[^A-Za-z0-9]+/, "").charAt(0) || "?").toUpperCase()
             color: parent.tint

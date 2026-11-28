@@ -239,6 +239,7 @@ Window {
         case "gemini": return theme.accent
         case "agy": return theme.teal
         case "cursor": return theme.text
+        case "copilot": return theme.text
         }
         return tintOf(kind || "")
     }
@@ -740,6 +741,7 @@ Window {
                 delegate: MenuItem {
                     required property var modelData
                     icon: "✦"
+                    agent: modelData.id
                     text: modelData.name
                     onActivated: { newMenu.open = false; Bridge.call("tab.agent", { agent: modelData.id }) }
                 }
@@ -756,18 +758,29 @@ Window {
     component MenuItem: Rectangle {
         id: mi
         property string icon: ""
+        // agent is an agent's id, whose mark stands for the icon when it
+        // has one (AgentIcon.qml).
+        property string agent: ""
         property alias text: miLabel.text
         signal activated()
         width: parent ? parent.width : 0
         height: 32
         radius: 5
         color: miArea.containsMouse ? theme.surface0 : "transparent"
+        AgentIcon {
+            id: miMark
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            kind: mi.agent
+            colour: root.agentTint(mi.agent)
+        }
         Text {
+            visible: !miMark.has
             x: 10
             anchors.verticalCenter: parent.verticalCenter
             width: 22
             text: mi.icon
-            color: theme.accent
+            color: mi.agent ? root.agentTint(mi.agent) : theme.accent
             font.pixelSize: 13
         }
         Text {
