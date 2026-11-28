@@ -87,6 +87,7 @@ type Session struct {
 	files    filesTab
 	wa       waTab
 	spend    spending
+	agenda   agendaTab
 	docs     docs
 	menu     *ui.Menu
 	prompt   *Prompt
@@ -907,6 +908,7 @@ func (s *Session) Event(ev proto.Event) {
 		s.announceState(ev)
 	case proto.EventTasksChanged:
 		s.reloadDockIf("tasks")
+		s.reloadAgendaIf()
 		return
 	}
 	if !s.eventRefresh.CompareAndSwap(false, true) {

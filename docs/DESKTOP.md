@@ -361,6 +361,18 @@ shell's kill-to-end-of-line in every pane.
   start at a time. The tasks are the session's (server state, so the TUI and
   the phone see them too), and an agent started for one is started as
   `agent.start` starts one now. Decided with the owner (November 2026).
+  The calendar is the **agenda**, a screen of its own (`core/agenda.go`,
+  `panels/Agenda.qml`; the menu's "agenda", the palette, Ctrl+Shift+A): day
+  and week as an hour grid, a task as tall as its duration and beside the
+  ones it overlaps, month as a page of days; the overdue and undated tasks
+  on the left; the task picked edited on the right (time, minutes,
+  priority, status, project, labels, repeat, agent, notes). A task is
+  dragged to another day and hour — a drop on the all-day row or a month's
+  day keeps its hour — and its bottom edge dragged changes its length, in
+  quarters of an hour. Filters by project, label and priority are this
+  window's; the tasks are the server's, read again on `tasks-changed`. A
+  server without the `agenda` feature is said to be older on the screen,
+  since it would drop the new fields without a word.
 - **The integrations tend has** come over as native panels: git and jj,
   GitHub and GitLab issues and PRs, errors (GlitchTip, and Sentry through the
   same client — tested against a stand-in of Sentry's API, not sentry.io),

@@ -53,6 +53,8 @@ type State struct {
 	// the agents open now have cost, for the status line.
 	Spending *SpendingState `json:"spending,omitempty"`
 	Spent    float64        `json:"spent,omitempty"`
+	// Agenda is the agenda's screen, while it is open (agenda.go).
+	Agenda *AgendaState `json:"agenda,omitempty"`
 	// The global menu's tools' screens, each while it is open (tools.go).
 	MCP          *MCPState      `json:"mcp,omitempty"`
 	Perm         *PermState     `json:"perm,omitempty"`
@@ -277,6 +279,9 @@ func (s *Session) State() State {
 	}
 	if s.panel == "spending" {
 		st.Spending = s.spendingStateLocked(view.Now)
+	}
+	if s.panel == panelAgenda {
+		st.Agenda = s.agendaStateLocked(view.Now)
 	}
 	st.Spent = s.liveCostLocked()
 	s.toolStateLocked(&st)

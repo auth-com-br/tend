@@ -1027,6 +1027,12 @@ Window {
     }
     Loader {
         anchors.fill: parent
+        z: 180
+        active: st.panel === "agenda"
+        source: "panels/Agenda.qml"
+    }
+    Loader {
+        anchors.fill: parent
         z: 185
         active: st.panel === "welcome"
         source: "panels/Welcome.qml"
@@ -1070,6 +1076,8 @@ Window {
     Shortcut { sequence: "Ctrl+Shift+E"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("pane.split", { direction: "columns" }) }
     Shortcut { sequence: "Ctrl+Shift+O"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("pane.split", { direction: "rows" }) }
     Shortcut { sequence: "Ctrl+Shift+B"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("dock", { name: "files" }) }
+    // The agenda, again to close it.
+    Shortcut { sequence: "Ctrl+Shift+A"; context: Qt.ApplicationShortcut; onActivated: st.panel === "agenda" ? Bridge.call("panel", { name: "" }) : Bridge.call("agenda.open", {}) }
     Loader {
         id: paletteLoader
         objectName: "palette"

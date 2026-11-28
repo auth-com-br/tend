@@ -1,0 +1,109 @@
+package core
+
+import (
+	"testing"
+	"time"
+)
+
+// TestTheAgendaPlacesEditsAndMovesTasks: a task made on the agenda's
+// screen is the server's, with its duration, priority, project, labels and
+// repeat; it is placed on its day at its minute, as tall as it is long;
+// dragged to another day and hour it moves there keeping its length, and
+// its edge dragged makes it longer; the filter hides the other projects;
+// a task with no date waits in its list. If it regresses, the calendar
+// and the session disagree, or a drag drops a task somewhere else.
+func TestTheAgendaPlacesEditsAndMovesTasks(t *testing.T) {
+	s := openTest(t)
+	s.OpenAgenda()
+	waitFor(t, "the agenda", func() bool { a := s.State().Agenda; return a != nil && !a.Loading })
+	if !s.State().Agenda.Supported {
+		t.Fatal("the server built from this checkout is not taken as keeping the agenda")
+	}
+	// Tomorrow at 10:00, so it is in the week shown and not overdue.
+	day := time.Now().AddDate(0, 0, 1)
+	date := day.Format("2006-01-02")
+	if err := s.Agenda(AgendaAction{Do: "save", Edit: &AgendaEdit{Title: "migrar banco", When: date + " 10:00",
+		Duration: 90, Priority: 2, Project: "Acme", Tags: "infra, urgente", Repeat: "weekly:mon"}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Agenda(AgendaAction{Do: "save", Edit: &AgendaEdit{Title: "revisar contrato", Project: "Outro"}})
+
+	find := func() (AgendaItem, string, bool) {
+		a := s.State().Agenda
+		for _, d := range a.Days {
+			for _, it := range d.Timed {
+				if it.Title == "migrar banco" {
+					return it, d.Date, true
+				}
+			}
+		}
+		return AgendaItem{}, "", false
+	}
+	var item AgendaItem
+	waitFor(t, "the task on its day", func() bool {
+		var on string
+		var ok bool
+		item, on, ok = find()
+		return ok && on == date
+	})
+	if item.Start != 600 || item.Minutes != 90 || item.Priority != 2 || item.Project != "Acme" ||
+		len(item.Tags) != 2 || item.Repeat != "weekly:mon" {
+		t.Errorf("placed as %+v", item)
+	}
+	// The second task saved arrives with a reading of its own.
+	waitFor(t, "the task with no date in its list", func() bool {
+		a := s.State().Agenda
+		return len(a.NoDate) == 1 && a.NoDate[0].Title == "revisar contrato"
+	})
+	if e := s.State().Agenda.Edit; e == nil || e.ID == 0 {
+		t.Errorf("the task saved is not open on the right: %+v", e)
+	}
+
+	// Moved a day on, to 14:30, and made two hours long.
+	later := day.AddDate(0, 0, 1).Format("2006-01-02")
+	_ = s.Agenda(AgendaAction{Do: "move", ID: item.ID, Date: later, Minute: 870})
+	_ = s.Agenda(AgendaAction{Do: "resize", ID: item.ID, Minutes: 120})
+	waitFor(t, "the task moved and longer", func() bool {
+		_ = s.Agenda(AgendaAction{Do: "go", Date: later})
+		it, on, ok := find()
+		return ok && on == later && it.Start == 870 && it.Minutes == 120
+	})
+
+	// A drop on the all-day row keeps its hour.
+	_ = s.Agenda(AgendaAction{Do: "move", ID: item.ID, Date: date, Minute: -1})
+	waitFor(t, "the task back, at its hour", func() bool {
+		_ = s.Agenda(AgendaAction{Do: "go", Date: date})
+		it, on, ok := find()
+		return ok && on == date && it.Start == 870
+	})
+
+	project := "Outro"
+	_ = s.Agenda(AgendaAction{Do: "filter", Project: &project})
+	if _, _, ok := find(); ok {
+		t.Error("the filter by another project shows this one")
+	}
+	if err := s.Agenda(AgendaAction{Do: "save", Edit: &AgendaEdit{Title: "x", Repeat: "hourly"}}); err != nil {
+		t.Fatal(err)
+	}
+	if e := s.State().Agenda.Edit; e == nil || e.Error == "" {
+		t.Errorf("a repeat nobody can read was taken: %+v", e)
+	}
+}
+
+// TestOverlappingTasksStandSideBySide: tasks at the same time share the
+// day's width, and one after them has it whole again. If it regresses,
+// two meetings at nine are drawn one over the other.
+func TestOverlappingTasksStandSideBySide(t *testing.T) {
+	items := []AgendaItem{{ID: 1, Start: 540, Minutes: 90}, {ID: 2, Start: 570, Minutes: 60}, {ID: 3, Start: 660, Minutes: 30}}
+	layoutColumns(items)
+	for _, c := range []struct {
+		id        uint64
+		col, cols int
+	}{{1, 0, 2}, {2, 1, 2}, {3, 0, 1}} {
+		for _, it := range items {
+			if it.ID == c.id && (it.Column != c.col || it.Columns != c.cols) {
+				t.Errorf("task %d: column %d of %d, want %d of %d", c.id, it.Column, it.Columns, c.col, c.cols)
+			}
+		}
+	}
+}

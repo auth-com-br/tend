@@ -61,13 +61,17 @@ const panelKeys = "keys"
 // screen, which the TUI has as `tend activity` rather than a screen.
 const menuSpending = "desktop-spending"
 
+// menuAgenda is the agenda's screen in the global menu.
+const menuAgenda = "desktop-agenda"
+
 // withSpending puts the spending screen in the global menu, before the
 // settings.
 func withSpending(m ui.Menu) ui.Menu {
 	items := make([]ui.MenuItem, 0, len(m.Items)+1)
 	for _, it := range m.Items {
 		if it.Action == ui.MenuSettings {
-			items = append(items, ui.MenuItem{Label: "spending", Action: menuSpending})
+			items = append(items, ui.MenuItem{Label: "agenda", Action: menuAgenda},
+				ui.MenuItem{Label: "spending", Action: menuSpending})
 		}
 		items = append(items, it)
 	}
@@ -370,6 +374,9 @@ func (s *Session) runMenu(m ui.Menu, item ui.MenuItem) error {
 		return nil
 	case menuSpending:
 		s.OpenSpending("today")
+		return nil
+	case menuAgenda:
+		s.OpenAgenda()
 		return nil
 	case ui.MenuMCP:
 		s.OpenPanel(panelMCP)

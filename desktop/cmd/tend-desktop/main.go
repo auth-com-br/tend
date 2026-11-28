@@ -456,6 +456,15 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 	case "spending":
 		sess.OpenSpending(a.Name)
 		return nil
+	case "agenda.open":
+		sess.OpenAgenda()
+		return nil
+	case "agenda":
+		var g core.AgendaAction
+		if err := json.Unmarshal(raw, &g); err != nil {
+			return err
+		}
+		return sess.Agenda(g)
 	case "whatsapp":
 		var w core.WhatsAppAction
 		if err := json.Unmarshal(raw, &w); err != nil {
