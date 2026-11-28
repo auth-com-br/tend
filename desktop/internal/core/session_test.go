@@ -705,3 +705,35 @@ func TestWhatAScriptSaysIsShown(t *testing.T) {
 		t.Error("the system's notification was not raised")
 	}
 }
+
+// TestTheAgentsAreListedActiveFirstWhenAsked: the sidebar's switch sets
+// the agents' order — Active is herdr's priority order, written to the
+// settings file as ui.agent_panel_sort so the TUI and the next window list
+// them so too; All and By tab are the session's order, flat or under their
+// tabs. If it regresses, the owner cannot see at a glance which agents are
+// in use, or the choice is forgotten on the next start.
+func TestTheAgentsAreListedActiveFirstWhenAsked(t *testing.T) {
+	s := openTest(t)
+	if got := s.State().AgentOrder; got != "all" {
+		t.Fatalf("the default order is %q", got)
+	}
+	if err := s.SetAgentOrder("active"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.State().AgentOrder; got != "active" {
+		t.Errorf("after Active: %q", got)
+	}
+	cfg, err := config.Load()
+	if err != nil || cfg.UI.AgentPanelSort != "priority" {
+		t.Errorf("the settings file says %q (%v)", cfg.UI.AgentPanelSort, err)
+	}
+	if err := s.SetAgentOrder("tab"); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.State(); st.AgentOrder != "tab" || !st.Grouped {
+		t.Errorf("after By tab: %q, grouped %v", st.AgentOrder, st.Grouped)
+	}
+	if cfg, _ := config.Load(); cfg.UI.AgentPanelSort != "spaces" {
+		t.Errorf("the settings file still says %q", cfg.UI.AgentPanelSort)
+	}
+}

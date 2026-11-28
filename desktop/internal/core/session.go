@@ -834,6 +834,40 @@ func (s *Session) ToggleGrouped() {
 	s.stateChanged()
 }
 
+// agentOrder is the agent list's order as the window names it.
+func agentOrder(sort string, grouped bool) string {
+	switch {
+	case sort == "priority":
+		return "active"
+	case grouped:
+		return "tab"
+	}
+	return "all"
+}
+
+// SetAgentOrder lists the agents as the sidebar's switch says: "active",
+// "all" or "tab". The sort is a setting, ui.agent_panel_sort, written to
+// the settings file as herdr's toggle writes it, so the TUI and the next
+// window list them the same way; the tab headings are this window's.
+func (s *Session) SetAgentOrder(order string) error {
+	sort := "spaces"
+	if order == "active" {
+		sort = "priority"
+	}
+	s.mu.Lock()
+	changed := s.ui.AgentPanelSort != sort && !(sort == "spaces" && s.ui.AgentPanelSort == "")
+	s.ui.AgentPanelSort, s.cfg.UI.AgentPanelSort = sort, sort
+	if order == "all" || order == "tab" {
+		s.grouped = order == "tab"
+	}
+	s.mu.Unlock()
+	s.stateChanged()
+	if !changed {
+		return nil
+	}
+	return config.Set("ui", "agent_panel_sort", config.Quote(sort))
+}
+
 func (s *Session) paneChanged(pane uint64) {
 	if s.PaneChanged != nil {
 		s.PaneChanged(pane)

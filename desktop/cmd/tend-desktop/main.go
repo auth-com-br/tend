@@ -529,6 +529,8 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 	case "agents.grouped":
 		sess.ToggleGrouped()
 		return nil
+	case "agents.order":
+		return sess.SetAgentOrder(a.Name)
 	}
 	return fmt.Errorf("the window asked for %q, which it does not know", method)
 }

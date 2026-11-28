@@ -230,14 +230,16 @@ Rectangle {
             id: agentsTitle
             text: "Agents"
             count: agentCount()
-            Segmented {
+            // Active puts what needs you and what works first (herdr's
+            // priority order); All is the session's order; By tab, under
+            // their tabs.
+            Choices {
                 anchors.right: parent.right
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
-                leftText: "All"
-                rightText: "By tab"
-                rightOn: st.grouped === true
-                onPicked: (r) => { if (r !== (st.grouped === true)) Bridge.call("agents.grouped", {}) }
+                options: [{ id: "active", label: "Active" }, { id: "all", label: "All" }, { id: "tab", label: "By tab" }]
+                current: st.agentOrder || "all"
+                onPicked: (id) => Bridge.call("agents.order", { name: id })
             }
         }
         ListView {
@@ -776,36 +778,32 @@ Rectangle {
         }
     }
 
-    component Segmented: Rectangle {
-        id: seg
-        property string leftText: ""
-        property string rightText: ""
-        property bool rightOn: false
-        signal picked(bool right)
-        width: leftPart.width + rightPart.width + 4
+    // A switch of several options, one on.
+    component Choices: Rectangle {
+        id: ch
+        property var options: []
+        property string current: ""
+        signal picked(string id)
+        width: choiceRow.width + 4
         height: 22
         radius: 6
         color: theme.crust
         Row {
+            id: choiceRow
             x: 2
             y: 2
-            Rectangle {
-                id: leftPart
-                width: lt.implicitWidth + 14
-                height: 18
-                radius: 5
-                color: !seg.rightOn ? theme.surface0 : "transparent"
-                Text { id: lt; anchors.centerIn: parent; text: seg.leftText; font.pixelSize: 11; color: !seg.rightOn ? theme.text : theme.overlay0 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: seg.picked(false) }
-            }
-            Rectangle {
-                id: rightPart
-                width: rt.implicitWidth + 14
-                height: 18
-                radius: 5
-                color: seg.rightOn ? theme.surface0 : "transparent"
-                Text { id: rt; anchors.centerIn: parent; text: seg.rightText; font.pixelSize: 11; color: seg.rightOn ? theme.text : theme.overlay0 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: seg.picked(true) }
+            Repeater {
+                model: ch.options
+                delegate: Rectangle {
+                    required property var modelData
+                    readonly property bool on: ch.current === modelData.id
+                    width: choiceText.implicitWidth + 14
+                    height: 18
+                    radius: 5
+                    color: on ? theme.surface0 : "transparent"
+                    Text { id: choiceText; anchors.centerIn: parent; text: modelData.label; font.pixelSize: 11; color: parent.on ? theme.text : theme.overlay0 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ch.picked(modelData.id) }
+                }
             }
         }
     }

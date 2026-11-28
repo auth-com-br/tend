@@ -19,17 +19,22 @@ import (
 // It crosses to QML as JSON, small and only when something changes; the
 // panes' contents, which change all the time, never go this way.
 type State struct {
-	Session   string    `json:"session"`
-	Spaces    []Row     `json:"spaces"`
-	Agents    []Row     `json:"agents"`
-	Grouped   bool      `json:"grouped"`
-	Waiting   int       `json:"waiting"`
-	Workspace uint64    `json:"workspace"`
-	Tabs      []TabRow  `json:"tabs"`
-	Panes     []PaneBox `json:"panes"`
-	Focus     uint64    `json:"focus"`
-	AreaCols  int       `json:"areaCols"`
-	AreaRows  int       `json:"areaRows"`
+	Session string `json:"session"`
+	Spaces  []Row  `json:"spaces"`
+	Agents  []Row  `json:"agents"`
+	Grouped bool   `json:"grouped"`
+	// AgentOrder is how the agents are listed: "active" (herdr's priority
+	// — what needs you, then what finished unseen, then what works, then
+	// the idle; the latest change first in each), "all" (the session's
+	// order) or "tab" (the session's, under their tabs).
+	AgentOrder string    `json:"agentOrder"`
+	Waiting    int       `json:"waiting"`
+	Workspace  uint64    `json:"workspace"`
+	Tabs       []TabRow  `json:"tabs"`
+	Panes      []PaneBox `json:"panes"`
+	Focus      uint64    `json:"focus"`
+	AreaCols   int       `json:"areaCols"`
+	AreaRows   int       `json:"areaRows"`
 	// NewAgents are the agents installed on the server's machine, which
 	// the new-tab menu offers.
 	NewAgents []NewAgent `json:"newAgents"`
@@ -251,7 +256,8 @@ func (s *Session) State() State {
 		Grouped: s.grouped, Now: time.Now(),
 	}
 	st := State{
-		Session: s.name, Grouped: s.grouped, Workspace: s.workspace, Focus: s.focus,
+		Session: s.name, Grouped: s.grouped, AgentOrder: agentOrder(s.ui.AgentPanelSort, s.grouped),
+		Workspace: s.workspace, Focus: s.focus,
 		AreaCols: s.areaCols, AreaRows: s.areaRows,
 	}
 	if m := s.menu; m != nil {
