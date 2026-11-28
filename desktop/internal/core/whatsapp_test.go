@@ -517,3 +517,14 @@ func TestTheOwnerTranscribesAVoiceMessageWhenAsked(t *testing.T) {
 		t.Errorf("after: %+v", v)
 	}
 }
+
+// TestAChatsPreviewIsOneLine: the chat list's preview of the last message,
+// and the chat's name, are one line, however many lines the message had.
+// If it regresses, a broadcast of ten lines is drawn over the chats below
+// it, as the owner's list was.
+func TestAChatsPreviewIsOneLine(t *testing.T) {
+	r := waChatRow(waChat{JID: "5544@s.whatsapp.net", Name: "Provedores\n#brasil", LastText: "💡 A solução\n\n*CGNAT*   DETERMINÍSTICO\n✅ pronto"})
+	if r.LastText != "💡 A solução *CGNAT* DETERMINÍSTICO ✅ pronto" || r.Name != "Provedores #brasil" {
+		t.Errorf("the row is %+v", r)
+	}
+}

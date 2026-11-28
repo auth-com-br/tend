@@ -283,8 +283,17 @@ func waChatRow(c waChat) WAChatRow {
 		// name: their number, which the owner can name (chats.label).
 		name = waNumber(c.JID)
 	}
-	return WAChatRow{JID: c.JID, Name: name, Named: c.Name != "", Number: waNumber(c.JID),
-		Last: waStamp(c.LastAt), LastText: c.LastText, Count: c.Messages}
+	return WAChatRow{JID: c.JID, Name: oneLine(name), Named: c.Name != "", Number: waNumber(c.JID),
+		Last: waStamp(c.LastAt), LastText: oneLine(c.LastText), Count: c.Messages}
+}
+
+// oneLine is text for one line of a list: its line breaks and runs of
+// spaces made one space. The chat list shows the last message under each
+// chat, a line tall; a message of many lines — a broadcast's, a list —
+// drew every one of them over the chats below it, which the owner found
+// unreadable.
+func oneLine(s string) string {
+	return strings.Join(strings.Fields(s), " ")
 }
 
 func waMessageRow(m waMessage) WAMessageRow {

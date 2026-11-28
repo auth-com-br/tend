@@ -585,6 +585,7 @@ Item {
                 // A chat with no name kept is its number, in italics: one
                 // to name, from the chat's header.
                 text: c.name
+                maximumLineCount: 1
                 textFormat: Text.PlainText
                 color: c.named ? theme.text : theme.subtext
                 font.italic: !c.named
@@ -608,6 +609,10 @@ Item {
                 color: theme.subtext
                 font.pixelSize: 11
                 elide: Text.ElideRight
+                // One line, whatever the message: it is a preview, and the
+                // row is a line tall (core.oneLine makes it one already).
+                maximumLineCount: 1
+                wrapMode: Text.NoWrap
             }
             MouseArea { id: chatArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: wa.act({ do: "chat", chat: c.jid }) }
         }
