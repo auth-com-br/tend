@@ -226,6 +226,10 @@ func main() {
 	sess.Status = func(msg string) { setStatus(msg) }
 
 	engine := qml.NewQQmlApplicationEngine()
+	// Whether the window draws its own title bar is decided before it is
+	// shown: a window's frame changed once it is up is a new platform
+	// window on Wayland, and flickers on X11.
+	engine.RootContext().SetContextProperty2("ownTitleBar", qt.NewQVariant8(cfg.Desktop.OwnTitleBar() && *pinTab == 0))
 	qtterm.SetState(sess.StateJSON())
 	qmlDir, err := writeQML()
 	if err != nil {

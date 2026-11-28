@@ -41,7 +41,20 @@ func (s *Session) settingRowsLocked() []settings.Row {
 			rows[i].Label = "terminal theme"
 		}
 	}
-	return append([]settings.Row{windowThemeRow}, rows...)
+	return append([]settings.Row{windowThemeRow, titleBarRow}, rows...)
+}
+
+// titleBarRow is who draws the title bar, [desktop] title_bar: read when
+// the window opens, so a change shows on the next.
+var titleBarRow = settings.Row{
+	Label: "title bar (on the next start)", Section: "desktop", Key: "title_bar",
+	Choices: []settings.Choice{{Label: "tend's", TOML: config.Quote("tend")}, {Label: "the system's", TOML: config.Quote("system")}},
+	Value: func(c config.Config) string {
+		if c.Desktop.OwnTitleBar() {
+			return config.Quote("tend")
+		}
+		return config.Quote("system")
+	},
 }
 
 // windowThemeRow is the window's own theme, [desktop] theme: tend's, the

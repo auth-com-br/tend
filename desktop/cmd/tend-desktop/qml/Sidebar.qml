@@ -19,6 +19,21 @@ Rectangle {
         anchors.right: parent.right
         anchors.top: parent.top
         height: 48
+        // On a window that draws its own title bar, the header is part of
+        // it: dragged, it moves the window; double-clicked, maximizes it.
+        Item {
+            anchors.fill: parent
+            z: -1
+            DragHandler {
+                target: null
+                enabled: root.ownBar
+                onActiveChanged: if (active) root.startSystemMove()
+            }
+            TapHandler {
+                enabled: root.ownBar
+                onDoubleTapped: root.toggleMaximized()
+            }
+        }
         Rectangle {
             id: mark
             x: 14

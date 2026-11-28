@@ -15,6 +15,15 @@ Window {
     height: 800
     color: theme.base
     title: "tend — " + (st.session || "")
+    // The title bar is the window's own ([desktop] title_bar, decided in Go
+    // before the window shows): its tabs sit on it, as a browser's do, and
+    // it is moved, maximized and resized through the system
+    // (startSystemMove, startSystemResize), so the desktop's snapping and
+    // its rules for windows hold.
+    readonly property bool ownBar: typeof ownTitleBar !== "undefined" && ownTitleBar
+    readonly property bool maximized: visibility === Window.Maximized || visibility === Window.FullScreen
+    flags: ownBar ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+    function toggleMaximized() { if (maximized) showNormal(); else showMaximized() }
 
     // catppuccin mocha, tend's default theme's family, until the desktop
     // reads the theme from the settings (phase 2).
@@ -236,10 +245,17 @@ Window {
     Rectangle {
         id: tabBar
         anchors.left: sidebar.right
-        anchors.right: dockSide.left
+        // Its own title bar spans to the window's corner, where its buttons
+        // are; the dock starts under it.
+        anchors.right: root.ownBar ? parent.right : dockSide.left
         anchors.top: parent.top
         height: 38
         color: theme.mantle
+
+        // Behind the tabs: what is left of the bar moves the window, and a
+        // double click maximizes it. Behind, so a tab's own press — to
+        // show it, or drag it out into a window — is the tab's.
+        MoveArea { anchors.fill: parent; z: -1; enabled: root.ownBar }
 
         Row {
             anchors.left: parent.left
@@ -434,13 +450,87 @@ Window {
         }
 
         Row {
-            anchors.right: parent.right
+            anchors.right: windowButtons.visible ? windowButtons.left : parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             ToolButton { text: "◫"; tip: "split side by side"; onClicked: Bridge.call("pane.split", { direction: "columns" }) }
             ToolButton { text: "⊟"; tip: "split one over the other"; onClicked: Bridge.call("pane.split", { direction: "rows" }) }
             ToolButton { text: "✕"; tip: "close pane"; onClicked: Bridge.call("pane.close", {}) }
+        }
+
+        // The window's own buttons, at its corner.
+        Row {
+            id: windowButtons
+            visible: root.ownBar
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: parent.height
+            Rectangle { width: 1; height: 18; anchors.verticalCenter: parent.verticalCenter; color: theme.surface1 }
+            Item { width: 6; height: 1 }
+            WindowButton {
+                tip: "minimize"
+                onClicked: root.showMinimized()
+                Rectangle { anchors.centerIn: parent; width: 10; height: 1.5; color: parent.ink }
+            }
+            WindowButton {
+                tip: root.maximized ? "restore" : "maximize"
+                onClicked: root.toggleMaximized()
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 10; height: 10
+                    color: "transparent"
+                    border.color: parent.ink
+                    border.width: 1.5
+                    radius: 1
+                }
+                // Restore: a second square behind the first.
+                Rectangle {
+                    visible: root.maximized
+                    x: parent.width / 2 - 3; y: parent.height / 2 - 7
+                    width: 10; height: 10
+                    color: "transparent"
+                    border.color: parent.ink
+                    border.width: 1
+                    radius: 1
+                    z: -1
+                }
+            }
+            WindowButton {
+                tip: "close the window (the session goes on)"
+                danger: true
+                onClicked: root.close()
+                Text { anchors.centerIn: parent; text: "✕"; color: parent.ink; font.pixelSize: 13 }
+            }
+        }
+    }
+
+    // A window button of the title bar: wide and flat, as a desktop's.
+    component WindowButton: Rectangle {
+        id: wb
+        property string tip: ""
+        property bool danger: false
+        readonly property color ink: wbArea.containsMouse && danger ? "white" : theme.subtext
+        signal clicked()
+        width: 42
+        height: 38
+        color: wbArea.containsMouse ? (danger ? "#e81123" : theme.surface0) : "transparent"
+        MouseArea { id: wbArea; anchors.fill: parent; hoverEnabled: true; onClicked: wb.clicked() }
+    }
+
+    // What moves the window: dragged, the system moves it; double-clicked,
+    // it is maximized or restored. A drag handler, not a press: the system
+    // takes the pointer once a move starts, and a double click would never
+    // arrive.
+    component MoveArea: Item {
+        DragHandler {
+            target: null
+            enabled: parent.enabled
+            onActiveChanged: if (active) root.startSystemMove()
+        }
+        TapHandler {
+            enabled: parent.enabled
+            onDoubleTapped: root.toggleMaximized()
         }
     }
 
@@ -1005,7 +1095,7 @@ Window {
         id: dockSide
         visible: !st.pinned
         anchors.right: parent.right
-        anchors.top: parent.top
+        anchors.top: root.ownBar ? tabBar.bottom : parent.top
         anchors.bottom: statusBar.top
     }
 
@@ -1137,5 +1227,36 @@ Window {
             color: theme.red
             font.pixelSize: 12
         }
+    }
+
+    // ---- the frame, when the window draws its own -----------------------
+    //
+    // A hairline round the window, which has no shadow of the system's to
+    // stand apart by, and the edges and corners that resize it.
+    Rectangle {
+        anchors.fill: parent
+        z: 1000
+        visible: root.ownBar && !root.maximized
+        color: "transparent"
+        border.color: theme.surface1
+        border.width: 1
+    }
+    Item {
+        anchors.fill: parent
+        z: 1001
+        visible: root.ownBar && !root.maximized
+        Edge { edges: Qt.LeftEdge; x: 0; y: 8; width: 5; height: parent.height - 16; cursorShape: Qt.SizeHorCursor }
+        Edge { edges: Qt.RightEdge; x: parent.width - 5; y: 8; width: 5; height: parent.height - 16; cursorShape: Qt.SizeHorCursor }
+        Edge { edges: Qt.TopEdge; x: 8; y: 0; width: parent.width - 16; height: 4; cursorShape: Qt.SizeVerCursor }
+        Edge { edges: Qt.BottomEdge; x: 8; y: parent.height - 5; width: parent.width - 16; height: 5; cursorShape: Qt.SizeVerCursor }
+        Edge { edges: Qt.TopEdge | Qt.LeftEdge; x: 0; y: 0; width: 8; height: 8; cursorShape: Qt.SizeFDiagCursor }
+        Edge { edges: Qt.TopEdge | Qt.RightEdge; x: parent.width - 8; y: 0; width: 8; height: 8; cursorShape: Qt.SizeBDiagCursor }
+        Edge { edges: Qt.BottomEdge | Qt.LeftEdge; x: 0; y: parent.height - 8; width: 8; height: 8; cursorShape: Qt.SizeBDiagCursor }
+        Edge { edges: Qt.BottomEdge | Qt.RightEdge; x: parent.width - 8; y: parent.height - 8; width: 8; height: 8; cursorShape: Qt.SizeFDiagCursor }
+    }
+    component Edge: MouseArea {
+        property int edges: 0
+        hoverEnabled: true
+        onPressed: root.startSystemResize(edges)
     }
 }

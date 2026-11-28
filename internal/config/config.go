@@ -507,7 +507,15 @@ type Desktop struct {
 	// terminal's theme — matrix's green on black — made for a grid of
 	// cells sat badly on a window's panels, so the window has its own.
 	Theme string `toml:"theme"`
+	// TitleBar is who draws the window's title bar: "tend" (or empty),
+	// the window itself — its tabs on it, its own buttons, moved and
+	// resized through the system — or "system", the desktop's own, for a
+	// window manager that does badly with a window that draws its own.
+	TitleBar string `toml:"title_bar"`
 }
+
+// OwnTitleBar reports whether the window draws its own title bar.
+func (d Desktop) OwnTitleBar() bool { return strings.TrimSpace(d.TitleBar) != "system" }
 
 // Sound configures the noise made when an agent finishes or needs answering.
 type Sound struct {
@@ -839,6 +847,11 @@ func (c Config) validate() error {
 		if _, ok := CanonicalTheme(t); !ok {
 			return fmt.Errorf("desktop.theme: %q is not tend, tui or a theme's name", t)
 		}
+	}
+	switch t := strings.TrimSpace(c.Desktop.TitleBar); t {
+	case "", "tend", "system":
+	default:
+		return fmt.Errorf("desktop.title_bar: %q is not tend or system", t)
 	}
 	if _, err := c.SleepAfter(); err != nil {
 		return err

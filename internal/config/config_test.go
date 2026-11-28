@@ -595,3 +595,20 @@ func TestTheWindowsThemeIsItsOwnSetting(t *testing.T) {
 		t.Error("the default is not the window's own theme")
 	}
 }
+
+// TestTheTitleBarIsTheWindowsUnlessSaidOtherwise: [desktop] title_bar is
+// tend (the default) or system, and anything else is refused. If it
+// regresses, the owner's way back to the system's title bar — for a window
+// manager that does badly with a window drawing its own — is lost.
+func TestTheTitleBarIsTheWindowsUnlessSaidOtherwise(t *testing.T) {
+	if !Defaults().Desktop.OwnTitleBar() {
+		t.Error("the window does not draw its own title bar by default")
+	}
+	c, err := parse("[desktop]\ntitle_bar = \"system\"\n", "t.toml")
+	if err != nil || c.Desktop.OwnTitleBar() {
+		t.Errorf("title_bar = system: own %v, err %v", c.Desktop.OwnTitleBar(), err)
+	}
+	if _, err := parse("[desktop]\ntitle_bar = \"none\"\n", "t.toml"); err == nil {
+		t.Error("title_bar = none was taken")
+	}
+}

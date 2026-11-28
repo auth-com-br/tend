@@ -313,6 +313,17 @@ shell's kill-to-end-of-line in every pane.
   "keybinds" lists them; every other key goes to the pane in focus.
 - **Its own theme** ([desktop] theme): neutral greys and one blue, light or
   dark as the desktop is; "tui" wears the TUI's instead.
+- **Its own title bar** ([desktop] title_bar, "tend" by default): the
+  window has no frame of the system's; the tab bar is its title bar, as a
+  browser's, with minimize, maximize and close at its corner and the dock
+  under it. Dragging the bar's empty part or the sidebar's header moves the
+  window, a double click maximizes it, and its edges resize it — all through
+  the system (startSystemMove, startSystemResize), so snapping and the
+  desktop's rules hold on Wayland and X11. A hairline stands for the shadow
+  a frameless window loses. "system" gives the desktop's own bar back, for a
+  window manager that does badly with a window drawing its own; read when the
+  window opens, since a frame changed on a window already up is a new
+  platform window. A tab in a window of its own keeps the system's.
 - **Tray icon and native notifications** with the agents' states: a blocked
   agent is seen with the window closed, and its question answered from the
   notification.
