@@ -521,7 +521,7 @@ func (s *Store) Counts(ctx context.Context) (chats, messages, pending int, err e
 }
 
 // Forget erases every chat, message and reply kept: what the owner asks for
-// when unlinking with -forget, and what a customer's request to be erased
+// when unlinking — always — and what a customer's request to be erased
 // (LGPD's right to deletion) comes down to when it is all of them.
 func (s *Store) Forget(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM chats; DELETE FROM chat_labels; DELETE FROM replies;`); err != nil {

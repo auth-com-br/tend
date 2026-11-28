@@ -461,8 +461,6 @@ type WhatsAppAction struct {
 	// and Phone the number to link by code instead of a QR code.
 	Accept bool   `json:"accept"`
 	Phone  string `json:"phone"`
-	// Forget, unlinking, erases the conversations kept here too.
-	Forget bool `json:"forget"`
 }
 
 // WhatsApp does what the tab asks.
@@ -548,7 +546,7 @@ func (s *Session) WhatsApp(a WhatsAppAction) error {
 	case "write":
 		err = s.writeWhatsApp(ctx, a.Chat, a.Text)
 	case "unlink":
-		say, err = s.unlinkWhatsApp(ctx, a.Forget)
+		say, err = s.unlinkWhatsApp(ctx)
 	case "approve":
 		say, err = s.approveWhatsApp(ctx, a.ID)
 	case "reject":

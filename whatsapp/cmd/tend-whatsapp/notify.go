@@ -38,7 +38,7 @@ func notify(path, title, body string) {
 
 // logger is whatsmeow's logging, to the daemon's stderr (its log file when
 // started on demand): warnings and errors, or everything with -v. A message
-// may name a chat; the log is the owner's, 0600, and `unlink -forget`
+// may name a chat; the log is the owner's, 0600, and `unlink`
 // empties it.
 func logger(verbose bool) waLog.Logger {
 	level := "WARN"

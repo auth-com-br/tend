@@ -356,15 +356,10 @@ func (d *Daemon) Handle(ctx context.Context, req Request, emit func(LinkEvent) e
 		if err := d.Conn.Unlink(ctx); err != nil {
 			return nil, err
 		}
-		if p.Forget {
-			if err := d.Store.Forget(ctx); err != nil {
-				return nil, err
-			}
-			if d.Forget != nil {
-				if err := d.Forget(); err != nil {
-					return nil, err
-				}
-			}
+		// What was kept goes with the number, always: p.Forget is still
+		// read from older callers, and no longer decides anything.
+		if err := d.ForgetAll(ctx); err != nil {
+			return nil, err
 		}
 		return struct{}{}, nil
 	case "stop":
@@ -450,4 +445,20 @@ func (d *Daemon) approve(ctx context.Context, id int64) (store.Reply, error) {
 		Chat: r.Chat, ID: sentID, Sender: status.JID, FromMe: true, At: time.Now(), Kind: "text", Text: r.Text,
 	})
 	return r, nil
+}
+
+// ForgetAll erases everything kept of the number: the conversations, the
+// names, the replies, and what the daemon keeps besides (its log). It is
+// what unlinking does, always, and what the phone removing this device
+// does: the conversations are the owner's customers', and kept here only to
+// be read while the number is linked. Unlinking used to keep them unless
+// asked (-forget); the owner said they must go with it.
+func (d *Daemon) ForgetAll(ctx context.Context) error {
+	if err := d.Store.Forget(ctx); err != nil {
+		return err
+	}
+	if d.Forget != nil {
+		return d.Forget()
+	}
+	return nil
 }

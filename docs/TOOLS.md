@@ -545,7 +545,7 @@ claude mcp add whatsapp -- tend whatsapp serve    # the tools, for an agent
 tend whatsapp pending           # replies the agents proposed
 tend whatsapp approve 3         # shows it, asks you to type "send", sends it
 tend whatsapp reject 3 [why]
-tend whatsapp unlink [-forget]  # -forget also erases what is kept here
+tend whatsapp unlink            # and erases what is kept here, always
 ```
 
 The agent's tools are `list_chats`, `read_chat` (a chat by name, phone

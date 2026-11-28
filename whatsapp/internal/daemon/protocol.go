@@ -44,7 +44,7 @@
 //	replies.approve  {id}                     → reply (sent, or failed with its error)
 //	replies.reject   {id, reason}             → reply
 //	link             {phone}                  → events, then jid
-//	unlink           {forget}                 → {} (forget also erases the messages kept)
+//	unlink                                    → {} (and erases everything kept; forget is read, and ignored)
 //	stop                                      → {} (the daemon exits)
 package daemon
 

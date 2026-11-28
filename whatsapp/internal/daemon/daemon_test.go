@@ -347,3 +347,25 @@ func TestAChatIsNamedByItsJIDOnly(t *testing.T) {
 		t.Errorf("the chat is named %q", r.Chat.Name)
 	}
 }
+
+// TestUnlinkingAlwaysErasesWhatIsKept: an unlink erases the conversations,
+// the owner's names for them and the replies, asked to or not — the
+// conversations are the owner's customers', kept here only while the
+// number is linked. If it regresses, a customer's messages outlive the
+// number on this machine.
+func TestUnlinkingAlwaysErasesWhatIsKept(t *testing.T) {
+	c, _, d := serving(t)
+	ctx := context.Background()
+	propose(t, c)
+	if err := c.Call(ctx, "chats.label", LabelParams{Chat: customer, Name: "Maria (padaria)"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Call(ctx, "unlink", UnlinkParams{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	chats, _ := d.Store.Chats(ctx, 10)
+	replies, _ := d.Store.Replies(ctx, "")
+	if len(chats) != 0 || len(replies) != 0 {
+		t.Errorf("after unlinking: %d chats, %d replies kept", len(chats), len(replies))
+	}
+}

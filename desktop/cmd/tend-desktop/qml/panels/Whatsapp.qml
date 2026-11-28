@@ -79,8 +79,6 @@ Item {
             color: Qt.rgba(theme.red.r, theme.red.g, theme.red.b, 0.08)
             border.width: 1
             border.color: Qt.rgba(theme.red.r, theme.red.g, theme.red.b, 0.4)
-            property bool forget: false
-            onVisibleChanged: forget = false
             Column {
                 id: unlinkCol
                 x: 10
@@ -97,32 +95,11 @@ Item {
                 }
                 Text {
                     width: parent.width
-                    text: "This machine leaves the number's linked devices: the agents stop reading new messages, and nothing more is sent from here. Linking again needs the phone."
+                    text: "This machine leaves the number's linked devices: the agents stop reading new messages, and nothing more is sent from here. Every conversation kept here is erased with it"
+                          + (wa.s && wa.s.kept ? " (" + wa.s.kept + ")" : "") + ", and the names you gave chats. Linking again needs the phone, and brings back only the recent history the phone sends."
                     color: theme.subtext
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
-                }
-                Row {
-                    spacing: 8
-                    Rectangle {
-                        width: 16
-                        height: 16
-                        radius: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: unlinkBox.forget ? theme.red : "transparent"
-                        border.width: 1
-                        border.color: unlinkBox.forget ? theme.red : theme.overlay0
-                        Text { anchors.centerIn: parent; visible: unlinkBox.forget; text: "✓"; color: theme.base; font.pixelSize: 11; font.bold: true }
-                        MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: unlinkBox.forget = !unlinkBox.forget }
-                    }
-                    Text {
-                        width: unlinkCol.width - 24
-                        text: "Also erase the conversations kept here" + (wa.s && wa.s.kept ? " (" + wa.s.kept + ")" : "")
-                        color: theme.text
-                        font.pixelSize: 11
-                        wrapMode: Text.Wrap
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: unlinkBox.forget = !unlinkBox.forget }
-                    }
                 }
                 Row {
                     spacing: 8
@@ -131,13 +108,13 @@ Item {
                         height: 26
                         radius: 6
                         color: unlinkArea.containsMouse ? Qt.lighter(theme.red, 1.1) : theme.red
-                        Text { id: unlinkText; anchors.centerIn: parent; text: unlinkBox.forget ? "disconnect and erase" : "disconnect"; color: theme.base; font.pixelSize: 12; font.bold: true }
+                        Text { id: unlinkText; anchors.centerIn: parent; text: "disconnect and erase"; color: theme.base; font.pixelSize: 12; font.bold: true }
                         MouseArea {
                             id: unlinkArea
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: { wa.act({ do: "unlink", forget: unlinkBox.forget }); unlinkBox.visible = false }
+                            onClicked: { wa.act({ do: "unlink" }); unlinkBox.visible = false }
                         }
                     }
                     Button { label: "cancel"; onClicked: unlinkBox.visible = false }
@@ -183,7 +160,7 @@ Item {
                         model: [
                             "tend links as a companion device, as WhatsApp Web does, through whatsmeow — a program WhatsApp did not write and does not allow. This is against WhatsApp's terms of service. WhatsApp can BAN THE NUMBER for it, without warning, and a banned number may not come back. Do not link a number you cannot afford to lose.",
                             "The conversations are kept on this machine only, and are read by the AI agents you give the tools to. The agents send what they read to their providers (Anthropic, OpenAI, …) as part of their work.",
-                            "LGPD: these are conversations with your customers — personal data of theirs. Handing them to AI agents is processing that data; you are the controller, and are answerable for having a basis for it, telling your customers, and erasing it when asked (unlinking with -forget erases everything kept here).",
+                            "LGPD: these are conversations with your customers — personal data of theirs. Handing them to AI agents is processing that data; you are the controller, and are answerable for having a basis for it, telling your customers, and erasing it when asked (disconnecting erases everything kept here, as removing the device from the phone does).",
                             "No reply is sent without your approval: the agents only propose."
                         ]
                         delegate: Text {

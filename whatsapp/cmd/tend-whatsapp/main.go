@@ -47,8 +47,8 @@ usage: tend whatsapp <command> [options]
   link [-phone N]   link your number as a companion device (QR code, or a
                     code to type on the phone with -phone)
   status            whether it is linked and connected, and what is kept
-  unlink [-forget]  remove this device from the number; -forget also erases
-                    the conversations kept here
+  unlink            remove this device from the number, and erase the
+                    conversations kept here
   serve             the MCP server for the agents (stdio):
                       claude mcp add whatsapp -- tend whatsapp serve
   pending [-all]    the replies the agents proposed, waiting for you
@@ -154,7 +154,13 @@ func runDaemon(args []string) error {
 		return err
 	}
 	conn.OnLoggedOut = func() {
-		d.Notify("WhatsApp: this device was unlinked", "the phone removed it; tend whatsapp link links it again")
+		// Removed from the phone, or by WhatsApp: what was kept goes, as
+		// it goes when the owner unlinks here.
+		said := "the phone removed it, and the conversations kept here were erased; tend whatsapp link links it again"
+		if err := d.ForgetAll(context.Background()); err != nil {
+			said = "the phone removed it, but erasing the conversations kept here failed: " + err.Error() + " — run tend whatsapp unlink"
+		}
+		d.Notify("WhatsApp: this device was unlinked", said)
 	}
 	if err := conn.Start(); err != nil {
 		fmt.Fprintf(os.Stderr, "tend-whatsapp: connecting: %v\n", err)
@@ -276,8 +282,8 @@ const linkWarning = `Linking your WhatsApp number to tend
   • LGPD: these are conversations with your customers — personal data of
     theirs. Handing them to AI agents is processing that data; you are the
     controller, and are answerable for having a basis for it, telling your
-    customers, and erasing it when asked (tend whatsapp unlink -forget
-    erases everything kept here).
+    customers, and erasing it when asked (tend whatsapp unlink erases
+    everything kept here, as removing the device from the phone does).
   • No reply is sent without your approval: the agents only propose.
 `
 
@@ -353,7 +359,9 @@ func runStatus(args []string) error {
 
 func runUnlink(args []string) error {
 	fs := flag.NewFlagSet("unlink", flag.ExitOnError)
-	forget := fs.Bool("forget", false, "also erase every conversation and reply kept on this machine")
+	// Unlinking erases what is kept, always; -forget is still taken, from
+	// scripts written when it was a choice.
+	_ = fs.Bool("forget", true, "kept for older scripts: unlinking always erases the conversations kept here")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -362,14 +370,10 @@ func runUnlink(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := c.Call(ctx, "unlink", daemon.UnlinkParams{Forget: *forget}, nil); err != nil {
+	if err := c.Call(ctx, "unlink", daemon.UnlinkParams{Forget: true}, nil); err != nil {
 		return err
 	}
-	if *forget {
-		fmt.Println("unlinked; the conversations kept here are erased")
-	} else {
-		fmt.Println("unlinked; the conversations kept here stay (unlink -forget erases them)")
-	}
+	fmt.Println("unlinked; the conversations kept here are erased")
 	return nil
 }
 

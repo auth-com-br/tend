@@ -399,11 +399,11 @@ func TestTheOwnerWritesToAChatAndConfirmsBeforeItGoes(t *testing.T) {
 	}
 }
 
-// TestDisconnectingAsksTheDaemonToUnlink: disconnecting from the tab
-// unlinks the number, erasing what is kept only when the owner asked. If it
-// regresses, the window has no way off the number but the terminal, or it
-// erases the conversations unasked.
-func TestDisconnectingAsksTheDaemonToUnlink(t *testing.T) {
+// TestDisconnectingErasesWhatIsKept: disconnecting from the tab unlinks the
+// number, and says to erase what is kept — the daemon erases it on every
+// unlink now; a daemon from before, only when told. If it regresses, a
+// customer's conversations stay on the machine after the number is gone.
+func TestDisconnectingErasesWhatIsKept(t *testing.T) {
 	s := openTest(t)
 	d := startFakeDaemon(t)
 	s.ToggleDock("whatsapp")
@@ -411,14 +411,11 @@ func TestDisconnectingAsksTheDaemonToUnlink(t *testing.T) {
 	if err := s.WhatsApp(WhatsAppAction{Do: "unlink"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.WhatsApp(WhatsAppAction{Do: "unlink", Forget: true}); err != nil {
-		t.Fatal(err)
-	}
 	d.mu.Lock()
 	got := append([]bool(nil), d.unlinked...)
 	d.mu.Unlock()
-	if len(got) != 2 || got[0] || !got[1] {
-		t.Errorf("unlinked: %v, want [false true]", got)
+	if len(got) != 1 || !got[0] {
+		t.Errorf("unlinked: %v, want one unlink that erases", got)
 	}
 }
 

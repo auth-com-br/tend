@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 )
 
@@ -40,9 +39,11 @@ func (s *Session) writeWhatsApp(ctx context.Context, chat, text string) error {
 }
 
 // unlinkWhatsApp takes this machine off the number, as `tend whatsapp
-// unlink` does; with forget, the conversations kept here go too.
-func (s *Session) unlinkWhatsApp(ctx context.Context, forget bool) (string, error) {
-	if err := waCall(ctx, "unlink", map[string]any{"forget": forget}, nil); err != nil {
+// unlink` does, and the conversations kept here go with it: the daemon
+// erases them on every unlink (the owner's rule); forget is said too, for a
+// daemon from before it was.
+func (s *Session) unlinkWhatsApp(ctx context.Context) (string, error) {
+	if err := waCall(ctx, "unlink", map[string]any{"forget": true}, nil); err != nil {
 		return "", err
 	}
 	s.mu.Lock()
@@ -52,10 +53,7 @@ func (s *Session) unlinkWhatsApp(ctx context.Context, forget bool) (string, erro
 	if err := s.loadWhatsApp(); err != nil {
 		return "", err
 	}
-	if forget {
-		return "unlinked, and the conversations kept here erased", nil
-	}
-	return fmt.Sprintf("unlinked: the conversations stay on this machine (%s)", "tend whatsapp unlink -forget erases them"), nil
+	return "unlinked, and the conversations kept here erased", nil
 }
 
 // labelWhatsApp gives a chat the owner's name for it — a customer the
