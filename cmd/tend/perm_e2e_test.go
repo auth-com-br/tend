@@ -62,7 +62,7 @@ func TestThePermissionsManagerChangesMovesAndAddsRules(t *testing.T) {
 	a := startSessionIn(t, 130, 36, project)
 	a.waitForScreen(t, "a pane", func(s string) bool { return strings.Contains(s, "┌") })
 	// The panel is for the project the pane's shell is in.
-	a.send(t, "cd "+project+"\r")
+	cdInto(t, a, project)
 	a.send(t, "\x02P")
 	a.waitForScreen(t, "Claude's rules, global and the project's", func(s string) bool {
 		return strings.Contains(s, "PERMISSIONS") && strings.Contains(s, "Claude Code 2") &&
@@ -126,7 +126,7 @@ func TestThePermissionsManagerOpensAFileInTheEditorAndComesBack(t *testing.T) {
 	a := startSessionIn(t, 130, 36, project)
 	a.waitForScreen(t, "a pane", func(s string) bool { return strings.Contains(s, "┌") })
 	// The panel is for the project the pane's shell is in.
-	a.send(t, "cd "+project+"\r")
+	cdInto(t, a, project)
 	a.send(t, "\x02P")
 	a.waitForScreen(t, "the panel", func(s string) bool { return strings.Contains(s, "Codex 1") })
 	a.send(t, "l")
@@ -139,4 +139,16 @@ func TestThePermissionsManagerOpensAFileInTheEditorAndComesBack(t *testing.T) {
 	if !fileHas(t, rules, "npm") {
 		t.Fatal("the editor did not get the file")
 	}
+}
+
+// cdInto moves the pane's shell to dir and waits until it has: the panel
+// reads the folder the shell is in as it opens, and opened on the keys'
+// heels — the cd typed, not yet run — it read the one before. Under make
+// check's load it did, and listed the rules of the project the tests run
+// from. The marker printed is not in the command typed: echo ready-$((40+2))
+// shows ready-42 only once the line has run.
+func cdInto(t *testing.T, a *attached, dir string) {
+	t.Helper()
+	a.send(t, "cd "+dir+" && echo ready-$((40+2))\r")
+	a.waitForScreen(t, "the shell in "+dir, func(s string) bool { return strings.Contains(s, "ready-42") })
 }
