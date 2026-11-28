@@ -82,6 +82,28 @@ Rectangle {
             anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
+            // The agenda, a click away (Ctrl+Shift+A); again, it closes.
+            IconButton {
+                tip: "Agenda (Ctrl+Shift+A)"
+                on: st.panel === "agenda"
+                onClicked: st.panel === "agenda" ? Bridge.call("panel", { name: "" }) : Bridge.call("agenda.open", {})
+                // A calendar, drawn: a page, its top bar, two rings.
+                Item {
+                    anchors.centerIn: parent
+                    width: 14
+                    height: 14
+                    readonly property color ink: parent.ink
+                    Rectangle { y: 2; width: 14; height: 12; radius: 2; color: "transparent"; border.color: parent.ink; border.width: 1.5 }
+                    Rectangle { y: 2; width: 14; height: 4; radius: 2; color: parent.ink }
+                    Rectangle { x: 3; width: 1.5; height: 4; color: parent.ink }
+                    Rectangle { x: 9.5; width: 1.5; height: 4; color: parent.ink }
+                    Rectangle { x: 3; y: 8; width: 2; height: 2; color: parent.ink }
+                    Rectangle { x: 6; y: 8; width: 2; height: 2; color: parent.ink }
+                    Rectangle { x: 9; y: 8; width: 2; height: 2; color: parent.ink }
+                    Rectangle { x: 3; y: 11; width: 2; height: 1.5; color: parent.ink }
+                    Rectangle { x: 6; y: 11; width: 2; height: 1.5; color: parent.ink }
+                }
+            }
             IconButton {
                 glyph: "+"
                 tip: "New space"
@@ -721,15 +743,18 @@ Rectangle {
         property string glyph: ""
         property string tip: ""
         property bool dot: false
+        // on: what it opens is open.
+        property bool on: false
+        readonly property color ink: on ? theme.accent : (ibArea.containsMouse ? theme.text : theme.subtext)
         signal clicked()
         width: 28
         height: 28
         radius: 7
-        color: ibArea.containsMouse ? theme.surface0 : "transparent"
+        color: ibArea.containsMouse || on ? theme.surface0 : "transparent"
         Text {
             anchors.centerIn: parent
             text: ib.glyph
-            color: ibArea.containsMouse ? theme.text : theme.subtext
+            color: ib.ink
             font.pixelSize: 16
         }
         Rectangle {
