@@ -17,7 +17,7 @@
   <link rel="alternate" hreflang="zh-CN" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="zh" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="x-default" href="https://tend.auth.com.br/">
-  <link rel="stylesheet" href="../site.css?v=213d55cabb">
+  <link rel="stylesheet" href="../site.css?v=c3b889b2e0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -98,6 +98,7 @@
     <nav>
       <a href="#install"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>instalar</a>
       <a href="#session"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>sesión</a>
+      <a href="#desktop"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>escritorio</a>
       <a href="#tools"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>herramientas</a>
       <a href="#phone"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>móvil</a>
       <a href="#keys"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg>teclas</a>
@@ -188,6 +189,31 @@
     <section class="usage">
       <p>Sin argumentos, tend abre una sesión y arranca un servidor si no hay uno. <code>tend new -- claude</code> abre un panel. <code>tend ls</code> lista lo que corre. <code>-s NAME</code> abre otra sesión junto a la primera.</p>
       <p>Escrito en Go. Un binario. Sin cgo.</p>
+    </section>
+
+    <section id="desktop">
+      <p class="badge-new">nuevo en v0.19</p>
+      <h2>tend también en una ventana</h2>
+      <p class="deck">tend-desktop es la misma sesión en una ventana nativa — Qt, sin motor de navegador dentro. Abre la terminal y la ventana a la vez, cierra cualquiera, y tus agentes siguen trabajando. Todo lo que hace la terminal, más una agenda, WhatsApp y un panel de archivos, issues, errores y tickets.</p>
+      <div class="stage">
+        <a class="desktop-shot" href="../img/desktop.png"><img src="../img/desktop.png" width="1280" height="800" loading="lazy" alt="Cada agente con su marca, el que te espera arriba; la agenda desde la terminal; los archivos del proyecto a la derecha."></a>
+        <p class="stage-cap">Cada agente con su marca, el que te espera arriba; la agenda desde la terminal; los archivos del proyecto a la derecha.</p>
+      </div>
+      <div class="cards">
+        <article class="card"><a class="card-shot" href="../img/desktop-agenda.png"><img src="../img/desktop-agenda.png" loading="lazy" alt=""></a><h3>Una agenda</h3><p>Tus tareas por día, semana o mes. Arrastra una a otra hora, estírala para que dure más, repítela cada lunes o el día 5. Las atrasadas y sin fecha esperan al lado; los agentes también las planifican y reorganizan.</p></article>
+        <article class="card"><a class="card-shot" href="../img/desktop-whatsapp.png"><img src="../img/desktop-whatsapp.png" loading="lazy" alt=""></a><h3>WhatsApp, como un mensajero</h3><p>Tus chats en una pantalla propia. Los agentes leen, buscan y proponen respuestas — nada sale hasta que confirmes el texto exacto. Pasa el ratón por un mensaje y se vuelve tarea.</p></article>
+        <article class="card plain"><h3>Los agentes oyen y ven</h3><p>Audios transcritos en tu propia máquina, solo cuando se pide, con un modelo ligero. Fotos y PDF entregados al agente para que los mire.</p></article>
+        <article class="card plain"><h3>Archivos y revisión</h3><p>El árbol del proyecto, búsqueda, cambios y un diff lado a lado; un comentario en una línea va al agente que la escribió.</p></article>
+        <article class="card plain"><h3>Una sesión, dos caras</h3><p>Empieza en la terminal, sigue en la ventana, o quédate con las dos. Una notificación de tu escritorio te lleva al agente que te necesita.</p></article>
+        <article class="card plain"><h3>Hecho para tu escritorio</h3><p>Barra de título propia con los botones en el orden de tu sistema, clara u oscura con él, la paleta en Ctrl+Shift+P, la agenda en Ctrl+Shift+A.</p></article>
+      </div>
+      <h3 class="dl-h">Descarga la ventana</h3>
+      <p class="dl-links">
+        <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.19.0/tend-desktop_0.19.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 · .deb</a>
+        <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.19.0/tend_0.19.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>tend · .deb</a>
+        <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.19.0/tend-whatsapp_0.19.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>tend-whatsapp · .deb</a>
+      </p>
+      <p class="note">Compilado con Qt 6.10 en Ubuntu 26.04 y empaquetado para él; para otro Linux, compílalo desde el código (make desktop). El paquete de la ventana necesita el de tend de la misma versión: descarga los dos y ejecuta <code>sudo apt install ./tend_0.19.0_amd64.deb ./tend-desktop_0.19.0_amd64.deb</code>. WhatsApp es un paquete aparte y vincula tu número como WhatsApp Web, lo que va contra los términos de WhatsApp. Aún no hay ventana para macOS ni Windows. <a href="https://github.com/auth-com-br/tend/releases/tag/v0.19.0">todos los archivos de la versión</a></p>
     </section>
 
     <section id="tools">
