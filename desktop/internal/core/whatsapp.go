@@ -179,7 +179,11 @@ type waTab struct {
 	messages []waMessage
 	// focus is the message a task came from, shown marked when the chat
 	// is opened from the task (agenda.go), until another chat is read.
-	focus   string
+	focus string
+	// find is a search for a contact as it is typed, and found the chats
+	// it found among every chat kept (the list holds only the latest).
+	find    string
+	found   []waChat
 	query   string
 	results []waMessage
 	replies []waReply
@@ -219,12 +223,15 @@ type WhatsAppState struct {
 	Messages []WAMessageRow `json:"messages,omitempty"`
 	// Focus is the id of the message a task came from, to scroll to and
 	// mark: the chat was opened from that task.
-	Focus   string         `json:"focus,omitempty"`
-	Query   string         `json:"query,omitempty"`
-	Results []WAMessageRow `json:"results,omitempty"`
-	Replies []WAReplyRow   `json:"replies"`
-	Confirm *WAReplyRow    `json:"confirm,omitempty"`
-	Busy    bool           `json:"busy,omitempty"`
+	Focus string `json:"focus,omitempty"`
+	// Find is a search for a contact, and Contacts the chats it found.
+	Find     string         `json:"find,omitempty"`
+	Contacts []WAChatRow    `json:"contacts,omitempty"`
+	Query    string         `json:"query,omitempty"`
+	Results  []WAMessageRow `json:"results,omitempty"`
+	Replies  []WAReplyRow   `json:"replies"`
+	Confirm  *WAReplyRow    `json:"confirm,omitempty"`
+	Busy     bool           `json:"busy,omitempty"`
 	// Link is a link under way (walink.go).
 	Link *WALinkState `json:"link,omitempty"`
 	// Transcribe is whether voice messages can be transcribed here, and
@@ -367,6 +374,12 @@ func (s *Session) whatsAppStateLocked() *WhatsAppState {
 	}
 	for _, c := range w.chats {
 		st.Chats = append(st.Chats, waChatRow(c))
+	}
+	if w.find != "" {
+		st.Find, st.Contacts = w.find, []WAChatRow{}
+		for _, c := range w.found {
+			st.Contacts = append(st.Contacts, waChatRow(c))
+		}
 	}
 	if w.open != nil {
 		row := waChatRow(*w.open)
@@ -577,6 +590,8 @@ func (s *Session) WhatsApp(a WhatsAppAction) error {
 		s.wa.focus = ""
 		s.mu.Unlock()
 		err = s.readChat(ctx, a.Chat)
+	case "find":
+		err = s.findChats(ctx, strings.TrimSpace(a.Query))
 	case "back":
 		s.mu.Lock()
 		s.wa.open, s.wa.messages, s.wa.focus = nil, nil, ""
@@ -902,4 +917,31 @@ func (s *Session) OpenWhatsApp() {
 		s.stateChanged()
 		s.pollWhatsApp(whatsAppPoll)
 	}()
+}
+
+// findChats looks for a contact among every chat kept, by name or number,
+// as the WhatsApp screen's search box is typed in. An answer to a search
+// typed past is dropped: the box has moved on.
+func (s *Session) findChats(ctx context.Context, query string) error {
+	s.mu.Lock()
+	s.wa.find = query
+	if query == "" {
+		s.wa.found = nil
+	}
+	s.mu.Unlock()
+	if query == "" {
+		return nil
+	}
+	var res struct {
+		Chats []waChat `json:"chats"`
+	}
+	if err := waCall(ctx, "chats.list", map[string]any{"query": query, "limit": 50}, &res); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	if s.wa.find == query {
+		s.wa.found = res.Chats
+	}
+	s.mu.Unlock()
+	return nil
 }

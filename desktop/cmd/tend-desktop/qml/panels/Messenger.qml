@@ -16,6 +16,17 @@ Rectangle {
     readonly property var open: s ? s.open : null
 
     function act(args) { Bridge.call("whatsapp", args) }
+    // The list's filter: all chats, people, groups, or numbers with no name.
+    property string kind: "all"
+    function kept(c) {
+        switch (kind) {
+        case "people": return !c.group
+        case "groups": return !!c.group
+        case "unnamed": return !c.group && !c.named
+        }
+        return true
+    }
+    function shown(list) { return (list || []).filter(kept) }
     function close() { Bridge.call("panel", { name: "" }) }
 
     MouseArea { anchors.fill: parent; onPressed: screen.close() }
@@ -104,13 +115,17 @@ Rectangle {
                     font.pixelSize: 13
                     clip: true
                     selectByMouse: true
+                    // As it is typed, contacts by name or number, among every
+                    // chat kept; Enter searches the messages' words.
+                    onTextEdited: findTimer.restart()
                     onAccepted: screen.act({ do: "search", query: text })
+                    Timer { id: findTimer; interval: 200; onTriggered: screen.act({ do: "find", query: query.text }) }
                 }
                 Text {
                     visible: query.text === "" && !query.activeFocus
                     x: 32
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Search the messages"
+                    text: "Search a contact, or a message (Enter)"
                     color: theme.overlay0
                     font.pixelSize: 12
                 }
@@ -122,19 +137,64 @@ Rectangle {
                     text: "×"
                     color: theme.overlay0
                     font.pixelSize: 14
-                    MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: { query.text = ""; screen.act({ do: "search", query: "" }) } }
+                    MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: { query.text = ""; screen.act({ do: "find", query: "" }); screen.act({ do: "search", query: "" }) } }
+                }
+            }
+
+            // The filter.
+            Row {
+                id: kinds
+                x: 12
+                y: search.y + search.height + 8
+                spacing: 6
+                Repeater {
+                    model: [{ id: "all", label: "All" }, { id: "people", label: "People" }, { id: "groups", label: "Groups" }, { id: "unnamed", label: "No name" }]
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property bool on: screen.kind === modelData.id
+                        width: kindText.implicitWidth + 20
+                        height: 26
+                        radius: 13
+                        color: on ? Qt.rgba(theme.green.r, theme.green.g, theme.green.b, 0.2) : theme.base
+                        border.color: on ? Qt.rgba(theme.green.r, theme.green.g, theme.green.b, 0.5) : "transparent"
+                        Text { id: kindText; anchors.centerIn: parent; text: modelData.label; color: parent.on ? theme.green : theme.subtext; font.pixelSize: 12 }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: screen.kind = modelData.id }
+                    }
                 }
             }
 
             ListView {
                 id: chats
-                y: search.y + search.height + 10
+                y: kinds.y + kinds.height + 8
                 width: side.width
                 height: side.height - y - 8
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                // A message search's results; else, while a contact is typed,
+                // the chats found by name or number; else the latest chats.
                 readonly property bool found: !!(screen.s && screen.s.query)
-                model: !screen.s ? [] : found ? (screen.s.results || []) : (screen.s.chats || [])
+                readonly property bool finding: !found && query.text.trim() !== ""
+                model: !screen.s ? [] : found ? (screen.s.results || [])
+                       : finding ? screen.shown(screen.s.find === query.text.trim() ? screen.s.contacts : [])
+                       : screen.shown(screen.s.chats)
+                // While a contact is typed: the way to its words instead.
+                header: Rectangle {
+                    visible: chats.finding
+                    width: chats.width
+                    height: visible ? 44 : 0
+                    color: searchWords.containsMouse ? Qt.rgba(1, 1, 1, 0.035) : "transparent"
+                    Text {
+                        x: 18
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 36
+                        text: "⌕  Search messages for “" + query.text.trim() + "”"
+                        textFormat: Text.PlainText
+                        color: theme.accent
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                    }
+                    MouseArea { id: searchWords; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: screen.act({ do: "search", query: query.text }) }
+                }
                 delegate: Loader {
                     required property var modelData
                     width: ListView.view.width
@@ -146,7 +206,11 @@ Rectangle {
                     x: 16
                     width: chats.width - 32
                     wrapMode: Text.Wrap
-                    text: chats.found ? "Nothing found." : screen.linked ? "No chats kept yet: they arrive as WhatsApp sends them." : ""
+                    y: chats.headerItem ? chats.headerItem.height + 8 : 0
+                    text: chats.found ? "No message has these words."
+                          : chats.finding ? (screen.s && screen.s.find === query.text.trim() ? "No contact by this name or number." : "")
+                          : screen.kind !== "all" ? "None of the latest chats."
+                          : screen.linked ? "No chats kept yet: they arrive as WhatsApp sends them." : ""
                     color: theme.overlay0
                     font.pixelSize: 12
                 }

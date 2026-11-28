@@ -481,6 +481,47 @@ func one(ref string, found []Chat) (Chat, error) {
 // phoneNumber is ref's digits when ref is written as a phone number: digits,
 // with the +, spaces, dashes and brackets people write one with. Six digits
 // at least, so a name with a number in it is not read as one.
+// FindChats is the chats whose name or number has query in it, accents and
+// case aside, the latest first, those whose name starts with it before the
+// rest: a search for a contact among every chat kept, as a messenger's
+// search box finds one as it is typed. Digits find by number (a few
+// suffice: "9888" finds +55 11 98888-7777).
+func (s *Store) FindChats(ctx context.Context, query string, limit int) ([]Chat, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	folded := Fold(strings.TrimSpace(query))
+	if folded == "" {
+		return nil, nil
+	}
+	digits := ""
+	for _, r := range query {
+		if r >= '0' && r <= '9' {
+			digits += string(r)
+		}
+	}
+	all, err := s.Chats(ctx, 1<<30)
+	if err != nil {
+		return nil, err
+	}
+	var starts, contains []Chat
+	for _, c := range all {
+		name := Fold(c.Name)
+		user, _, _ := strings.Cut(c.JID, "@")
+		switch {
+		case strings.HasPrefix(name, folded) || strings.Contains(name, " "+folded):
+			starts = append(starts, c)
+		case strings.Contains(name, folded) || (len(digits) >= 3 && strings.Contains(user, digits)):
+			contains = append(contains, c)
+		}
+	}
+	out := append(starts, contains...)
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
 func phoneNumber(ref string) (string, bool) {
 	var b strings.Builder
 	for _, r := range ref {

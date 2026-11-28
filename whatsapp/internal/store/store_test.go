@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -349,5 +350,50 @@ func TestAStoreFromBeforeGetsTheMediaColumns(t *testing.T) {
 	}
 	if m, err := s.MediaOf(ctx, "c@s.whatsapp.net", "i1"); err != nil || m.Kind != "image" {
 		t.Errorf("an image kept now: %+v, %v", m, err)
+	}
+}
+
+// TestAContactIsFoundAsItIsTyped: FindChats finds chats by a piece of
+// their name — accents and case aside, a word's start before the middle of
+// one — or by a few digits of their number, among every chat kept. If it
+// regresses, the window's search box finds a contact only among the latest
+// chats, or not by the number the owner remembers.
+func TestAContactIsFoundAsItIsTyped(t *testing.T) {
+	s := open(t)
+	_ = s.PutMessages(ctx,
+		Message{Chat: "5511988887777@s.whatsapp.net", ID: "1", At: at(1), Text: "a"},
+		Message{Chat: "5521977776666@s.whatsapp.net", ID: "2", At: at(2), Text: "b"},
+		Message{Chat: "120363000@g.us", ID: "3", At: at(3), Text: "c"},
+		Message{Chat: "5541966665555@s.whatsapp.net", ID: "4", At: at(4), Text: "d"},
+	)
+	_ = s.NameChat(ctx, "5511988887777@s.whatsapp.net", "José Ribeiro", false)
+	_ = s.NameChat(ctx, "5521977776666@s.whatsapp.net", "Mariana Josefa", false)
+	_ = s.NameChat(ctx, "120363000@g.us", "Loja — pedidos", false)
+	_ = s.NameChat(ctx, "5541966665555@s.whatsapp.net", "Ana Desjosé", false)
+
+	names := func(q string) []string {
+		t.Helper()
+		cs, err := s.FindChats(ctx, q, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, c := range cs {
+			out = append(out, c.Name)
+		}
+		return out
+	}
+	// A word that starts with it first, then the rest, the latest first.
+	if got := names("jose"); !reflect.DeepEqual(got, []string{"Mariana Josefa", "José Ribeiro", "Ana Desjosé"}) {
+		t.Errorf("jose: %q", got)
+	}
+	if got := names("PEDIDOS"); !reflect.DeepEqual(got, []string{"Loja — pedidos"}) {
+		t.Errorf("PEDIDOS: %q", got)
+	}
+	if got := names("98888"); !reflect.DeepEqual(got, []string{"José Ribeiro"}) {
+		t.Errorf("98888: %q", got)
+	}
+	if got := names("zz"); len(got) != 0 {
+		t.Errorf("zz: %q", got)
 	}
 }

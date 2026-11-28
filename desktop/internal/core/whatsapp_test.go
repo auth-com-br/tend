@@ -127,6 +127,9 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 		result = map[string]any{"linked": true, "connected": true, "jid": "5511888:3@s.whatsapp.net", "name": "Shop", "chats": 1, "messages": 2, "pending": pending}
 	case "chats.list":
 		result = map[string]any{"chats": []any{chat}}
+		if q := req.Params.Query; q != "" && !strings.Contains(strings.ToLower(name), strings.ToLower(q)) {
+			result = map[string]any{"chats": []any{}}
+		}
 	case "messages.read":
 		result = map[string]any{"chat": chat, "messages": msgs}
 	case "messages.search":
@@ -605,5 +608,31 @@ func TestAChatIsListedAsAMessengerListsIt(t *testing.T) {
 		if got := waInitials(in); got != want {
 			t.Errorf("waInitials(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// TestTheWhatsAppScreenFindsAContactAsItIsTyped: the screen opens on the
+// chats, and a contact typed in its box is asked of the daemon — among
+// every chat kept, by name — and listed; an empty box lists the latest
+// chats again. If it regresses, the box only searches messages' words,
+// which the owner found useless for finding a person.
+func TestTheWhatsAppScreenFindsAContactAsItIsTyped(t *testing.T) {
+	s := openTest(t)
+	startFakeDaemon(t)
+	s.OpenWhatsApp()
+	waitFor(t, "the screen's chats", func() bool { m := s.State().Messenger; return m != nil && len(m.Chats) == 1 })
+	if err := s.WhatsApp(WhatsAppAction{Do: "find", Query: "mar"}); err != nil {
+		t.Fatal(err)
+	}
+	if m := s.State().Messenger; m.Find != "mar" || len(m.Contacts) != 1 || m.Contacts[0].Name != "Maria" {
+		t.Errorf("found for mar: %q %+v", m.Find, m.Contacts)
+	}
+	_ = s.WhatsApp(WhatsAppAction{Do: "find", Query: "zé"})
+	if m := s.State().Messenger; m.Find != "zé" || m.Contacts == nil || len(m.Contacts) != 0 {
+		t.Errorf("found for zé: %q %+v", m.Find, m.Contacts)
+	}
+	_ = s.WhatsApp(WhatsAppAction{Do: "find", Query: ""})
+	if m := s.State().Messenger; m.Find != "" || m.Contacts != nil {
+		t.Errorf("an empty box still finds: %q %+v", m.Find, m.Contacts)
 	}
 }

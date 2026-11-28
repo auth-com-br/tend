@@ -185,6 +185,10 @@ var errUnknownMethod = errors.New("unknown method")
 type (
 	ChatsParams struct {
 		Limit int `json:"limit,omitempty"`
+		// Query finds chats by name or number instead (FindChats): the
+		// window's search for a contact among every chat kept, not only
+		// the latest it lists.
+		Query string `json:"query,omitempty"`
 	}
 	ChatParams struct {
 		Chat string `json:"chat"`
@@ -305,6 +309,10 @@ func (d *Daemon) Handle(ctx context.Context, req Request, emit func(LinkEvent) e
 		var p ChatsParams
 		if err := decode(&p); err != nil {
 			return nil, err
+		}
+		if strings.TrimSpace(p.Query) != "" {
+			chats, err := d.Store.FindChats(ctx, p.Query, p.Limit)
+			return ChatsResult{Chats: nonNil(chats)}, err
 		}
 		chats, err := d.Store.Chats(ctx, p.Limit)
 		return ChatsResult{Chats: nonNil(chats)}, err
