@@ -36,6 +36,34 @@ type Conn interface {
 	DownloadMedia(ctx context.Context, m store.Media) ([]byte, error)
 }
 
+// GroupInfoer is a connection that reads a group's settings from WhatsApp
+// (wa.Conn): whether only its admins send, and whether the number is one.
+// Apart from Conn so a stand-in that has no groups need not have it.
+type GroupInfoer interface {
+	GroupInfo(ctx context.Context, jid string) (GroupInfo, error)
+}
+
+// GroupInfo is a group as WhatsApp says it is now.
+type GroupInfo struct {
+	JID  string `json:"jid"`
+	Name string `json:"name"`
+	// AdminsOnly is a group where only its admins send messages
+	// (WhatsApp's announcement groups), and Admin that the number is one.
+	AdminsOnly bool `json:"admins_only"`
+	Admin      bool `json:"admin"`
+	Members    int  `json:"members"`
+}
+
+// CanSend is whether a message from the number would be taken.
+func (g GroupInfo) CanSend() bool { return !g.AdminsOnly || g.Admin }
+
+// ErrNoSuchGroup is a group WhatsApp says does not exist, or that the number
+// is no longer in.
+var ErrNoSuchGroup = errors.New("WhatsApp says the group does not exist, or this number is not in it")
+
+// ErrAdminsOnly is a message proposed to a group where only its admins send.
+var ErrAdminsOnly = errors.New("only the group's admins send messages there, and this number is not one")
+
 // Transcriber turns a voice message into words (internal/transcribe).
 type Transcriber interface {
 	Transcribe(ctx context.Context, audio []byte) (string, error)
@@ -419,6 +447,20 @@ func (d *Daemon) Handle(ctx context.Context, req Request, emit func(LinkEvent) e
 		}
 		msgs, err := d.Store.Search(ctx, p.Query, chat, p.Limit)
 		return MessagesResult{Messages: nonNil(msgs)}, err
+	case "groups.info":
+		// A group's settings, asked of WhatsApp: whether it takes a message
+		// from this number. The owner found four of twelve announcements
+		// refused with "server returned error 420" and nothing more.
+		var p ChatParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		c, err := d.Store.ResolveChat(ctx, p.Chat)
+		if err != nil {
+			return nil, err
+		}
+		info, err := d.groupInfo(ctx, c.JID)
+		return GroupResult{Group: info}, err
 	case "replies.propose":
 		var p ProposeParams
 		if err := decode(&p); err != nil {
@@ -485,6 +527,18 @@ func (d *Daemon) propose(ctx context.Context, p ProposeParams) (any, error) {
 	c, err := d.Store.ResolveChat(ctx, p.Chat)
 	if err != nil {
 		return nil, err
+	}
+	// A group that would refuse it is said now, not when the owner
+	// approves and WhatsApp answers 420. Only a definite answer refuses: a
+	// group not read (offline, a slow server) is proposed as before.
+	if strings.HasSuffix(c.JID, "@g.us") {
+		info, err := d.groupInfo(ctx, c.JID)
+		switch {
+		case errors.Is(err, ErrNoSuchGroup):
+			return nil, err
+		case err == nil && !info.CanSend():
+			return nil, fmt.Errorf("%w (%s)", ErrAdminsOnly, info.Name)
+		}
 	}
 	r, err := d.Store.Propose(ctx, c.JID, p.Text, p.Quoted, p.By)
 	if err != nil {
@@ -716,4 +770,23 @@ func mediaExt(m store.Media) string {
 		return ".webp"
 	}
 	return ".bin"
+}
+
+// GroupResult is groups.info's answer.
+type GroupResult struct {
+	Group GroupInfo `json:"group"`
+}
+
+// groupInfo asks WhatsApp about a group, through a connection that can.
+func (d *Daemon) groupInfo(ctx context.Context, jid string) (GroupInfo, error) {
+	if !strings.HasSuffix(jid, "@g.us") {
+		return GroupInfo{}, fmt.Errorf("%s is not a group", jid)
+	}
+	g, ok := d.Conn.(GroupInfoer)
+	if !ok {
+		return GroupInfo{}, errors.New("this daemon does not read groups")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	return g.GroupInfo(ctx, jid)
 }

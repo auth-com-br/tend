@@ -139,9 +139,48 @@ func (c *Conn) Send(ctx context.Context, chat, text string, quoted *store.Messag
 	}
 	resp, err := c.current().SendMessage(ctx, to, msg)
 	if err != nil {
-		return "", err
+		return "", explain(err)
 	}
 	return resp.ID, nil
+}
+
+// explain says what WhatsApp's bare codes mean, where it is known. 420 was
+// four of the owner's twelve announcements to groups, three of them groups
+// where only the admins post.
+func explain(err error) error {
+	if errors.Is(err, whatsmeow.ErrServerReturnedError) && strings.HasSuffix(err.Error(), " 420") {
+		return fmt.Errorf("%w: WhatsApp refused the message — most often a group where only its admins send, "+
+			"else a number sending too much too fast", err)
+	}
+	return err
+}
+
+// GroupInfo reads a group's settings from WhatsApp: whether only its admins
+// send, and whether this number is one.
+func (c *Conn) GroupInfo(ctx context.Context, jid string) (daemon.GroupInfo, error) {
+	cli := c.current()
+	if cli.Store.ID == nil {
+		return daemon.GroupInfo{}, errors.New("no number is linked")
+	}
+	to, err := types.ParseJID(jid)
+	if err != nil {
+		return daemon.GroupInfo{}, fmt.Errorf("whatsapp: %q is not a chat: %w", jid, err)
+	}
+	g, err := cli.GetGroupInfo(ctx, to)
+	if errors.Is(err, whatsmeow.ErrGroupNotFound) || errors.Is(err, whatsmeow.ErrNotInGroup) {
+		return daemon.GroupInfo{}, fmt.Errorf("%w: %v", daemon.ErrNoSuchGroup, err)
+	}
+	if err != nil {
+		return daemon.GroupInfo{}, err
+	}
+	info := daemon.GroupInfo{JID: jid, Name: g.Name, AdminsOnly: g.IsAnnounce, Members: len(g.Participants)}
+	me, meLID := cli.Store.ID.User, cli.Store.LID.User
+	for _, p := range g.Participants {
+		if (p.IsAdmin || p.IsSuperAdmin) && (p.PhoneNumber.User == me || p.JID.User == me || (meLID != "" && (p.LID.User == meLID || p.JID.User == meLID))) {
+			info.Admin = true
+		}
+	}
+	return info, nil
 }
 
 // Link pairs the number: QR codes for the phone to scan, or, given a phone

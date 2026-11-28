@@ -30,6 +30,19 @@ type fakeConn struct {
 	linkEnded chan error
 	// downloaded is each audio downloaded, by message id.
 	downloaded []string
+	// groups is what WhatsApp says of each group; one not there does not
+	// exist.
+	groups map[string]GroupInfo
+}
+
+func (f *fakeConn) GroupInfo(_ context.Context, jid string) (GroupInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	g, ok := f.groups[jid]
+	if !ok {
+		return GroupInfo{}, ErrNoSuchGroup
+	}
+	return g, nil
 }
 
 type sent struct {
@@ -493,5 +506,46 @@ func TestAMessagesMediaIsDownloadedToAFileOnce(t *testing.T) {
 	}
 	if _, err := os.Stat(d.MediaDir); !os.IsNotExist(err) {
 		t.Errorf("the media outlived the unlink: %v", err)
+	}
+}
+
+// TestAGroupThatWouldRefuseIsSaidWhenProposing: groups.info says whether a
+// group takes a message from the number, and a reply proposed to one where
+// only the admins send, or to one that is gone, is refused there and then,
+// saying why — not left for WhatsApp to refuse with a bare 420 once
+// approved. A group that takes it is proposed. If it regresses, the owner
+// approves announcements that cannot go, as four of twelve did.
+func TestAGroupThatWouldRefuseIsSaidWhenProposing(t *testing.T) {
+	c, conn, d := serving(t)
+	ctx := context.Background()
+	const open, announce, gone = "120363001@g.us", "120363002@g.us", "120363003@g.us"
+	for _, g := range []string{open, announce, gone} {
+		_ = d.Store.PutMessages(ctx, store.Message{Chat: g, ID: "m" + g, Sender: customer, At: time.Now(), Text: "oi"})
+	}
+	conn.mu.Lock()
+	conn.groups = map[string]GroupInfo{
+		open:     {JID: open, Name: "Devs", Members: 40},
+		announce: {JID: announce, Name: "Avisos", AdminsOnly: true, Members: 300},
+	}
+	conn.mu.Unlock()
+
+	var info GroupResult
+	if err := c.Call(ctx, "groups.info", ChatParams{Chat: announce}, &info); err != nil {
+		t.Fatal(err)
+	}
+	if !info.Group.AdminsOnly || info.Group.CanSend() || info.Group.Members != 300 {
+		t.Errorf("groups.info: %+v", info.Group)
+	}
+	if err := c.Call(ctx, "replies.propose", ProposeParams{Chat: announce, Text: "novidades"}, nil); err == nil ||
+		!strings.Contains(err.Error(), "only the group's admins") {
+		t.Errorf("proposed to an admins-only group: %v", err)
+	}
+	if err := c.Call(ctx, "replies.propose", ProposeParams{Chat: gone, Text: "novidades"}, nil); err == nil ||
+		!strings.Contains(err.Error(), "does not exist") {
+		t.Errorf("proposed to a group that is gone: %v", err)
+	}
+	var r ReplyResult
+	if err := c.Call(ctx, "replies.propose", ProposeParams{Chat: open, Text: "novidades"}, &r); err != nil || r.Reply.State != "pending" {
+		t.Errorf("a group that takes it: %+v, %v", r.Reply, err)
 	}
 }
