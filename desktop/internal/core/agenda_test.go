@@ -28,6 +28,7 @@ func TestTheAgendaPlacesEditsAndMovesTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = s.Agenda(AgendaAction{Do: "save", Edit: &AgendaEdit{Title: "revisar contrato", Project: "Outro"}})
+	showWeekOf(t, s, date)
 
 	find := func() (AgendaItem, string, bool) {
 		a := s.State().Agenda
@@ -130,10 +131,12 @@ func TestAWhatsAppMessageBecomesATaskThatOpensItsChat(t *testing.T) {
 		e.Link == nil || e.Link.Chat != "5511@s.whatsapp.net" || e.Link.Message != "ABC" {
 		t.Fatalf("the new task: %+v", e)
 	}
-	e.When = time.Now().AddDate(0, 0, 1).Format("2006-01-02") + " 10:00"
+	tomorrow := time.Now().AddDate(0, 0, 1).Format("2006-01-02")
+	e.When = tomorrow + " 10:00"
 	if err := s.Agenda(AgendaAction{Do: "save", Edit: &e}); err != nil {
 		t.Fatal(err)
 	}
+	showWeekOf(t, s, tomorrow)
 	var id uint64
 	waitFor(t, "the task kept with its link", func() bool {
 		for _, d := range s.State().Agenda.Days {
@@ -157,5 +160,18 @@ func TestAWhatsAppMessageBecomesATaskThatOpensItsChat(t *testing.T) {
 	s.mu.Unlock()
 	if panel != "" || tab != "whatsapp" || focus != "ABC" {
 		t.Errorf("open chat: panel %q, dock %q, focus %q", panel, tab, focus)
+	}
+}
+
+// showWeekOf shows the week a day is in. Tomorrow is in another week on a
+// Sunday — the week is Monday to Sunday — and the tests that looked for a
+// task made for tomorrow in this week's failed every Sunday.
+func showWeekOf(t *testing.T, s *Session, date string) {
+	t.Helper()
+	if err := s.Agenda(AgendaAction{Do: "go", Date: date}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Agenda(AgendaAction{Do: "view", View: "week"}); err != nil {
+		t.Fatal(err)
 	}
 }
