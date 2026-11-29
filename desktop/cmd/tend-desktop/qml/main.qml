@@ -14,7 +14,7 @@ Window {
     width: 1280
     height: 800
     color: theme.base
-    title: "tend — " + (st.session || "")
+    title: "tend — " + (st.machine ? st.machine + " · " : "") + (st.session || "")
     // The title bar is the window's own ([desktop] title_bar, decided in Go
     // before the window shows): its tabs sit on it, as a browser's do, and
     // it is moved, maximized and resized through the system
@@ -1113,7 +1113,8 @@ Window {
         readonly property var screens: ({
             mcp: "panels/MCP.qml", permissions: "panels/Permissions.qml", agents: "panels/Agents.qml",
             sessions: "panels/Sessions.qml", context: "panels/Context.qml", about: "panels/About.qml",
-            notes: "panels/Notes.qml", phone: "panels/Phone.qml", keys: "panels/Keys.qml"
+            notes: "panels/Notes.qml", phone: "panels/Phone.qml", keys: "panels/Keys.qml",
+            servers: "panels/Servers.qml"
         })
         active: screens[st.panel] !== undefined
         source: screens[st.panel] || ""
@@ -1146,6 +1147,7 @@ Window {
     Shortcut { sequence: "Ctrl+Shift+O"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("pane.split", { direction: "rows" }) }
     Shortcut { sequence: "Ctrl+Shift+B"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("dock", { name: "files" }) }
     // The agenda, again to close it.
+    Shortcut { sequence: "Ctrl+Shift+M"; context: Qt.ApplicationShortcut; onActivated: st.panel === "servers" ? Bridge.call("panel", { name: "" }) : Bridge.call("servers.open", {}) }
     Shortcut { sequence: "Ctrl+Shift+A"; context: Qt.ApplicationShortcut; onActivated: st.panel === "agenda" ? Bridge.call("panel", { name: "" }) : Bridge.call("agenda.open", {}) }
     Loader {
         id: paletteLoader
@@ -1175,7 +1177,7 @@ Window {
             anchors.left: parent.left
             anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            text: (st.session || "") + "  ·  " + agentModel.count + " agents"
+            text: (st.machine ? st.machine + " · " : "") + (st.session || "") + "  ·  " + agentModel.count + " agents"
                   + (st.waiting > 0 ? "  ·  " + st.waiting + " waiting" : "")
             color: st.waiting > 0 ? theme.red : theme.overlay0
             font.pixelSize: 12

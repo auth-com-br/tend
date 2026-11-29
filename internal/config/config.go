@@ -512,10 +512,19 @@ type Desktop struct {
 	// resized through the system — or "system", the desktop's own, for a
 	// window manager that does badly with a window that draws its own.
 	TitleBar string `toml:"title_bar"`
+	// ServersAtStart is what the window does at start when machines are
+	// saved (`tend machine add`): "ask" (or empty), the servers screen
+	// first, to choose where to work; or "here", this computer's session
+	// at once, as with none saved.
+	ServersAtStart string `toml:"servers_at_start"`
 }
 
 // OwnTitleBar reports whether the window draws its own title bar.
 func (d Desktop) OwnTitleBar() bool { return strings.TrimSpace(d.TitleBar) != "system" }
+
+// AsksServerAtStart reports whether the window opens on the servers screen
+// when machines are saved.
+func (d Desktop) AsksServerAtStart() bool { return strings.TrimSpace(d.ServersAtStart) != "here" }
 
 // Sound configures the noise made when an agent finishes or needs answering.
 type Sound struct {
@@ -852,6 +861,11 @@ func (c Config) validate() error {
 	case "", "tend", "system":
 	default:
 		return fmt.Errorf("desktop.title_bar: %q is not tend or system", t)
+	}
+	switch t := strings.TrimSpace(c.Desktop.ServersAtStart); t {
+	case "", "ask", "here":
+	default:
+		return fmt.Errorf("desktop.servers_at_start: %q is not ask or here", t)
 	}
 	if _, err := c.SleepAfter(); err != nil {
 		return err

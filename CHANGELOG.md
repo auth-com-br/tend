@@ -3,6 +3,11 @@
 What changed in each release of tend, newest first. The same text is each
 release's notes on GitHub and what "what's new" shows inside tend.
 
+## Unreleased
+
+#### New
+- **Servers in the window.** The machines tend works on, in a screen of their own (Ctrl+Shift+M, or the button atop the sidebar): add one by its ssh target, rename it, turn it off, forget it — the same list as `tend machine`. Each is checked as the screen opens, with what is running there (spaces, agents working, agents waiting for you) or why it cannot be reached. Choosing one opens it in a window of its own, named after it. With servers saved, the window asks where to work as it opens; "open this computer next time without asking" (or `[desktop] servers_at_start = "here"`) stops it asking. A window on another machine logs in with an ssh key; the files, issues, errors and tickets of its dock are not there yet.
+
 ## v0.19.0 — 2026-11-28
 
 #### New

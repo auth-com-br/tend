@@ -70,7 +70,7 @@ Rectangle {
             anchors.right: headerButtons.left
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            text: st.session || "tend"
+            text: st.machine || st.session || "tend"
             color: theme.text
             font.pixelSize: 14
             font.weight: Font.DemiBold
@@ -102,6 +102,23 @@ Rectangle {
                     Rectangle { x: 9; y: 8; width: 2; height: 2; color: parent.ink }
                     Rectangle { x: 3; y: 11; width: 2; height: 1.5; color: parent.ink }
                     Rectangle { x: 6; y: 11; width: 2; height: 1.5; color: parent.ink }
+                }
+            }
+            // The servers (Ctrl+Shift+M): another machine, in a window.
+            IconButton {
+                tip: "Servers (Ctrl+Shift+M)"
+                on: st.panel === "servers"
+                onClicked: st.panel === "servers" ? Bridge.call("panel", { name: "" }) : Bridge.call("servers.open", {})
+                // A server, drawn: two racks, a light on each.
+                Item {
+                    anchors.centerIn: parent
+                    width: 14
+                    height: 14
+                    readonly property color ink: parent.ink
+                    Rectangle { y: 1; width: 14; height: 5.5; radius: 1.5; color: "transparent"; border.color: parent.ink; border.width: 1.5 }
+                    Rectangle { y: 7.5; width: 14; height: 5.5; radius: 1.5; color: "transparent"; border.color: parent.ink; border.width: 1.5 }
+                    Rectangle { x: 3; y: 3; width: 2; height: 1.5; color: parent.ink }
+                    Rectangle { x: 3; y: 9.5; width: 2; height: 1.5; color: parent.ink }
                 }
             }
             IconButton {

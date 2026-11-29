@@ -31,6 +31,9 @@ type Session struct {
 	mu     sync.Mutex
 	client *client.Client
 	name   string
+	// place is the machine the session is on: this one when its Host is
+	// empty (servers.go).
+	place Place
 	// tendPath is the tend binary the window starts servers with, and the
 	// commands it opens in a tab (tend whatsapp link).
 	tendPath string
@@ -121,6 +124,10 @@ type Session struct {
 	// OpenTabWindow puts a tab in a window of its own, which only the
 	// program can do (it starts itself again).
 	OpenTabWindow func(tab uint64) error
+	// OpenServerWindow opens a window on a machine (servers.go), and Quit
+	// closes this one: both the program's to do.
+	OpenServerWindow func(Place) error
+	Quit             func()
 }
 
 // paneView is one pane the window shows: its terminal, kept at the size the
@@ -139,7 +146,14 @@ type paneView struct {
 // Open connects to the named session, starting it with tendPath if it is not
 // running, and settles on what to show.
 func Open(name, tendPath string, cfg config.Config) (*Session, error) {
+	return OpenAt(Place{Session: name}, tendPath, cfg)
+}
+
+// OpenAt is Open on the machine place names: this one, or another over ssh.
+func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
+	name := place.Session
 	s := &Session{
+		place:    place,
 		name:     name,
 		tendPath: tendPath,
 		cfg:      cfg,
@@ -153,7 +167,16 @@ func Open(name, tendPath string, cfg config.Config) (*Session, error) {
 		lastCopy: map[uint64]string{},
 	}
 	s.applyThemeLocked()
-	c, started, err := OpenSession(name, tendPath, s)
+	var (
+		c       *client.Client
+		started <-chan struct{}
+		err     error
+	)
+	if place.Host != "" {
+		c, err = OpenRemoteSession(place.Host, name, s)
+	} else {
+		c, started, err = OpenSession(name, tendPath, s)
+	}
 	if err != nil {
 		return nil, err
 	}

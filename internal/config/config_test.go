@@ -612,3 +612,20 @@ func TestTheTitleBarIsTheWindowsUnlessSaidOtherwise(t *testing.T) {
 		t.Error("title_bar = none was taken")
 	}
 }
+
+// TestTheWindowAsksWhereToWorkUnlessToldHere: [desktop] servers_at_start is
+// ask (the default) or here, and anything else is refused. If it
+// regresses, "don't ask again" on the servers screen stops holding, or a
+// typo in the file silently asks every time.
+func TestTheWindowAsksWhereToWorkUnlessToldHere(t *testing.T) {
+	if !Defaults().Desktop.AsksServerAtStart() {
+		t.Error("the window does not ask where to work by default")
+	}
+	c, err := parse("[desktop]\nservers_at_start = \"here\"\n", "t.toml")
+	if err != nil || c.Desktop.AsksServerAtStart() {
+		t.Errorf("servers_at_start = here: asks %v, err %v", c.Desktop.AsksServerAtStart(), err)
+	}
+	if _, err := parse("[desktop]\nservers_at_start = \"never\"\n", "t.toml"); err == nil {
+		t.Error("servers_at_start = never was taken")
+	}
+}

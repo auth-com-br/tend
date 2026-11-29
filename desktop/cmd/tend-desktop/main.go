@@ -91,7 +91,13 @@ func main() {
 	pinTab := flag.Uint64("tab", 0, "a window of its own for this tab of the session: only it, no sidebar")
 	shotCall := flag.String("shot-call", "", "with -shot: Bridge calls made first, as 'method {json args}', several separated by ' ;; ', to capture what they open")
 	shotOpen := flag.String("shot-open", "", "with -shot: the objectName of an item whose open property is set first, to capture a menu")
+	sshTarget := flag.String("ssh", "", "open the session on another machine, over ssh (user@host): a saved machine's window (the servers screen, Ctrl+Shift+M)")
+	machineLabel := flag.String("label", "", "with -ssh: what the window calls that machine")
+	machineID := flag.String("machine", "", "with -ssh: the saved machine's id")
 	flag.Parse()
+	// Where to work was said when a session or a machine was named.
+	placeSaid := *sshTarget != ""
+	flag.Visit(func(f *flag.Flag) { placeSaid = placeSaid || f.Name == "s" })
 	debug = os.Getenv("TEND_DESKTOP_DEBUG") != ""
 	core.Version = version
 
@@ -127,11 +133,18 @@ func main() {
 	qtterm.Register()
 	qtterm.SetStartURL(*startURL)
 
-	sess, err := core.Open(*session, tendPath, cfg)
+	place := core.Place{Host: *sshTarget, Session: *session, Label: *machineLabel, ID: *machineID}
+	sess, err := core.OpenAt(place, tendPath, cfg)
 	if err != nil {
 		fail(err)
 	}
 	defer sess.Close()
+	// Machines saved and nothing said of where: the window asks first
+	// ([desktop] servers_at_start), unless the welcome is up — a first
+	// start is not the time to choose among machines.
+	if !placeSaid && *pinTab == 0 && *shot == "" && core.AskServerAtStart(cfg) && sess.State().Panel == "" {
+		sess.OpenServers(true)
+	}
 	if cfg.Desktop.OwnTitleBar() {
 		sess.WatchButtonLayout()
 	}
@@ -247,6 +260,8 @@ func main() {
 	window := qt.UnsafeNewQWindow(engine.RootObjects()[0].UnsafePointer())
 	sess.Raise = func() { mainthread.Start(func() { raiseWindow(window) }) }
 	sess.OpenTabWindow = func(tab uint64) error { return openTabWindow(sess, tab) }
+	sess.OpenServerWindow = openServerWindow
+	sess.Quit = func() { mainthread.Start(qt.QCoreApplication_Quit) }
 	systemTray = newTray(sess, window, *session)
 	// The window's browser tabs are a browser the session drives (#74).
 	sess.AttachBrowser(func(action, url string, on bool) {
@@ -254,6 +269,7 @@ func main() {
 		mainthread.Start(func() { qtterm.BrowserCommand(action, url, on) })
 	})
 	logf("window loaded, focus on pane %d", sess.Focused())
+	sayReady()
 	if settingsErr != nil {
 		// Said, as the TUI says it: the window opened with what could be
 		// read, and the rest is the file's to fix.
@@ -534,6 +550,17 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return nil
 	case "agents.order":
 		return sess.SetAgentOrder(a.Name)
+	case "servers.open":
+		// kind "start" is the screen as the window opens with it, for a
+		// capture (-shot does not ask where to work on its own).
+		sess.OpenServers(a.Kind == "start")
+		return nil
+	case "servers":
+		var v core.ServersAction
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return err
+		}
+		return sess.Servers(v)
 	}
 	return fmt.Errorf("the window asked for %q, which it does not know", method)
 }
@@ -551,6 +578,101 @@ func findObject(root *qt.QObject, name string) *qt.QObject {
 	return nil
 }
 
+// placeArgs are the flags that open a window where place is.
+func placeArgs(place core.Place) []string {
+	args := []string{"-s", place.Session}
+	if place.Remote() {
+		args = append(args, "-ssh", place.Host)
+		if place.Label != "" {
+			args = append(args, "-label", place.Label)
+		}
+		if place.ID != "" {
+			args = append(args, "-machine", place.ID)
+		}
+	}
+	return args
+}
+
+// openServerWindow opens a window on a machine: this program again, in a
+// session of its own so it outlives this window, as a tab's window does.
+//
+// It waits until that window is up, or has failed: a window that cannot
+// reach its machine exits with the reason on its standard error, and
+// started on its own that reason went nowhere — the window simply never
+// appeared. So its standard error goes to a file, and it says on a pipe of
+// its own (readyFDEnv) once its window is loaded; ended without saying so,
+// what it wrote is the error.
+func openServerWindow(place core.Place) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	dir, err := transport.RuntimeDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
+	_ = os.MkdirAll(dir, 0o700)
+	logFile, err := os.CreateTemp(dir, "desktop-window-*.log")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(logFile.Name())
+	defer logFile.Close()
+	readR, readW, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(self, placeArgs(place)...)
+	cmd.Stderr = logFile
+	cmd.ExtraFiles = []*os.File{readW}
+	cmd.Env = append(os.Environ(), readyFDEnv+"=3")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	err = cmd.Start()
+	readW.Close()
+	if err != nil {
+		readR.Close()
+		return fmt.Errorf("opening a window on %s: %w", place.Name(), err)
+	}
+	exited := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(exited) }()
+	line := make([]byte, 16)
+	n, _ := readR.Read(line)
+	readR.Close()
+	if strings.HasPrefix(string(line[:n]), "ready") {
+		return nil
+	}
+	select {
+	case <-exited:
+	case <-time.After(5 * time.Second):
+	}
+	said, _ := os.ReadFile(logFile.Name())
+	why := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(string(said)), "tend-desktop:"))
+	if why == "" {
+		why = "the window closed before it opened"
+	}
+	return fmt.Errorf("%s: %s", place.Name(), why)
+}
+
+// readyFDEnv names the descriptor a window opened by openServerWindow says
+// "ready" on once it is up.
+const readyFDEnv = "TEND_DESKTOP_READY_FD"
+
+// sayReady tells the window that opened this one that it is up.
+func sayReady() {
+	fd := os.Getenv(readyFDEnv)
+	if fd == "" {
+		return
+	}
+	os.Unsetenv(readyFDEnv)
+	n, err := strconv.Atoi(fd)
+	if err != nil {
+		return
+	}
+	f := os.NewFile(uintptr(n), "ready")
+	_, _ = f.WriteString("ready\n")
+	_ = f.Close()
+}
+
 // openTabWindow puts a tab in a window of its own (#71): this program again,
 // a second client of the same session kept on that tab, which can go to
 // another monitor. This window moves to another tab, so the two do not each
@@ -560,7 +682,8 @@ func openTabWindow(sess *core.Session, tab uint64) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(self, "-s", sess.Name(), "-tab", strconv.FormatUint(tab, 10))
+	args := append(placeArgs(sess.Place()), "-tab", strconv.FormatUint(tab, 10))
+	cmd := exec.Command(self, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("opening a window for the tab: %w", err)

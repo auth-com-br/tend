@@ -20,6 +20,8 @@ ToolFrame {
         { k: "Ctrl+Shift+E", d: "Split to the right" },
         { k: "Ctrl+Shift+O", d: "Split down" },
         { k: "Ctrl+Shift+B", d: "Files tab" },
+        { k: "Ctrl+Shift+A", d: "Agenda" },
+        { k: "Ctrl+Shift+M", d: "Servers: open another machine in a window" },
         { k: "Ctrl+Shift+V", d: "Paste into the pane" },
         { k: "Shift+Enter", d: "A new line in an agent's prompt" }
     ]

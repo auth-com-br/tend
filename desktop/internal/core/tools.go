@@ -50,6 +50,7 @@ type toolScreens struct {
 	context  *contextScreen
 	notes    *NotesState
 	phone    *PhoneState
+	servers  *serversScreen
 	// pending is what a "yes" to the open screen's question does.
 	pending func() error
 }
@@ -79,6 +80,9 @@ func (s *Session) panelOpened(name string) {
 		load = s.loadContext
 	case panelNotes:
 		load = s.loadNotes
+	case panelServers:
+		s.tools.servers = &serversScreen{state: ServersState{Remote: s.place.Remote()}, probes: map[string]serverProbe{}}
+		load = func() { s.loadServers("") }
 	case panelPhone:
 		s.tools.phone = &PhoneState{}
 		load = func() { s.phoneCall(proto.MethodWebStatus, "") }
@@ -132,6 +136,8 @@ func (s *Session) toolStateLocked(st *State) {
 	case s.panel == panelNotes && t.notes != nil:
 		n := *t.notes
 		st.Notes = &n
+	case s.panel == panelServers && t.servers != nil:
+		st.Servers = s.serversStateLocked()
 	case s.panel == panelPhone && t.phone != nil:
 		p := *t.phone
 		p.URLs = append([]string(nil), p.URLs...)

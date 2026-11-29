@@ -124,20 +124,21 @@ func (s *Session) loadDock(tab string) {
 	s.mu.Unlock()
 	s.stateChanged()
 
-	var err error
-	switch tab {
-	case "files":
+	err := s.remoteDockErr(tab)
+	switch {
+	case err != nil:
+	case tab == "files":
 		err = s.loadFiles()
-	case "whatsapp":
+	case tab == "whatsapp":
 		err = s.loadWhatsApp()
 		s.pollWhatsApp(whatsAppPoll)
-	case "issues":
+	case tab == "issues":
 		err = s.loadIssues()
-	case "errors":
+	case tab == "errors":
 		err = s.loadErrors()
-	case "tickets":
+	case tab == "tickets":
 		err = s.loadTickets()
-	case "tasks":
+	case tab == "tasks":
 		var tasks []proto.TaskInfo
 		if !c.Supports(proto.MethodTaskList) {
 			err = fmt.Errorf("this server is older than tasks: tend handoff moves it to this build")

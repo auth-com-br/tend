@@ -20,6 +20,9 @@ import (
 // panes' contents, which change all the time, never go this way.
 type State struct {
 	Session string `json:"session"`
+	// Machine is the machine the session is on, by its label, when it is
+	// not this one (servers.go).
+	Machine string `json:"machine,omitempty"`
 	Spaces  []Row  `json:"spaces"`
 	Agents  []Row  `json:"agents"`
 	Grouped bool   `json:"grouped"`
@@ -74,6 +77,7 @@ type State struct {
 	About        *AboutState    `json:"about,omitempty"`
 	Notes        *NotesState    `json:"notes,omitempty"`
 	Phone        *PhoneState    `json:"phone,omitempty"`
+	Servers      *ServersState  `json:"servers,omitempty"`
 	// Dock is the right side, while it is open.
 	Dock *DockState `json:"dock,omitempty"`
 	// Docs are the document tabs of the space shown, and Doc the one in
@@ -259,7 +263,7 @@ func (s *Session) State() State {
 		Grouped: s.grouped, Now: time.Now(),
 	}
 	st := State{
-		Session: s.name, Grouped: s.grouped, AgentOrder: agentOrder(s.ui.AgentPanelSort, s.grouped),
+		Session: s.name, Machine: s.machineLabelLocked(), Grouped: s.grouped, AgentOrder: agentOrder(s.ui.AgentPanelSort, s.grouped),
 		Workspace: s.workspace, Focus: s.focus,
 		AreaCols: s.areaCols, AreaRows: s.areaRows,
 	}

@@ -85,6 +85,45 @@ func OpenSession(name, tendPath string, handler client.Handler) (c *client.Clien
 	return nil, nil, fmt.Errorf("started a server for %q but it never came up; see %s", name, serverLog(path))
 }
 
+// OpenRemoteSession connects to a session on another machine over ssh, as
+// `tend attach -ssh` does: `tend bridge` on the far side joins the pipe to
+// its socket, starting its server there when none runs.
+//
+// With herdr's non-interactive options (transport.WatchArgv): the window
+// has no terminal for ssh to ask a password or a host key on, and an ssh
+// waiting on a question nobody can see is a window that never opens. A
+// machine is reached with a key ssh can use on its own, or not at all, and
+// the error says why.
+func OpenRemoteSession(host, name string, handler client.Handler) (*client.Client, error) {
+	c, err := client.DialRemote(transport.WatchArgv(host, name), handler)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %s", host, explainSSH(err))
+	}
+	return c, nil
+}
+
+// explainSSH says, in words a person acts on, the ssh failures the
+// non-interactive options turn a question into.
+func explainSSH(err error) string {
+	msg := err.Error()
+	low := strings.ToLower(msg)
+	switch {
+	case strings.Contains(low, "host key verification failed"):
+		return "ssh does not know this machine's key yet: connect once from a terminal (ssh and the target) to accept it"
+	case strings.Contains(low, "remote host identification has changed"):
+		return "the machine's key has changed since ssh last saw it: check it, then fix ~/.ssh/known_hosts"
+	case strings.Contains(low, "permission denied"):
+		return "ssh was refused: the window logs in with a key only (ssh-copy-id puts yours there), never a password"
+	case strings.Contains(low, "command not found") || strings.Contains(low, "not found"):
+		return "tend is not installed there: tend machine add, in a terminal, offers to install it"
+	case strings.Contains(low, "could not resolve") || strings.Contains(low, "name or service not known"):
+		return "no machine by that name: " + msg
+	case strings.Contains(low, "timed out") || strings.Contains(low, "no route") || strings.Contains(low, "connection refused"):
+		return "the machine did not answer: " + msg
+	}
+	return msg
+}
+
 // serverLog is cmd/tend's serverLog: the socket's name with .log for .sock.
 func serverLog(socket string) string {
 	return strings.TrimSuffix(socket, ".sock") + ".log"

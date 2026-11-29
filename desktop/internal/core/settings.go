@@ -41,7 +41,20 @@ func (s *Session) settingRowsLocked() []settings.Row {
 			rows[i].Label = "terminal theme"
 		}
 	}
-	return append([]settings.Row{windowThemeRow, titleBarRow}, rows...)
+	return append([]settings.Row{windowThemeRow, titleBarRow, serversAtStartRow}, rows...)
+}
+
+// serversAtStartRow is whether the window asks where to work as it opens,
+// when machines are saved: [desktop] servers_at_start.
+var serversAtStartRow = settings.Row{
+	Label: "at start, with servers saved", Section: "desktop", Key: "servers_at_start",
+	Choices: []settings.Choice{{Label: "ask where to work", TOML: config.Quote("ask")}, {Label: "open this computer", TOML: config.Quote("here")}},
+	Value: func(c config.Config) string {
+		if c.Desktop.AsksServerAtStart() {
+			return config.Quote("ask")
+		}
+		return config.Quote("here")
+	},
 }
 
 // titleBarRow is who draws the title bar, [desktop] title_bar: read when

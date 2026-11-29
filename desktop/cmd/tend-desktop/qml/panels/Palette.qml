@@ -30,6 +30,7 @@ Rectangle {
         add("action", "Files", "dock", { name: "files" })
         add("action", "Tasks", "dock", { name: "tasks" })
         add("action", "Agenda", "agenda.open")
+        add("action", "Servers: work on another machine", "servers.open")
         add("action", "WhatsApp", "whatsapp.open")
         add("action", "Reload settings", "settings.reload")
         ;(st.spaces || []).forEach(function (r) { if (r.kind === "space") add("space", r.label, "workspace", { workspace: r.workspace }) })

@@ -403,6 +403,29 @@ shell's kill-to-end-of-line in every pane.
   messages as the tab draws them (`WAMessage.qml`, shared), its agents'
   proposed replies above, and a box to write in whose message is sent only
   once confirmed. The tab stays, for a glance.
+- **Servers** (`core/servers.go`, `panels/Servers.qml`; the button with two
+  racks atop the sidebar, the palette, Ctrl+Shift+M): the machines tend works
+  on, asked for by the owner (November 2026). The list is `tend machine`'s
+  (`internal/machines`, herdr's saved SSH endpoints), so the window and the
+  terminal share it; adding one runs `tend machine add`, which checks tend
+  is there before saving, and an add that needs a person — a host key to
+  accept, tend to install there — is offered to finish in a terminal tab.
+  Each machine that is on is checked as the screen opens: connected to as
+  its window would be, its spaces and agents counted, let go. **Choosing one
+  opens a window of its own on it** (`-ssh target -s session -label …`): the
+  owner chose that over moving one window between machines, the TUI's way.
+  The new window says on a pipe once it is up, or the one that opened it
+  shows why it could not (its error, which a window started on its own wrote
+  nowhere). With machines saved, the window opens on this screen to choose
+  where to work, unless `[desktop] servers_at_start = "here"` (its "next
+  time without asking", or the settings). A window on another machine
+  connects with ssh's non-interactive options — there is no terminal for a
+  password or a host key — so a machine is reached with a key or not at all,
+  and the failure is said in words. Its terminals, agents, tabs, tasks and
+  agenda are the far session's; the dock's files, issues, errors and tickets,
+  which read the project's folder on this computer, say so instead of
+  showing this machine's. Tested against `tend bridge` through a stand-in
+  for ssh (TEND_SSH), not a real sshd.
 - **The integrations tend has** come over as native panels: git and jj,
   GitHub and GitLab issues and PRs, errors (GlitchTip, and Sentry through the
   same client — tested against a stand-in of Sentry's API, not sentry.io),
