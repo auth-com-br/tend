@@ -487,6 +487,7 @@ func (s *Session) Agenda(a AgendaAction) error {
 		s.wa.focus = link.Message
 		s.mu.Unlock()
 		s.stateChanged()
+		s.saveDock()
 		go s.openTaskChat(link.Chat, link.Message)
 		return nil
 	case "new":

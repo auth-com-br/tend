@@ -74,7 +74,9 @@ func (t *tui) saveFolds(p *prefs.Prefs) {
 	t.mu.Lock()
 	path := t.prefsPath
 	t.mu.Unlock()
-	if err := prefs.Store(path, *p); err != nil {
+	if err := prefs.Update(path, func(on *prefs.Prefs) {
+		on.CollapsedGroups, on.RemoteCollapsedGroups = p.CollapsedGroups, p.RemoteCollapsedGroups
+	}); err != nil {
 		t.setMessage(err.Error(), true)
 	}
 }

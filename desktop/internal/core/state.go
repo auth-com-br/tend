@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -78,8 +79,10 @@ type State struct {
 	Notes        *NotesState    `json:"notes,omitempty"`
 	Phone        *PhoneState    `json:"phone,omitempty"`
 	Servers      *ServersState  `json:"servers,omitempty"`
-	// Dock is the right side, while it is open.
-	Dock *DockState `json:"dock,omitempty"`
+	// Dock is the right side, while it is open; DockWidth the width its
+	// panel was last dragged to, kept between runs (0, its own).
+	Dock      *DockState `json:"dock,omitempty"`
+	DockWidth int        `json:"dockWidth,omitempty"`
 	// Docs are the document tabs of the space shown, and Doc the one in
 	// view, whole; nil while the terminals are.
 	Docs []DocTab `json:"docs,omitempty"`
@@ -137,10 +140,13 @@ type SpaceCard struct {
 	Behind int    `json:"behind,omitempty"`
 	// Agents are the agents running in it; Working, Waiting and Done how
 	// many are working, waiting for the person, or finished and unseen.
-	Agents  int `json:"agents,omitempty"`
-	Working int `json:"working,omitempty"`
-	Waiting int `json:"waiting,omitempty"`
-	Done    int `json:"done,omitempty"`
+	Agents int `json:"agents,omitempty"`
+	// Kinds are the agents running in it, each once, in the order of its
+	// tabs: their icons on the space's card.
+	Kinds   []string `json:"kinds,omitempty"`
+	Working int      `json:"working,omitempty"`
+	Waiting int      `json:"waiting,omitempty"`
+	Done    int      `json:"done,omitempty"`
 }
 
 // AgentCard is an agent in the window's sidebar.
@@ -172,8 +178,35 @@ type TabRow struct {
 	ID     uint64 `json:"id"`
 	Name   string `json:"name"`
 	Active bool   `json:"active"`
-	// State is the most urgent state of an agent in it, for the tab's mark.
+	// State is the most urgent state of an agent in it, for the tab's mark,
+	// and Agent that agent (claude, codex…), for its icon before the name.
 	State string `json:"state,omitempty"`
+	Agent string `json:"agent,omitempty"`
+}
+
+// tabRow is a tab as the tab bar draws it: its mark the most urgent state
+// of an agent in it, its icon that agent's — or the first agent's, when
+// none is in a state that asks for the eye.
+func tabRow(t proto.TabInfo, info map[uint64]proto.PaneInfo, active bool) TabRow {
+	tr := TabRow{ID: t.ID, Name: t.Name, Active: active}
+	if tr.Name == "" {
+		tr.Name = "tab"
+	}
+	best := 0
+	for _, id := range t.Panes {
+		p := info[id]
+		if p.Agent == "" {
+			continue
+		}
+		state := sidebar.DisplayState(p)
+		if pr := sidebar.AttentionPriority(state, p.Running); pr > best {
+			best, tr.State, tr.Agent = pr, state, p.Agent
+		}
+		if tr.Agent == "" {
+			tr.Agent = p.Agent
+		}
+	}
+	return tr
 }
 
 // PaneBox is where a pane goes in the panes' area, in cells.
@@ -283,6 +316,7 @@ func (s *Session) State() State {
 	st.Theme = s.theme
 	st.Buttons = s.buttonsLocked()
 	st.Dock = s.dockStateLocked()
+	st.DockWidth = s.dockWidth
 	for _, d := range s.docs.list {
 		if d.Workspace == s.workspace {
 			st.Docs = append(st.Docs, DocTab{ID: d.ID, Kind: d.Kind, Title: d.Title, Workspace: d.Workspace, Dirty: d.Dirty})
@@ -336,22 +370,7 @@ func (s *Session) State() State {
 			if s.pinned != 0 && t.ID != s.pinned {
 				continue
 			}
-			tr := TabRow{ID: t.ID, Name: t.Name, Active: t.ID == s.tab}
-			if tr.Name == "" {
-				tr.Name = "tab"
-			}
-			best := 0
-			for _, id := range t.Panes {
-				p := info[id]
-				if p.Agent == "" {
-					continue
-				}
-				state := sidebar.DisplayState(p)
-				if pr := sidebar.AttentionPriority(state, p.Running); pr > best {
-					best, tr.State = pr, state
-				}
-			}
-			st.Tabs = append(st.Tabs, tr)
+			st.Tabs = append(st.Tabs, tabRow(t, info, t.ID == s.tab))
 		}
 	}
 	for _, r := range s.rects {
@@ -428,6 +447,9 @@ func cards(spaces, agents []Row, snap *proto.SessionSnapshot, info map[uint64]pr
 					continue
 				}
 				c.Agents++
+				if !slices.Contains(c.Kinds, p.Agent) {
+					c.Kinds = append(c.Kinds, p.Agent)
+				}
 				switch sidebar.DisplayState(p) {
 				case "working":
 					c.Working++

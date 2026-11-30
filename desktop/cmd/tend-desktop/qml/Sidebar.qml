@@ -411,6 +411,21 @@ Rectangle {
                     anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
+                    // Which agents run in it, by their marks, up to three.
+                    Row {
+                        spacing: 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        Repeater {
+                            model: card.c && card.c.kinds ? card.c.kinds.slice(0, 3) : []
+                            delegate: AgentIcon {
+                                required property string modelData
+                                kind: modelData
+                                colour: root.agentTint(modelData)
+                                width: 14
+                                height: 14
+                            }
+                        }
+                    }
                     Pip { n: card.c ? card.c.waiting || 0 : 0; tint: theme.red; tip: "need you" }
                     Pip { n: card.c ? card.c.working || 0 : 0; tint: theme.yellow; tip: "working" }
                     Pip { n: card.c ? card.c.done || 0 : 0; tint: theme.teal; tip: "done" }

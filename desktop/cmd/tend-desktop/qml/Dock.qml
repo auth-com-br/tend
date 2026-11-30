@@ -11,7 +11,10 @@ Item {
     readonly property bool open: tab !== ""
     // Hidden (a window kept on one tab), it takes no width either.
     width: visible ? rail.width + (open ? panelWidth : 0) : 0
-    property real panelWidth: 380
+    // The width it was dragged to, kept between runs (st.dockWidth);
+    // dragged is this run's drag, which wins over what was kept.
+    property real dragged: 0
+    readonly property real panelWidth: dragged > 0 ? dragged : (st.dockWidth > 0 ? Math.min(st.dockWidth, root.width * 0.6) : 380)
 
     // The tabs, as a rail of marks along the window's edge.
     readonly property var tabs: [
@@ -95,8 +98,9 @@ Item {
             onPositionChanged: (m) => {
                 if (!pressed) return
                 var x = mapToItem(root.contentItem, m.x, 0).x
-                dock.panelWidth = Math.max(260, Math.min(root.width * 0.6, startWidth - (x - startX)))
+                dock.dragged = Math.max(260, Math.min(root.width * 0.6, startWidth - (x - startX)))
             }
+            onReleased: Bridge.call("dock.width", { width: Math.round(dock.panelWidth) })
         }
 
         Loader {

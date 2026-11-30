@@ -480,6 +480,15 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 	case "doc.show":
 		sess.ShowDoc(a.Index)
 		return nil
+	case "dock.width":
+		var d struct {
+			Width int `json:"width"`
+		}
+		if err := json.Unmarshal(raw, &d); err != nil {
+			return err
+		}
+		sess.SetDockWidth(d.Width)
+		return nil
 	case "doc.dirty", "doc.keep":
 		var d struct {
 			ID    int  `json:"id"`

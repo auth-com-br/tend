@@ -45,6 +45,14 @@ func TestTheSidebarCardsSayWhatEachSpaceAndAgentIs(t *testing.T) {
 	if sc.Agents != 2 || sc.Working != 1 || sc.Waiting != 1 {
 		t.Errorf("its agents: %+v", sc)
 	}
+	// Their icons on the card, each agent once; the tab's, the one that
+	// needs the person.
+	if len(sc.Kinds) != 2 || sc.Kinds[0] != "claude" || sc.Kinds[1] != "codex" {
+		t.Errorf("the agents' icons on the space: %v", sc.Kinds)
+	}
+	if tr := tabRow(snap.Workspaces[0].Tabs[0], info, true); tr.Agent != "codex" || tr.State != "blocked" {
+		t.Errorf("the tab's icon and mark: %+v, want codex's, blocked", tr)
+	}
 	a := agents[0].Agent
 	if a == nil || a.Kind != "claude" || a.Doing == "" || a.Where != "shop · fix" || a.StateText != "working" || a.Cost != "$0.42" {
 		t.Errorf("the working agent's card: %+v", a)

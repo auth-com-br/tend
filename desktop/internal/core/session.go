@@ -54,6 +54,10 @@ type Session struct {
 	// prefsPath, the terminal's file for the same session.
 	folded    map[string]bool
 	prefsPath string
+	// dockWidth is the dock's width kept between runs (0, its own), and
+	// dockAtStart the tab it had open, reopened once the session is up.
+	dockWidth   int
+	dockAtStart string
 	// editWatch starts the look at files open in editors once.
 	editWatch sync.Once
 	grouped   bool
@@ -195,6 +199,7 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 	}
 	go s.runNotices(s.done)
 	s.startOnboarding()
+	s.reopenDock()
 	s.mu.Lock()
 	empty := len(s.snap.Panes) == 0
 	s.mu.Unlock()

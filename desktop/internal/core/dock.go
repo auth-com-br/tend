@@ -81,6 +81,7 @@ func (s *Session) ToggleDock(tab string) {
 	s.dock.loading = open != ""
 	s.mu.Unlock()
 	s.stateChanged()
+	s.saveDock()
 	if open != "" {
 		go s.loadDock(open)
 	}

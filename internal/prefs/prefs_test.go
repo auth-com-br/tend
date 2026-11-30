@@ -68,3 +68,20 @@ func TestTwoClientsFoldingAtOnceLeaveAWholeFile(t *testing.T) {
 		t.Errorf("after eight stores at once: %+v", p)
 	}
 }
+
+// TestEachClientKeepsOnlyItsOwnPart: the terminal writing its folds keeps
+// the window's dock, and the other way round. If it regresses, folding a
+// group in the terminal closes the window's dock the next time it opens.
+func TestEachClientKeepsOnlyItsOwnPart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.json")
+	if err := Update(path, func(p *Prefs) { p.Desktop = &Desktop{Dock: "files", DockWidth: 400} }); err != nil {
+		t.Fatal(err)
+	}
+	if err := Update(path, func(p *Prefs) { p.CollapsedGroups = []string{"acme"} }); err != nil {
+		t.Fatal(err)
+	}
+	got := Load(path)
+	if got.Desktop == nil || got.Desktop.Dock != "files" || !slices.Equal(got.CollapsedGroups, []string{"acme"}) {
+		t.Errorf("after both: %+v (desktop %+v)", got, got.Desktop)
+	}
+}

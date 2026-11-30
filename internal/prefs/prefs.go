@@ -27,6 +27,17 @@ type Prefs struct {
 	// RemoteCollapsedGroups are the groups folded on the other machines a
 	// terminal shows in its list, by the machine's id in the catalog.
 	RemoteCollapsedGroups []Remote `json:"remote_collapsed_groups,omitempty"`
+	// Desktop is what only the window keeps (tend's own, not herdr's):
+	// the dock's tab open and its width.
+	Desktop *Desktop `json:"desktop,omitempty"`
+}
+
+// Desktop is the window's part of the file.
+type Desktop struct {
+	// Dock is the dock's tab open ("files", "tasks", …), "" for none.
+	Dock string `json:"dock,omitempty"`
+	// DockWidth is the dock's panel's width in pixels, 0 for its own.
+	DockWidth int `json:"dock_width,omitempty"`
 }
 
 // Remote is one other machine's folded groups.
@@ -81,7 +92,7 @@ var nextTemp atomic.Uint64
 func Store(path string, p Prefs) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("could not keep the folded groups: %w", err)
+		return fmt.Errorf("could not keep the client's preferences: %w", err)
 	}
 	data, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
@@ -89,13 +100,25 @@ func Store(path string, p Prefs) error {
 	}
 	tmp := fmt.Sprintf("%s.tmp-%d-%d", path, os.Getpid(), nextTemp.Add(1))
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return fmt.Errorf("could not keep the folded groups: %w", err)
+		return fmt.Errorf("could not keep the client's preferences: %w", err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
 		_ = os.Remove(tmp)
-		return fmt.Errorf("could not keep the folded groups: %w", err)
+		return fmt.Errorf("could not keep the client's preferences: %w", err)
 	}
 	return nil
+}
+
+// Update changes the file in place: what is in it now is read, change
+// sets its own part, and the whole is written. Each client keeps only its
+// part — the terminal its folds, the window its folds and its dock — so a
+// client writing what it knows must not drop what the other wrote.
+// Two clients updating at the same moment can still lose one's change;
+// the file is a preference, not a record, and the next change writes it.
+func Update(path string, change func(*Prefs)) error {
+	p := Load(path)
+	change(&p)
+	return Store(path, p)
 }
 
 // Folded is a list of groups as the set the clients keep.

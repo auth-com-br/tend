@@ -188,7 +188,7 @@ Window {
         syncModel(spaceModel, s.spaces || [], function (r) { return r.kind + ":" + (r.workspace || 0) + ":" + (r.group || "") }, sidebarRow)
         syncModel(agentModel, s.agents || [], function (r) { return r.kind + ":" + (r.pane || 0) + ":" + (r.tab || 0) }, sidebarRow)
         syncModel(tabModel, s.tabs || [], function (t) { return "t" + t.id }, function (t) {
-            return { tabId: t.id, name: t.name || "", active: t.active === true, tstate: t.state || "" }
+            return { tabId: t.id, name: t.name || "", active: t.active === true, tstate: t.state || "", tagent: t.agent || "" }
         })
         syncModel(paneModel, s.panes || [], function (p) { return "p" + p.pane }, function (p) {
             return { pane: p.pane, cx: p.x, cy: p.y, cols: p.cols, rows: p.rows,
@@ -274,6 +274,7 @@ Window {
                     required property string name
                     required property bool active
                     required property string tstate
+                    required property string tagent
                     height: 30
                     width: tabRow.width + 24
                     radius: 5
@@ -287,6 +288,15 @@ Window {
                             text: theme.stateMark(tabEntry.tstate)
                             color: theme.stateColor(tabEntry.tstate, true)
                             font.pixelSize: 11
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        // The agent the tab runs, by its mark, as the
+                        // agents list draws it.
+                        AgentIcon {
+                            kind: tabEntry.tagent
+                            colour: root.agentTint(tabEntry.tagent)
+                            width: 14
+                            height: 14
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Text {
@@ -348,7 +358,7 @@ Window {
                 delegate: Rectangle {
                     id: dtab
                     required property var modelData
-                    readonly property bool shown: st.doc && st.doc.id === modelData.id
+                    readonly property bool shown: !!st.doc && st.doc.id === modelData.id
                     height: 30
                     width: Math.min(220, dtRow.width + 24)
                     radius: 5
@@ -368,6 +378,14 @@ Window {
                         id: dtRow
                         anchors.centerIn: parent
                         spacing: 6
+                        // The file's kind, the icon the files tab draws;
+                        // a diff is the file it changes.
+                        FileIcon {
+                            name: dtab.modelData.title.replace(/ \(staged\)$/, "")
+                            width: 18
+                            height: 18
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                         Text {
                             id: dtTitle
                             text: dtab.modelData.title
