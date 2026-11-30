@@ -411,19 +411,52 @@ Rectangle {
                     anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    // Which agents run in it, by their marks, up to three.
+                    // Its terminals, one icon each — the agent's mark, or
+                    // a prompt for a shell — up to three, and how many more
+                    // after them.
                     Row {
-                        spacing: 2
+                        id: terms
+                        readonly property var all: card.c && card.c.terminals ? card.c.terminals : []
+                        spacing: 3
                         anchors.verticalCenter: parent.verticalCenter
                         Repeater {
-                            model: card.c && card.c.kinds ? card.c.kinds.slice(0, 3) : []
-                            delegate: AgentIcon {
+                            model: terms.all.slice(0, 3)
+                            delegate: Item {
                                 required property string modelData
-                                kind: modelData
-                                colour: root.agentTint(modelData)
                                 width: 14
                                 height: 14
+                                AgentIcon {
+                                    id: termMark
+                                    anchors.fill: parent
+                                    kind: parent.modelData
+                                    colour: root.agentTint(parent.modelData)
+                                }
+                                // A shell, or an agent with no mark of its
+                                // own: a prompt, or its letter.
+                                Rectangle {
+                                    visible: !termMark.has
+                                    anchors.fill: parent
+                                    radius: 3
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: theme.overlay0
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: parent.parent.modelData === "" ? ">_" : parent.parent.modelData.charAt(0).toUpperCase()
+                                        color: theme.subtext
+                                        font.pixelSize: parent.parent.modelData === "" ? 7 : 9
+                                        font.bold: true
+                                    }
+                                }
                             }
+                        }
+                        Text {
+                            visible: terms.all.length > 3
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "+" + (terms.all.length - 3)
+                            color: theme.subtext
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
                         }
                     }
                     Pip { n: card.c ? card.c.waiting || 0 : 0; tint: theme.red; tip: "need you" }

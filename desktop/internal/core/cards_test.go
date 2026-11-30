@@ -3,6 +3,7 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -45,10 +46,10 @@ func TestTheSidebarCardsSayWhatEachSpaceAndAgentIs(t *testing.T) {
 	if sc.Agents != 2 || sc.Working != 1 || sc.Waiting != 1 {
 		t.Errorf("its agents: %+v", sc)
 	}
-	// Their icons on the card, each agent once; the tab's, the one that
-	// needs the person.
-	if len(sc.Kinds) != 2 || sc.Kinds[0] != "claude" || sc.Kinds[1] != "codex" {
-		t.Errorf("the agents' icons on the space: %v", sc.Kinds)
+	// An icon on the card for each terminal, the agents first, the shell
+	// after; the tab's, the agent that needs the person.
+	if !slices.Equal(sc.Terminals, []string{"claude", "codex", ""}) {
+		t.Errorf("the terminals' icons on the space: %q", sc.Terminals)
 	}
 	if tr := tabRow(snap.Workspaces[0].Tabs[0], info, true); tr.Agent != "codex" || tr.State != "blocked" {
 		t.Errorf("the tab's icon and mark: %+v, want codex's, blocked", tr)

@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -141,12 +140,14 @@ type SpaceCard struct {
 	// Agents are the agents running in it; Working, Waiting and Done how
 	// many are working, waiting for the person, or finished and unseen.
 	Agents int `json:"agents,omitempty"`
-	// Kinds are the agents running in it, each once, in the order of its
-	// tabs: their icons on the space's card.
-	Kinds   []string `json:"kinds,omitempty"`
-	Working int      `json:"working,omitempty"`
-	Waiting int      `json:"waiting,omitempty"`
-	Done    int      `json:"done,omitempty"`
+	// Terminals are its terminals, one entry each, for their icons on the
+	// space's card: the agent running in it (claude, codex…), or "" for a
+	// shell. The agents come first, in the order of its tabs, so that the
+	// three the card has room for are the ones worth seeing.
+	Terminals []string `json:"terminals,omitempty"`
+	Working   int      `json:"working,omitempty"`
+	Waiting   int      `json:"waiting,omitempty"`
+	Done      int      `json:"done,omitempty"`
 }
 
 // AgentCard is an agent in the window's sidebar.
@@ -439,17 +440,17 @@ func cards(spaces, agents []Row, snap *proto.SessionSnapshot, info map[uint64]pr
 		if c.Name == "" {
 			c.Name = "space"
 		}
+		shells := 0
 		for _, t := range w.Tabs {
 			for _, id := range t.Panes {
 				where[id] = place{w, t}
 				p := info[id]
 				if p.Agent == "" || !p.Running {
+					shells++
 					continue
 				}
 				c.Agents++
-				if !slices.Contains(c.Kinds, p.Agent) {
-					c.Kinds = append(c.Kinds, p.Agent)
-				}
+				c.Terminals = append(c.Terminals, p.Agent)
 				switch sidebar.DisplayState(p) {
 				case "working":
 					c.Working++
@@ -459,6 +460,9 @@ func cards(spaces, agents []Row, snap *proto.SessionSnapshot, info map[uint64]pr
 					c.Done++
 				}
 			}
+		}
+		for range shells {
+			c.Terminals = append(c.Terminals, "")
 		}
 		tally[w.ID] = c
 	}
