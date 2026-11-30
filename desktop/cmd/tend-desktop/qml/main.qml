@@ -283,13 +283,6 @@ Window {
                         id: tabRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Text {
-                            visible: tabEntry.tstate !== ""
-                            text: theme.stateMark(tabEntry.tstate)
-                            color: theme.stateColor(tabEntry.tstate, true)
-                            font.pixelSize: 11
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
                         // The agent the tab runs, by its mark, as the
                         // agents list draws it.
                         AgentIcon {
@@ -303,6 +296,15 @@ Window {
                             text: tabEntry.name
                             color: tabEntry.active ? theme.text : theme.subtext
                             font.pixelSize: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        // How its agent is, after the name: the icon before
+                        // it says which agent, this says how it is doing.
+                        Text {
+                            visible: tabEntry.tstate !== ""
+                            text: theme.stateMark(tabEntry.tstate)
+                            color: theme.stateColor(tabEntry.tstate, true)
+                            font.pixelSize: 11
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Text {
