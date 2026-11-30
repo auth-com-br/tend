@@ -3,7 +3,7 @@
 What changed in each release of tend, newest first. The same text is each
 release's notes on GitHub and what "what's new" shows inside tend.
 
-## Unreleased
+## v0.20.0 — 2026-11-30
 
 #### New
 - **Servers in the window.** The machines tend works on, in a screen of their own (Ctrl+Shift+M, or the button atop the sidebar): add one by its ssh target, rename it, turn it off, forget it — the same list as `tend machine`. Each is checked as the screen opens, with what is running there (spaces, agents working, agents waiting for you) or why it cannot be reached. Choosing one opens it in a window of its own, named after it. With servers saved, the window asks where to work as it opens; "open this computer next time without asking" (or `[desktop] servers_at_start = "here"`) stops it asking. A window on another machine logs in with an ssh key; the files, issues, errors and tickets of its dock are not there yet.
@@ -12,6 +12,7 @@ release's notes on GitHub and what "what's new" shows inside tend.
 - **The dock opens as you left it.** The tab open on the right (files, tasks, issues…) and the width you dragged it to are there when the window opens again on the session.
 - **Folded groups stay folded.** A group folded shut in the sidebar is shut the next time tend or the window opens on that session, as herdr keeps it: in a file of the client's (`client-shell/` in the state directory), shared by the terminal and the window — a fold is what you are looking at, never sent to the server.
 - **Choose a group's folder.** "set folder" on a group, and the files tab's "change folder", have a **Choose…** button beside the line: the desktop's own folder chooser, opening in the folder already set. The .deb now depends on `qml6-module-qtquick-dialogs`.
+- **WhatsApp says when a group would refuse.** A reply an agent proposes to a group where only the admins send (and your number is not one), or to a group that is gone or you left, is refused as it is proposed, saying why — rather than approved and then refused by WhatsApp with "error 420". Agents can ask about a group (`groups.info`: who may send, how many members). A send WhatsApp still refuses with 420 says what it most often means.
 
 ## v0.19.0 — 2026-11-28
 
