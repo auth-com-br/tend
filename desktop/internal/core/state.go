@@ -445,6 +445,13 @@ func cards(spaces, agents []Row, snap *proto.SessionSnapshot, info map[uint64]pr
 			for _, id := range t.Panes {
 				where[id] = place{w, t}
 				p := info[id]
+				if p.Agent == "" && p.Title == tuiFilesTitle && len(t.Panes) > 1 {
+					// The TUI's files panel, which the window does not draw
+					// (tuipanel.go): not a terminal of the space's. Counted,
+					// it was a shell's icon on every space the TUI had
+					// shown its files in, beside a lone agent.
+					continue
+				}
 				if p.Agent == "" || !p.Running {
 					shells++
 					continue

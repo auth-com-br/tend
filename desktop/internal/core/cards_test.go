@@ -22,13 +22,15 @@ func TestTheSidebarCardsSayWhatEachSpaceAndAgentIs(t *testing.T) {
 	snap := &proto.SessionSnapshot{
 		Workspaces: []proto.WorkspaceInfo{{
 			ID: 1, Dir: filepath.Join(home, "src", "shop"), Branch: "main", Ahead: 2, Behind: 1,
-			Tabs: []proto.TabInfo{{ID: 10, Name: "fix", Panes: []uint64{100, 101, 102}}},
+			Tabs: []proto.TabInfo{{ID: 10, Name: "fix", Panes: []uint64{100, 101, 102, 103}}},
 		}},
 		Panes: []proto.PaneInfo{
 			{ID: 100, Agent: "claude", Running: true, State: "working", Title: "✳ Fixing the checkout",
 				Usage: &proto.PaneUsage{Cost: 0.42, CostKnown: true}},
 			{ID: 101, Agent: "codex", Running: true, State: "blocked", Title: "akira@host:~/src/shop"},
 			{ID: 102},
+			// The TUI's files panel, docked in the tab: not a terminal.
+			{ID: 103, Title: "files", Running: true},
 		},
 	}
 	info := map[uint64]proto.PaneInfo{}
@@ -47,7 +49,8 @@ func TestTheSidebarCardsSayWhatEachSpaceAndAgentIs(t *testing.T) {
 		t.Errorf("its agents: %+v", sc)
 	}
 	// An icon on the card for each terminal, the agents first, the shell
-	// after; the tab's, the agent that needs the person.
+	// after, the TUI's files panel not one; the tab's, the agent that
+	// needs the person.
 	if !slices.Equal(sc.Terminals, []string{"claude", "codex", ""}) {
 		t.Errorf("the terminals' icons on the space: %q", sc.Terminals)
 	}
