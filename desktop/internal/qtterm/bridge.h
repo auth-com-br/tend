@@ -36,6 +36,11 @@ public:
 	void sendBrowserCommand(const QString &action, const QString &url, bool on) { emit browserCommand(action, url, on); }
 
 	Q_INVOKABLE void call(const QString &method, const QVariantMap &args = QVariantMap());
+	// ask is call for what needs its answer at once — a file's text for the
+	// editor, whether it was saved — as the JSON Go returns. Go answers it
+	// on the main thread, so it is for quick things only: a file read or
+	// written, never the server.
+	Q_INVOKABLE QString ask(const QString &method, const QVariantMap &args = QVariantMap());
 
 signals:
 	void stateChanged();

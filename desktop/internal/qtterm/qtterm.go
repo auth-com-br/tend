@@ -8,6 +8,7 @@ package qtterm
 
 //go:generate sh -c "$(pkg-config --variable=libexecdir Qt6Core)/moc terminalitem.h -o terminalitem.moc"
 //go:generate sh -c "$(pkg-config --variable=libexecdir Qt6Core)/moc bridge.h -o bridge.moc"
+//go:generate sh -c "$(pkg-config --variable=libexecdir Qt6Core)/moc highlighter.h -o highlighter.moc"
 
 /*
 #cgo CXXFLAGS: -std=c++17 -fPIC
@@ -22,6 +23,7 @@ import (
 	"unsafe"
 
 	"github.com/auth-com-br/tend/desktop/internal/core"
+	"github.com/auth-com-br/tend/internal/explorer"
 )
 
 // Handlers are what the items report, set once before the QML is loaded.
@@ -36,6 +38,9 @@ var Handlers struct {
 	// Mouse is the mouse over a pane, in its cells: kind and mods as
 	// ui.MouseKind and ui.MouseMod, button as xterm numbers them.
 	Mouse func(pane uint64, kind, button, x, y, mods int)
+	// Ask is Bridge.ask: an action whose answer QML waits for, as JSON.
+	// It runs on the main thread, so only what is quick: no server.
+	Ask func(method string, args []byte) string
 	// Paste is the clipboard pasted into a pane (ctrl+shift+v).
 	Paste func(pane uint64, text string)
 }
@@ -45,6 +50,7 @@ var Handlers struct {
 func Register() {
 	C.tend_term_register()
 	C.tend_bridge_register()
+	C.tend_highlighter_register()
 }
 
 // SetState gives QML the window's state, as JSON. Main thread only.
@@ -121,6 +127,16 @@ func goBridgeCall(method *C.char, mlen C.int, args *C.char, alen C.int) {
 	}
 }
 
+//export goBridgeAsk
+func goBridgeAsk(method *C.char, mlen C.int, args *C.char, alen C.int) *C.char {
+	answer := `{"error":"nothing answers this"}`
+	if Handlers.Ask != nil {
+		answer = Handlers.Ask(C.GoStringN(method, mlen), C.GoBytes(unsafe.Pointer(args), alen))
+	}
+	// Freed by the bridge once it has its copy.
+	return C.CString(answer)
+}
+
 //export goTermMouse
 func goTermMouse(pane C.int64_t, kind, button, x, y, mods C.int) {
 	if Handlers.Mouse != nil {
@@ -152,3 +168,35 @@ func goTermResize(pane C.int64_t, cols, rows C.int) {
 
 // cellSize is C's TendCell size, for the test that holds it to core.Cell's.
 var cellSize = int(unsafe.Sizeof(C.TendCell{}))
+
+//export goHighlightLine
+func goHighlightLine(path *C.char, plen C.int, line *C.char, llen C.int, state C.int, out *C.int, max C.int, next *C.int) C.int {
+	toks, st := explorer.HighlightLine(C.GoStringN(path, plen), C.GoStringN(line, llen), int(state))
+	*next = C.int(st)
+	pairs := unsafe.Slice(out, int(max)*2)
+	n := 0
+	for _, t := range toks {
+		if n >= int(max) {
+			break
+		}
+		// Qt counts a line in UTF-16 units: a character past the BMP (an
+		// emoji) is two of them, and one counted as one would colour every
+		// token after it a place too early.
+		pairs[2*n] = C.int(utf16Len(t.Text))
+		pairs[2*n+1] = C.int(t.Kind)
+		n++
+	}
+	return C.int(n)
+}
+
+func utf16Len(s string) int {
+	n := 0
+	for _, r := range s {
+		if r >= 0x10000 {
+			n += 2
+		} else {
+			n++
+		}
+	}
+	return n
+}

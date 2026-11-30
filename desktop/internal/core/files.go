@@ -466,6 +466,17 @@ type Doc struct {
 	Source    string        `json:"source,omitempty"`
 	Line      int           `json:"line,omitempty"`
 	Truncated bool          `json:"truncated,omitempty"`
+	// Editable is a file edited in its tab (editor.go) rather than shown:
+	// its text is the editor's, read through Bridge.ask, so Lines are not
+	// sent. Dirty is the editor's text not saved; Disk the file "changed"
+	// or "deleted" on disk since it was read, DiskRev counting those, and
+	// LineRev a line asked for again.
+	Editable bool     `json:"editable,omitempty"`
+	Dirty    bool     `json:"dirty,omitempty"`
+	Disk     string   `json:"disk,omitempty"`
+	DiskRev  int      `json:"diskRev,omitempty"`
+	LineRev  int      `json:"lineRev,omitempty"`
+	edit     *editing `json:"-"`
 	// A diff: its repository and file, and its rows side by side.
 	Repo   string    `json:"repo,omitempty"`
 	Staged bool      `json:"staged,omitempty"`
@@ -509,11 +520,30 @@ const maxTokenLines = 4000
 
 // OpenFile shows a file in a document tab, at a line when one is given.
 func (s *Session) OpenFile(path string, line int) error {
+	s.mu.Lock()
+	open := s.openEditorLocked(path, line)
+	s.mu.Unlock()
+	if open {
+		s.stateChanged()
+		return nil
+	}
 	prev, err := explorer.ReadPreview(path)
 	if err != nil {
 		return err
 	}
 	d := Doc{Kind: "file", Title: filepath.Base(path), Path: path, Line: line, Truncated: prev.Truncated}
+	if (prev.Kind == explorer.PreviewText || prev.Kind == explorer.PreviewMarkdown) && editableText(prev.Source, prev.Truncated) {
+		// Edited in its tab: the editor reads the text itself. A
+		// markdown file keeps its source for the rendered view the
+		// editor can show beside it.
+		d.Editable, d.View = true, "text"
+		if prev.Kind == explorer.PreviewMarkdown {
+			d.View, d.Source = "markdown", prev.Source
+		}
+		s.addDoc(d)
+		s.watchEditors()
+		return nil
+	}
 	switch prev.Kind {
 	case explorer.PreviewMarkdown:
 		d.View, d.Source = "markdown", prev.Source
@@ -665,4 +695,7 @@ type DocTab struct {
 	Kind      string `json:"kind"`
 	Title     string `json:"title"`
 	Workspace uint64 `json:"workspace"`
+	// Dirty is an editor's text not saved: a dot on the tab, and closing
+	// it asks first.
+	Dirty bool `json:"dirty,omitempty"`
 }

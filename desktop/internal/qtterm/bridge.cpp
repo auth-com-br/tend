@@ -1,5 +1,7 @@
 #include "bridge.h"
 
+#include <cstdlib>
+
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QJsonDocument>
@@ -34,6 +36,15 @@ void TendBridge::call(const QString &method, const QVariantMap &args) {
 	QByteArray m = method.toUtf8();
 	QByteArray a = QJsonDocument::fromVariant(args).toJson(QJsonDocument::Compact);
 	goBridgeCall(m.data(), int(m.size()), a.data(), int(a.size()));
+}
+
+QString TendBridge::ask(const QString &method, const QVariantMap &args) {
+	QByteArray m = method.toUtf8();
+	QByteArray a = QJsonDocument::fromVariant(args).toJson(QJsonDocument::Compact);
+	char *answer = goBridgeAsk(m.data(), int(m.size()), a.data(), int(a.size()));
+	QString out = QString::fromUtf8(answer);
+	free(answer);
+	return out;
 }
 
 extern "C" void tend_bridge_register(void) {

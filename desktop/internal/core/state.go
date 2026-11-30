@@ -84,6 +84,8 @@ type State struct {
 	// view, whole; nil while the terminals are.
 	Docs []DocTab `json:"docs,omitempty"`
 	Doc  *Doc     `json:"doc,omitempty"`
+	// Editors are the file editors open in every space (editor.go).
+	Editors []EditorTab `json:"editors,omitempty"`
 }
 
 // MenuState is a menu as QML draws it.
@@ -283,13 +285,14 @@ func (s *Session) State() State {
 	st.Dock = s.dockStateLocked()
 	for _, d := range s.docs.list {
 		if d.Workspace == s.workspace {
-			st.Docs = append(st.Docs, DocTab{ID: d.ID, Kind: d.Kind, Title: d.Title, Workspace: d.Workspace})
+			st.Docs = append(st.Docs, DocTab{ID: d.ID, Kind: d.Kind, Title: d.Title, Workspace: d.Workspace, Dirty: d.Dirty})
 			if d.ID == s.docs.active {
 				doc := d
 				st.Doc = &doc
 			}
 		}
 	}
+	st.Editors = s.editorsLocked()
 	if s.panel == "settings" {
 		st.Settings = s.settingsStateLocked()
 	}

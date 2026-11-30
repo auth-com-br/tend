@@ -54,6 +54,8 @@ type Session struct {
 	// prefsPath, the terminal's file for the same session.
 	folded    map[string]bool
 	prefsPath string
+	// editWatch starts the look at files open in editors once.
+	editWatch sync.Once
 	grouped   bool
 	company   uint64
 

@@ -47,6 +47,10 @@ void tend_bridge_set_state(const char *json, int len);
 void tend_bridge_set_status(const char *text, int len);
 void tend_bridge_set_start_url(const char *url, int len);
 
+// tend_highlighter_register makes the file editor's highlighter known to
+// QML as Tend.CodeHighlighter 1.0 (highlighter.h).
+void tend_highlighter_register(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -360,7 +360,7 @@ Window {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                         onClicked: (mouse) => {
-                            if (mouse.button === Qt.MiddleButton) Bridge.call("doc.close", { index: dtab.modelData.id })
+                            if (mouse.button === Qt.MiddleButton) root.closeDoc(dtab.modelData.id)
                             else { root.showBrowser(0); Bridge.call("doc.show", { index: dtab.modelData.id }) }
                         }
                     }
@@ -380,12 +380,14 @@ Window {
                             font.pixelSize: 14
                             anchors.verticalCenter: parent.verticalCenter
                         }
+                        // A dot while an editor's changes are not saved,
+                        // the × over it on hover, as editors show it.
                         Text {
-                            text: "×"
-                            color: dtClose.containsMouse ? theme.red : theme.overlay0
-                            font.pixelSize: 13
+                            text: dtab.modelData.dirty && !dtClose.containsMouse ? "●" : "×"
+                            color: dtClose.containsMouse ? theme.red : (dtab.modelData.dirty ? theme.yellow : theme.overlay0)
+                            font.pixelSize: dtab.modelData.dirty && !dtClose.containsMouse ? 10 : 13
                             anchors.verticalCenter: parent.verticalCenter
-                            MouseArea { id: dtClose; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; onClicked: Bridge.call("doc.close", { index: dtab.modelData.id }) }
+                            MouseArea { id: dtClose; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; onClicked: root.closeDoc(dtab.modelData.id) }
                         }
                     }
                 }
@@ -816,9 +818,157 @@ Window {
 
     Loader {
         anchors.fill: paneArea
-        active: !!st.doc && root.activeBrowser === 0
+        active: !!st.doc && !st.doc.editable && root.activeBrowser === 0
         source: "DocView.qml"
         z: 2
+    }
+
+    // ---- file editors -------------------------------------------------------
+    //
+    // One Editor for each file open to edit, in every space, kept while its
+    // tab is open and shown when it is chosen: its text, undo and place in
+    // the file are the window's own (core/editor.go). Kept in a ListModel
+    // updated in place, as the browser tabs are: a model remade from each
+    // state would remake every editor, and what was typed in it with it.
+    ListModel { id: editorModel }
+    function syncEditors() {
+        var want = st.editors || [], ids = {}
+        for (var i = 0; i < want.length; i++) ids[want[i].id] = want[i]
+        for (var j = editorModel.count - 1; j >= 0; j--)
+            if (!ids[editorModel.get(j).eid]) editorModel.remove(j)
+        for (var k = 0; k < want.length; k++) {
+            var e = want[k], at = -1
+            for (var m = 0; m < editorModel.count; m++) if (editorModel.get(m).eid === e.id) at = m
+            var row = { eid: e.id, path: e.path, diskRev: e.diskRev || 0, disk: e.disk || "", line: e.line || 0, lineRev: e.lineRev || 0 }
+            if (at < 0) editorModel.append(row)
+            else for (var key in row) if (editorModel.get(at)[key] !== row[key]) editorModel.setProperty(at, key, row[key])
+        }
+    }
+    onStChanged: syncEditors()
+    function editorFor(id) {
+        for (var i = 0; i < editorRepeater.count; i++) {
+            var it = editorRepeater.itemAt(i)
+            if (it && it.eid === id) return it
+        }
+        return null
+    }
+    Item {
+        id: editorLayer
+        anchors.fill: paneArea
+        z: 2
+        visible: !!st.doc && !!st.doc.editable && root.activeBrowser === 0
+        Repeater {
+            id: editorRepeater
+            model: editorModel
+            delegate: Editor {
+                anchors.fill: parent
+                visible: editorLayer.visible && st.doc.id === eid
+            }
+        }
+    }
+
+    // Closing what has unsaved changes asks first: a tab (closeDoc), or the
+    // window with any editor unsaved.
+    property int closingDoc: 0
+    property bool closingWindow: false
+    property bool closeAnyway: false
+    function closeDoc(id) {
+        var ed = editorFor(id)
+        if (ed && ed.modified) { closingDoc = id; return }
+        Bridge.call("doc.close", { index: id })
+    }
+    function unsavedEditors() {
+        var out = []
+        for (var i = 0; i < editorRepeater.count; i++) {
+            var it = editorRepeater.itemAt(i)
+            if (it && it.modified) out.push(it)
+        }
+        return out
+    }
+    onClosing: (close) => {
+        if (closeAnyway || unsavedEditors().length === 0) return
+        close.accepted = false
+        closingWindow = true
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: root.closingDoc !== 0 || root.closingWindow
+        z: 220
+        color: Qt.rgba(0, 0, 0, 0.45)
+        MouseArea { anchors.fill: parent; onPressed: { root.closingDoc = 0; root.closingWindow = false } }
+        Rectangle {
+            anchors.centerIn: parent
+            width: 460
+            height: 132
+            radius: 10
+            color: theme.mantle
+            border.color: theme.surface1
+            MouseArea { anchors.fill: parent }
+            readonly property var ed: root.closingDoc !== 0 ? root.editorFor(root.closingDoc) : null
+            readonly property int count: root.closingWindow ? root.unsavedEditors().length : 1
+            Text {
+                x: 18
+                y: 16
+                width: parent.width - 36
+                text: root.closingWindow
+                    ? (parent.count === 1 ? "A file has changes not saved." : parent.count + " files have changes not saved.")
+                    : "Save the changes to " + (parent.ed ? parent.ed.path.split("/").pop() : "") + "?"
+                color: theme.text
+                font.pixelSize: 15
+                font.bold: true
+                elide: Text.ElideMiddle
+            }
+            Text {
+                x: 18
+                y: 44
+                text: "Closing without saving loses them."
+                color: theme.subtext
+                font.pixelSize: 12
+            }
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 16
+                spacing: 8
+                DialogButton { label: "Cancel"; onClicked: { root.closingDoc = 0; root.closingWindow = false } }
+                DialogButton {
+                    label: "Don't save"
+                    onClicked: {
+                        if (root.closingWindow) { root.closeAnyway = true; root.closingWindow = false; root.close() }
+                        else { Bridge.call("doc.close", { index: root.closingDoc }); root.closingDoc = 0 }
+                    }
+                }
+                DialogButton {
+                    label: root.closingWindow ? "Save all" : "Save"
+                    primary: true
+                    onClicked: {
+                        if (root.closingWindow) {
+                            var all = root.unsavedEditors(), ok = true
+                            for (var i = 0; i < all.length; i++) ok = all[i].save(false) && ok
+                            root.closingWindow = false
+                            if (ok) { root.closeAnyway = true; root.close() }
+                        } else {
+                            var id = root.closingDoc
+                            root.closingDoc = 0
+                            var ed = root.editorFor(id)
+                            if (ed && ed.save(false)) Bridge.call("doc.close", { index: id })
+                        }
+                    }
+                }
+            }
+        }
+    }
+    component DialogButton: Rectangle {
+        property string label
+        property bool primary: false
+        signal clicked
+        width: dbl.implicitWidth + 24
+        height: 30
+        radius: 6
+        color: primary ? (dba.containsMouse ? Qt.lighter(theme.accent, 1.1) : theme.accent) : (dba.containsMouse ? theme.surface1 : theme.surface0)
+        Text { id: dbl; anchors.centerIn: parent; text: parent.label; color: parent.primary ? theme.base : theme.text; font.pixelSize: 13 }
+        MouseArea { id: dba; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: parent.clicked() }
     }
 
     Item {

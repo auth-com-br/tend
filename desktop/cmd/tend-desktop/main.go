@@ -179,6 +179,13 @@ func main() {
 	sess.Copied = func(text string) {
 		mainthread.Start(func() { qtterm.SetClipboard(text) })
 	}
+	// The file editor's questions (core/editor.go): its file's text, and
+	// whether a save went through. Answered here, on the main thread: a
+	// file read or written, nothing that waits on the server.
+	qtterm.Handlers.Ask = func(method string, args []byte) string {
+		logf("ask %s", method)
+		return sess.AskDoc(method, args)
+	}
 	qtterm.Handlers.Call = func(method string, args []byte) {
 		logf("call %s %s", method, args)
 		background(func() error { return dispatch(sess, method, args) })
@@ -472,6 +479,20 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return sess.Tickets(t)
 	case "doc.show":
 		sess.ShowDoc(a.Index)
+		return nil
+	case "doc.dirty", "doc.keep":
+		var d struct {
+			ID    int  `json:"id"`
+			Dirty bool `json:"dirty"`
+		}
+		if err := json.Unmarshal(raw, &d); err != nil {
+			return err
+		}
+		if method == "doc.keep" {
+			sess.KeepMine(d.ID)
+		} else {
+			sess.SetDocDirty(d.ID, d.Dirty)
+		}
 		return nil
 	case "doc.close":
 		sess.CloseDoc(a.Index)

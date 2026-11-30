@@ -406,6 +406,27 @@ shell's kill-to-end-of-line in every pane.
   messages as the tab draws them (`WAMessage.qml`, shared), its agents'
   proposed replies above, and a box to write in whose message is sent only
   once confirmed. The tab stays, for a glance.
+- **The file editor** (`core/editor.go`, `Editor.qml`,
+  `qtterm/highlighter.cpp`): a file opened from the files tab is edited in
+  its tab, asked for by the owner (November 2026) instead of an editor in a
+  terminal. Qt's own TextEdit — its cursor, selection, undo, input methods —
+  coloured as it is typed by a QSyntaxHighlighter that asks Go's
+  highlighter (`explorer.HighlightLine`) for each line, so the editor, the
+  read-only view and the TUI's preview colour from one lexer. The text is
+  the window's: one Editor per file open, in every space, kept in a
+  ListModel updated in place so a state update does not remake them; Go
+  reads and writes the file only when asked, through `Bridge.ask`, a call
+  answered at once on the main thread (a file read or written, never the
+  server). Saving writes beside the file and renames over it, through a
+  link, keeping the mode and \r\n line ends, and is saved from the
+  document's raw text (TextEdit's text turns non-breaking spaces into
+  spaces). The files open are looked at every second: a file changed on
+  disk is taken in at once when nothing is unsaved, asked about when
+  something is, and a save over it asks before overwriting. A file opened
+  twice is one tab; a tab or window closed with changes not saved asks.
+  Ctrl+S saves, Ctrl+F finds, Ctrl+H replaces; markdown has a rendered
+  preview. Not edited: a file cut short to be shown (over 2 MB), and one
+  not in UTF-8 — they are shown read-only as before.
 - **Servers** (`core/servers.go`, `panels/Servers.qml`; the button with two
   racks atop the sidebar, the palette, Ctrl+Shift+M): the machines tend works
   on, asked for by the owner (November 2026). The list is `tend machine`'s

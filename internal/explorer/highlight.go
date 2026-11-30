@@ -299,3 +299,36 @@ func (l *lang) markdownLine(line string, st hlState) ([]Token, hlState) {
 	}
 	return []Token{{line, TokenPlain}}, st
 }
+
+// HighlightLine is Highlight one line at a time, for an editor that colours
+// a line again as it is typed (the desktop's, through Qt's
+// QSyntaxHighlighter): state is what the line before left, as the number
+// lineState gives, 0 at the top of the file; next is what this line leaves.
+func HighlightLine(path, line string, state int) (toks []Token, next int) {
+	toks, st := langFor(path).tokens(line, stateOf(state))
+	return toks, lineState(st)
+}
+
+// lineState packs what carries to the next line into a number, which is
+// what Qt keeps for each line.
+func lineState(st hlState) int {
+	n := 0
+	if st.inBlock {
+		n |= 1
+	}
+	if st.inRaw {
+		n |= 2
+	}
+	if st.inFence {
+		n |= 4
+	}
+	return n
+}
+
+func stateOf(n int) hlState {
+	if n < 0 {
+		// Qt's "no state yet", the top of the file.
+		n = 0
+	}
+	return hlState{inBlock: n&1 != 0, inRaw: n&2 != 0, inFence: n&4 != 0}
+}

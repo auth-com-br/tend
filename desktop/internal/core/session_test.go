@@ -557,9 +557,11 @@ func TestTheFilesTabIsTheFilesPanel(t *testing.T) {
 	if err := s.OpenFile(filepath.Join(repo, "main.go"), 3); err != nil {
 		t.Fatal(err)
 	}
+	// Opened to edit, at the line asked for: its text is the editor's,
+	// read through DocText, and coloured there (editor_test.go).
 	doc = s.State().Doc
-	if doc.View != "text" || len(doc.Lines) != 4 || doc.Lines[0][0].K == 0 {
-		t.Errorf("main.go opened as %s with %d lines, first token %+v", doc.View, len(doc.Lines), doc.Lines[0])
+	if doc.View != "text" || !doc.Editable || doc.Line != 3 {
+		t.Errorf("main.go opened as %s, editable %v, at line %d", doc.View, doc.Editable, doc.Line)
 	}
 
 	// History lists the commit just made, and shows it as a diff.
