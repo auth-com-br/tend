@@ -13,29 +13,18 @@ Item {
     property bool composing: false
     property bool commenting: false
     property string asking: ""   // close, merge: the question a button asked
-    // A filter's icon and what it lists, by the name Go gives it
-    // (internal/github: Filter and PRFilterName).
-    function filterIcon(f) {
+    // A filter's name, by the name Go gives it (internal/github: Filter and
+    // PRFilterName), short enough for four to share the dock's width.
+    function filterLabel(f) {
         switch (f) {
-        case "open": return v.pullRequests ? "pr" : "issue"
-        case "assigned to me": case "mine": return "person"
-        case "created by me": return "pencil"
-        case "needs my review": return "eye"
-        case "closed": return "closed"
+        case "open": return "Open"
+        case "assigned to me": return "Assigned"
+        case "mine": return "Mine"
+        case "created by me": return "By me"
+        case "needs my review": return "To review"
+        case "closed": return "Closed"
         }
-        return ""
-    }
-    function filterTip(f) {
-        var what = v.pullRequests ? "pull requests" : "issues"
-        switch (f) {
-        case "open": return "The open " + what
-        case "assigned to me": return "Open issues assigned to you"
-        case "mine": return "Open pull requests you opened"
-        case "created by me": return "Open issues you opened"
-        case "needs my review": return "Open pull requests waiting for your review"
-        case "closed": return "The closed " + what
-        }
-        return ""
+        return f
     }
     function call(args) { Bridge.call("issues", args) }
     function checks(p) {
@@ -59,60 +48,63 @@ Item {
         id: head
         width: parent.width
         spacing: 8
-        Row {
+        // The title, the repository and how many; at the right, the two
+        // actions — read again, file a new one — apart from the choices
+        // below, which say what is listed.
+        Item {
             width: parent.width
-            spacing: 6
+            height: 26
             Text {
+                id: headTitle
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
                 text: issues.v.pullRequests ? "Pull requests" : "Issues"
                 color: theme.text
                 font.pixelSize: 16
                 font.bold: true
             }
             Text {
+                anchors.left: headTitle.right
+                anchors.leftMargin: 8
+                anchors.right: headActions.left
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 text: (issues.v.repo || "") + (issues.v.total ? " · " + issues.v.total : "") + (issues.v.busy || issues.v.reading ? " · asking…" : "")
                 color: theme.subtext
                 font.pixelSize: 12
-                elide: Text.ElideRight
-                width: parent.width - 220
+                elide: Text.ElideMiddle
             }
-        }
-        Row {
-            visible: !issues.detail
-            spacing: 4
-            DockChip {
-                label: "issues"; icon: "issue"; tip: "List the repository's issues"
-                chosen: !issues.v.pullRequests; onClicked: issues.call({ do: "mode", pullRequests: false })
-            }
-            DockChip {
-                label: "pull requests"; icon: "pr"; tip: "List the repository's pull requests"
-                chosen: !!issues.v.pullRequests; onClicked: issues.call({ do: "mode", pullRequests: true })
-            }
-            DockChip { icon: "refresh"; tip: "Read the list again from the forge"; onClicked: issues.call({ do: "refresh" }) }
-            DockChip {
-                visible: !issues.v.pullRequests
-                label: issues.composing ? "cancel" : "new"
-                icon: issues.composing ? "cancel" : "plus"
-                tip: issues.composing ? "Drop the new issue" : "File a new issue in this repository"
-                onClicked: issues.composing = !issues.composing
-            }
-        }
-        Flow {
-            visible: !issues.detail
-            width: parent.width
-            spacing: 4
-            Repeater {
-                model: issues.v.filters || []
-                delegate: DockChip {
-                    required property var modelData
-                    required property int index
-                    label: modelData
-                    icon: issues.filterIcon(modelData)
-                    tip: issues.filterTip(modelData)
-                    chosen: issues.v.filter === index
-                    onClicked: issues.call({ do: "filter", filter: index })
+            Row {
+                id: headActions
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                DockChip { visible: !issues.detail; icon: "refresh"; tip: "Read the list again from the forge"; onClicked: issues.call({ do: "refresh" }) }
+                DockChip {
+                    visible: !issues.detail && !issues.v.pullRequests
+                    label: issues.composing ? "cancel" : "new"
+                    named: true
+                    primary: !issues.composing
+                    icon: issues.composing ? "cancel" : "plus"
+                    tip: issues.composing ? "Drop the new issue" : "File a new issue in this repository"
+                    onClicked: issues.composing = !issues.composing
                 }
             }
+        }
+        // What is listed: issues or pull requests, then which of them — in
+        // words, each a choice of its own.
+        DockSegments {
+            visible: !issues.detail
+            options: [{ id: false, label: "Issues" }, { id: true, label: "Pull requests" }]
+            current: !!issues.v.pullRequests
+            onPicked: (id) => issues.call({ do: "mode", pullRequests: id })
+        }
+        DockSegments {
+            visible: !issues.detail && (issues.v.filters || []).length > 0
+            height: 26
+            options: (issues.v.filters || []).map(function (f, i) { return { id: i, label: issues.filterLabel(f) } })
+            current: issues.v.filter
+            onPicked: (id) => issues.call({ do: "filter", filter: id })
         }
         // A folder of several repositories: all, or one.
         Flow {
@@ -154,7 +146,7 @@ Item {
             id: search
             visible: !issues.detail
             width: parent.width
-            hint: "search: label:bug author:ana crash"
+            hint: "search — label:bug author:ana crash"
             onTextChanged: searchLater.restart()
             onAccepted: { searchLater.stop(); issues.call({ do: "search", query: search.text }) }
         }

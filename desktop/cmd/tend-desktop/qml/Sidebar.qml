@@ -310,20 +310,25 @@ Rectangle {
         return n
     }
 
-    // The edge, dragged to make the sidebar wider or narrower.
+    // The edge, dragged to make the sidebar wider or narrower: the inner
+    // one, which is the left with the sidebar on the right.
     Rectangle {
-        anchors.right: parent.right
+        anchors.left: st.sidebarRight ? parent.left : undefined
+        anchors.right: st.sidebarRight ? undefined : parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 1
         color: theme.crust
     }
     MouseArea {
-        anchors.right: parent.right
+        anchors.left: st.sidebarRight ? parent.left : undefined
+        anchors.leftMargin: -3
+        anchors.right: st.sidebarRight ? undefined : parent.right
         anchors.rightMargin: -3
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 6
+        z: 10
         cursorShape: Qt.SplitHCursor
         property real startX: 0
         property real startWidth: 0
@@ -331,7 +336,8 @@ Rectangle {
         onPositionChanged: (m) => {
             if (!pressed) return
             var x = mapToItem(root.contentItem, m.x, 0).x
-            bar.wanted = Math.max(220, Math.min(460, startWidth + x - startX))
+            var moved = st.sidebarRight ? startX - x : x - startX
+            bar.wanted = Math.max(220, Math.min(460, startWidth + moved))
         }
     }
 

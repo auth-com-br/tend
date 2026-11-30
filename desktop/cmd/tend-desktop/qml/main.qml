@@ -197,7 +197,10 @@ Window {
         syncModel(paneModel, s.panes || [], function (p) { return "p" + p.pane }, function (p) {
             return { pane: p.pane, cx: p.x, cy: p.y, cols: p.cols, rows: p.rows,
                           title: p.title || "", agent: p.agent || "", pstate: p.state || "", focused: p.focused === true,
-                     scroll: p.scroll || 0, history: p.history || 0 }
+                     scroll: p.scroll || 0, history: p.history || 0,
+                     // A list in a ListModel's role becomes a model of its
+                     // own; the images go as text, read by the delegate.
+                     images: JSON.stringify(p.images || []) }
         })
     }
 
@@ -224,7 +227,10 @@ Window {
         width: st.pinned ? 0 : wanted
         anchors.top: parent.top
         anchors.bottom: statusBar.top
-        anchors.left: parent.left
+        // [ui] sidebar_side = "right", as the TUI puts it: the sidebar at
+        // the window's right edge, the dock inside it.
+        anchors.left: st.sidebarRight ? undefined : parent.left
+        anchors.right: st.sidebarRight ? parent.right : undefined
     }
 
     // A space's colour, from its name: the same space is the same colour
@@ -252,10 +258,11 @@ Window {
 
     Rectangle {
         id: tabBar
-        anchors.left: sidebar.right
+        anchors.left: st.sidebarRight ? parent.left : sidebar.right
         // Its own title bar spans to the window's corner, where its buttons
-        // are; the dock starts under it.
-        anchors.right: root.ownBar ? parent.right : dockSide.left
+        // are; the dock starts under it. With the sidebar on the right it
+        // ends at the sidebar.
+        anchors.right: st.sidebarRight ? sidebar.left : (root.ownBar ? parent.right : dockSide.left)
         anchors.top: parent.top
         height: 38
         color: theme.mantle
@@ -612,7 +619,7 @@ Window {
     Item {
         id: paneArea
         visible: root.activeBrowser === 0
-        anchors.left: sidebar.right
+        anchors.left: st.sidebarRight ? parent.left : sidebar.right
         anchors.right: dockSide.left
         anchors.top: tabBar.bottom
         anchors.bottom: statusBar.top
@@ -651,6 +658,7 @@ Window {
                 required property bool focused
                 required property int scroll
                 required property int history
+                required property string images
                 // The server's rectangles tile the area exactly; each pane
                 // keeps a pixel of it as its edge, which shows the focus.
                 x: box.cx * root.cw
@@ -668,6 +676,40 @@ Window {
                     anchors.margins: 3
                     pane: box.pane
                     onActivated: Bridge.call("focus", { pane: box.pane })
+                }
+                // The images the pane's program drew (core/graphics.go), over
+                // its cells: placed by cell, sized by the cells asked for or
+                // by the image's own pixels.
+                Item {
+                    anchors.fill: term
+                    clip: true
+                    Repeater {
+                        model: JSON.parse(box.images || "[]")
+                        delegate: Image {
+                            required property var modelData
+                            x: modelData.col * root.cw
+                            y: modelData.row * root.ch
+                            width: modelData.cols > 0 ? modelData.cols * root.cw
+                                 : (modelData.rows > 0 && modelData.h > 0 ? modelData.rows * root.ch * modelData.w / modelData.h : modelData.w)
+                            height: modelData.rows > 0 ? modelData.rows * root.ch
+                                  : (modelData.cols > 0 && modelData.w > 0 ? modelData.cols * root.cw * modelData.h / modelData.w : modelData.h)
+                            z: modelData.z || 0
+                            source: modelData.src
+                            asynchronous: true
+                            cache: false
+                            smooth: true
+                        }
+                    }
+                }
+                // [ui] dim_unfocused: the panes not in focus faint, as the
+                // TUI draws them, so the one typed into stands out. A veil
+                // of the background over the pane, which lets the mouse
+                // through.
+                Rectangle {
+                    anchors.fill: term
+                    visible: !!st.dimUnfocused && !box.focused && paneModel.count > 1
+                    color: theme.base
+                    opacity: 0.45
                 }
                 // The borders shared with a neighbour are dividers: dragged,
                 // they move by whole cells through pane.adjust, as in the TUI.
@@ -741,7 +783,93 @@ Window {
                         font.pixelSize: 11
                     }
                 }
-                onFocusedChanged: if (focused) term.forceActiveFocus()
+                // The find bar (Ctrl+Shift+F, core/find.go): Enter looks
+                // further up, toward older text, Shift+Enter back down, Esc
+                // closes it and gives the pane the keyboard again.
+                Rectangle {
+                    id: findBar
+                    readonly property var f: st.find && st.find.pane === box.pane ? st.find : null
+                    visible: f !== null
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.margins: 6
+                    width: Math.min(parent.width - 12, 380)
+                    height: 30
+                    radius: 6
+                    color: theme.surface0
+                    border.color: findBar.f && findBar.f.message === "not found" ? theme.red : theme.surface1
+                    z: 5
+                    onVisibleChanged: if (visible) { findInput.text = (f && f.query) || ""; findInput.forceActiveFocus(); findInput.selectAll() }
+                    function close() { Bridge.call("find.close", {}); term.forceActiveFocus() }
+                    function go(newer) { if (findInput.text !== "") Bridge.call("find", { text: findInput.text, kind: newer ? "newer" : "older" }) }
+                    Text {
+                        id: findGlyph
+                        x: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "⌕"
+                        color: theme.subtext
+                        font.pixelSize: 14
+                    }
+                    TextInput {
+                        id: findInput
+                        anchors.left: findGlyph.right
+                        anchors.leftMargin: 6
+                        anchors.right: findCount.left
+                        anchors.rightMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: theme.text
+                        selectionColor: theme.accent
+                        selectedTextColor: theme.base
+                        font.pixelSize: 13
+                        clip: true
+                        Text {
+                            visible: findInput.text === ""
+                            text: "find in this pane"
+                            color: theme.overlay0
+                            font.pixelSize: 13
+                        }
+                        Keys.onPressed: (ev) => {
+                            if (ev.key === Qt.Key_Escape) { findBar.close(); ev.accepted = true }
+                            else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
+                                findBar.go((ev.modifiers & Qt.ShiftModifier) !== 0); ev.accepted = true
+                            }
+                        }
+                    }
+                    Text {
+                        id: findCount
+                        anchors.right: findButtons.left
+                        anchors.rightMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: findBar.f ? (findBar.f.message || "") : ""
+                        color: findBar.f && findBar.f.message === "not found" ? theme.red : theme.subtext
+                        font.pixelSize: 11
+                    }
+                    Row {
+                        id: findButtons
+                        anchors.right: parent.right
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        Repeater {
+                            model: [{ g: "↑", newer: false }, { g: "↓", newer: true }, { g: "×", close: true }]
+                            delegate: Rectangle {
+                                required property var modelData
+                                width: 22
+                                height: 22
+                                radius: 4
+                                color: fbArea.containsMouse ? theme.surface1 : "transparent"
+                                Text { anchors.centerIn: parent; text: modelData.g; color: theme.text; font.pixelSize: 13 }
+                                MouseArea {
+                                    id: fbArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: modelData.close ? findBar.close() : findBar.go(modelData.newer)
+                                }
+                            }
+                        }
+                    }
+                }
+                onFocusedChanged: if (focused && !findBar.visible) term.forceActiveFocus()
                 Component.onCompleted: if (focused) term.forceActiveFocus()
             }
         }
@@ -1310,7 +1438,7 @@ Window {
     Dock {
         id: dockSide
         visible: !st.pinned
-        anchors.right: parent.right
+        anchors.right: st.sidebarRight ? sidebar.left : parent.right
         anchors.top: root.ownBar ? tabBar.bottom : parent.top
         anchors.bottom: statusBar.top
     }
@@ -1389,6 +1517,30 @@ Window {
     Shortcut { sequence: "Ctrl+Shift+E"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("pane.split", { direction: "columns" }) }
     Shortcut { sequence: "Ctrl+Shift+O"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("pane.split", { direction: "rows" }) }
     Shortcut { sequence: "Ctrl+Shift+B"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("dock", { name: "files" }) }
+    // The TUI's prefix keys for panes and agents (core/panekeys.go), on
+    // keys a program in a terminal does not read: Ctrl+Shift+arrows move the
+    // focus and Ctrl+Shift+Alt+arrows grow the pane, as in WezTerm. Not
+    // Ctrl+Shift+U for the next agent waiting: it is the desktop's own
+    // typing of a character by its code (IBus), so J, for jump. The arrows
+    // and Page keys only while a terminal has the keyboard: in the file
+    // editor and the fields they select by word and by page, and a
+    // shortcut of the application's would take them away.
+    readonly property bool termKeys: !!root.activeFocusItem && root.activeFocusItem.pane !== undefined
+    Shortcut { sequence: "Ctrl+Shift+Left"; context: Qt.ApplicationShortcut; enabled: root.termKeys; onActivated: Bridge.call("pane.toward", { side: "left" }) }
+    Shortcut { sequence: "Ctrl+Shift+Right"; context: Qt.ApplicationShortcut; enabled: root.termKeys; onActivated: Bridge.call("pane.toward", { side: "right" }) }
+    Shortcut { sequence: "Ctrl+Shift+Up"; context: Qt.ApplicationShortcut; enabled: root.termKeys; onActivated: Bridge.call("pane.toward", { side: "up" }) }
+    Shortcut { sequence: "Ctrl+Shift+Down"; context: Qt.ApplicationShortcut; enabled: root.termKeys; onActivated: Bridge.call("pane.toward", { side: "down" }) }
+    Shortcut { sequence: "Ctrl+Shift+Alt+Left"; context: Qt.ApplicationShortcut; enabled: root.termKeys; onActivated: Bridge.call("pane.grow", { side: "left" }) }
+    Shortcut { sequence: "Ctrl+Shift+Alt+Right"; context: Qt.ApplicationShortcut; enabled: root.termKeys; onActivated: Bridge.call("pane.grow", { side: "right" }) }
+    Shortcut { sequence: "Ctrl+Shift+Alt+Up"; context: Qt.ApplicationShortcut; enabled: root.termKeys; onActivated: Bridge.call("pane.grow", { side: "up" }) }
+    Shortcut { sequence: "Ctrl+Shift+Alt+Down"; context: Qt.ApplicationShortcut; enabled: root.termKeys; onActivated: Bridge.call("pane.grow", { side: "down" }) }
+    Shortcut { sequence: "Ctrl+Shift+L"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("pane.last", {}) }
+    Shortcut { sequence: "Ctrl+Shift+J"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("agent.waiting", {}) }
+    Shortcut { sequence: "Ctrl+Shift+PgDown"; context: Qt.ApplicationShortcut; enabled: root.termKeys; onActivated: Bridge.call("agent.step", { delta: 1 }) }
+    Shortcut { sequence: "Ctrl+Shift+PgUp"; context: Qt.ApplicationShortcut; enabled: root.termKeys; onActivated: Bridge.call("agent.step", { delta: -1 }) }
+    Shortcut { sequence: "Ctrl+Shift+Y"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("tab.sync", {}) }
+    Shortcut { sequence: "Ctrl+Shift+H"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("pane.history", {}) }
+    Shortcut { sequence: "Ctrl+Shift+F"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("find.open", {}) }
     // The agenda, again to close it.
     Shortcut { sequence: "Ctrl+Shift+M"; context: Qt.ApplicationShortcut; onActivated: st.panel === "servers" ? Bridge.call("panel", { name: "" }) : Bridge.call("servers.open", {}) }
     Shortcut { sequence: "Ctrl+Shift+A"; context: Qt.ApplicationShortcut; onActivated: st.panel === "agenda" ? Bridge.call("panel", { name: "" }) : Bridge.call("agenda.open", {}) }
@@ -1428,6 +1580,7 @@ Window {
         // What the agents open now have cost; a click opens the spending
         // screen.
         Text {
+            id: spentText
             anchors.left: statusLeft.right
             anchors.leftMargin: 14
             anchors.verticalCenter: parent.verticalCenter
@@ -1441,6 +1594,33 @@ Window {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: Bridge.call("spending", { name: "today" })
+            }
+        }
+        // Typing into every pane of the tab (Ctrl+Shift+Y), said while it
+        // lasts, as the TUI marks it: a key going to four shells is not
+        // something to find out afterwards. A click stops it.
+        Rectangle {
+            id: syncChip
+            visible: !!st.synced
+            anchors.left: spentText.right
+            anchors.leftMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            width: syncText.implicitWidth + 16
+            height: 18
+            radius: 9
+            color: theme.yellow
+            Text {
+                id: syncText
+                anchors.centerIn: parent
+                text: "typing into every pane · Ctrl+Shift+Y"
+                color: theme.base
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Bridge.call("tab.sync", {})
             }
         }
         Text {

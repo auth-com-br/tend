@@ -9,7 +9,7 @@ ToolFrame {
     id: screen
     title: "Keyboard shortcuts"
     boxWidth: 560
-    boxHeight: 640
+    boxHeight: 860
     onClosed: Bridge.call("panel", { name: "" })
 
     readonly property var keys: [
@@ -19,6 +19,14 @@ ToolFrame {
         { k: "Ctrl+PgDown / Ctrl+PgUp", d: "Next tab / previous tab" },
         { k: "Ctrl+Shift+E", d: "Split to the right" },
         { k: "Ctrl+Shift+O", d: "Split down" },
+        { k: "Ctrl+Shift+←→↑↓", d: "Focus the pane on that side" },
+        { k: "Ctrl+Shift+Alt+←→↑↓", d: "Grow the pane in focus toward that side" },
+        { k: "Ctrl+Shift+L", d: "Back to the pane focused before" },
+        { k: "Ctrl+Shift+J", d: "The agent that has waited for you longest" },
+        { k: "Ctrl+Shift+PgDown / PgUp", d: "Next agent / previous agent" },
+        { k: "Ctrl+Shift+Y", d: "Type into every pane of the tab (again to stop)" },
+        { k: "Ctrl+Shift+F", d: "Find in the pane's history (Enter up, Shift+Enter down)" },
+        { k: "Ctrl+Shift+H", d: "The pane's history in your editor" },
         { k: "Ctrl+Shift+B", d: "Files tab" },
         { k: "Ctrl+Shift+A", d: "Agenda" },
         { k: "Ctrl+Shift+M", d: "Servers: open another machine in a window" },
@@ -35,7 +43,15 @@ ToolFrame {
         { k: "Drag a divider", d: "Resizes the panes, the sidebar or the dock" }
     ]
 
+    // Scrolled when the window is shorter than the list: it has grown past
+    // what a laptop's screen shows whole.
+    Flickable {
+        anchors.fill: parent
+        contentHeight: keyList.height
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
     Column {
+        id: keyList
         width: parent.width
         spacing: 4
         Text {
@@ -50,6 +66,7 @@ ToolFrame {
         Item { width: 1; height: 10 }
         Text { text: "Mouse"; color: theme.subtext; font.pixelSize: 12; font.weight: Font.DemiBold; bottomPadding: 4 }
         Repeater { model: screen.mouse; delegate: KeyRow {} }
+    }
     }
 
     component KeyRow: Item {

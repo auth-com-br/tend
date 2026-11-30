@@ -379,6 +379,33 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return sess.NewWorkspace()
 	case "pane.split":
 		return sess.Split(a.Direction)
+	// The TUI's prefix keys for panes and agents (core/panekeys.go).
+	case "pane.toward":
+		return sess.FocusToward(a.Side)
+	case "pane.last":
+		return sess.LastPane()
+	case "pane.swap":
+		return sess.SwapPane(a.Side)
+	case "pane.grow":
+		return sess.GrowPane(a.Side)
+	case "pane.history":
+		return sess.EditScrollback()
+	case "agent.step":
+		return sess.AgentStep(a.Delta)
+	case "agent.waiting":
+		return sess.NextWaiting()
+	case "tab.sync":
+		sess.ToggleSync()
+		return nil
+	case "find.open":
+		sess.OpenFind()
+		return nil
+	case "find.close":
+		sess.CloseFind()
+		return nil
+	case "find":
+		// kind "newer" goes down, toward the present.
+		return sess.Find(a.Text, a.Kind == "newer")
 	case "pane.adjust":
 		return sess.AdjustSplit(a.Pane, a.Side, a.Cells)
 	case "pane.close":

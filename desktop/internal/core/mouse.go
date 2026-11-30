@@ -207,7 +207,11 @@ func (s *Session) Paste(pane uint64, text string) error {
 	s.leaveScroll(pane)
 	s.mu.Lock()
 	c := s.client
+	others := s.syncTargetsLocked(pane)
 	s.mu.Unlock()
+	for _, o := range others {
+		_ = c.PastePane(o, text)
+	}
 	return c.PastePane(pane, text)
 }
 

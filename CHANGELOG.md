@@ -7,6 +7,13 @@ release's notes on GitHub and what "what's new" shows inside tend.
 
 #### New
 - **Companies in the window.** The companies the terminal has (prefix O) are in the window too: the chip beside the sidebar's "Spaces" heading — ◆ and the company shown, or ◇ all — or "Companies" in the palette opens them. Make one, rename it, tick the spaces it holds, show it, delete it (asked first; its spaces stay). With one shown, the sidebar lists its spaces and their agents only, a new space goes into it, and a ! on the chip says an agent waits in a space it hides. The company shown is the terminal's too: both open on the one either left.
+- **The window does what the terminal's prefix keys do.** Ctrl+Shift+arrows focus the pane on that side and Ctrl+Shift+Alt+arrows grow it; Ctrl+Shift+L goes back to the pane before; Ctrl+Shift+J goes to the agent that has waited for you longest, Ctrl+Shift+PgDown/PgUp to the next or previous agent; Ctrl+Shift+Y types into every pane of the tab (said in the status line while it lasts); Ctrl+Shift+F finds text in a pane's history — Enter goes further up, Shift+Enter back down, and the pane scrolls to the match and marks it; Ctrl+Shift+H opens the history in your editor. Swapping panes is in the palette. The keys screen lists them all.
+- **Images in the window.** What a program draws with the kitty graphics protocol — chafa, timg, `kitten icat`, an agent's chart — is drawn in the window's pane, where the terminal tend passes it to a terminal that can draw it.
+- **The window wears `dim_unfocused` and `sidebar_side = "right"`,** as the terminal does.
+- **The issues tab reads at a glance.** Issues or pull requests, and which of them (open, assigned, by me, closed), are two switches in words across the tab, where they were two rows of look-alike icons; reading again and filing a new one are beside the title.
+
+#### Fixed
+- **Text after an image is no longer written over it.** After an image placed over cells, the cursor goes to its last row past its last column, as kitty and Ghostty leave it; it stayed where the image began, and chafa's next line and the shell's prompt were hidden under the picture — in the window and in a terminal that draws images. Needs the server replaced (`tend update -handoff`, or `tend handoff`).
 
 ## v0.20.0 — 2026-11-30
 

@@ -35,6 +35,14 @@ type State struct {
 	// space; Companies how many the session has; CompaniesOffered whether
 	// the server has companies at all; WaitingElsewhere how many agents
 	// want the person in spaces the company hides (companies.go).
+	// DimUnfocused and SidebarRight are the TUI's [ui] dim_unfocused and
+	// sidebar_side = "right", which the window wears too.
+	DimUnfocused bool `json:"dimUnfocused,omitempty"`
+	SidebarRight bool `json:"sidebarRight,omitempty"`
+	// Find is the find bar, while it is open (find.go).
+	Find *FindState `json:"find,omitempty"`
+	// Synced is whether what is typed goes to every pane of the tab shown.
+	Synced           bool      `json:"synced,omitempty"`
 	Company          string    `json:"company,omitempty"`
 	Companies        int       `json:"companies"`
 	CompaniesOffered bool      `json:"companiesOffered,omitempty"`
@@ -233,6 +241,8 @@ type PaneBox struct {
 	// Scroll is how far back the pane is shown, 0 live, of History lines.
 	Scroll  int `json:"scroll,omitempty"`
 	History int `json:"history,omitempty"`
+	// Images are the images its program drew, to lay over it (graphics.go).
+	Images []PaneImage `json:"images,omitempty"`
 }
 
 var rowKinds = map[ui.SidebarKind]string{
@@ -301,6 +311,7 @@ func gitStatus(ahead, behind int) string {
 func (s *Session) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.noteFocusLocked()
 	snap := &s.snap
 	view := sidebar.View{
 		UI: s.ui, Snap: snap, Company: s.company,
@@ -322,6 +333,12 @@ func (s *Session) State() State {
 	st.Prompt = s.prompt
 	st.Panel = s.panel
 	st.Zoomed = s.zoom != 0
+	st.Synced = s.synced[s.tab]
+	st.DimUnfocused, st.SidebarRight = s.ui.DimUnfocused, s.ui.SidebarSide == "right"
+	if f := s.find; f != nil {
+		fs := f.state
+		st.Find = &fs
+	}
 	st.Pinned = s.pinned != 0
 	st.Theme = s.theme
 	st.Buttons = s.buttonsLocked()
@@ -395,6 +412,11 @@ func (s *Session) State() State {
 		if pv := s.panes[r.Pane]; pv != nil && pv.scroll != nil {
 			box.Scroll, box.History = pv.offset, pv.history
 		}
+		rows := r.Rows
+		if pv := s.panes[r.Pane]; pv != nil && pv.rows > 0 {
+			rows = pv.rows
+		}
+		box.Images = s.paneImagesLocked(r.Pane, rows)
 		st.Panes = append(st.Panes, box)
 	}
 	return st

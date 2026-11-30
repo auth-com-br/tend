@@ -296,6 +296,30 @@ the terminal keeps it in (`internal/prefs`), so both open on the same one. A
 space made while a company is chosen goes into it, and a space gone to that
 the company hides chooses one that holds it, or all — as in the TUI.
 
+The TUI's prefix keys the window lacked, after the owner asked what was
+missing (November 2026), are its own keys now (`core/panekeys.go`,
+`core/find.go`, `core/graphics.go`), on combinations a program in a terminal
+does not read:
+
+| Window | TUI | What |
+|---|---|---|
+| Ctrl+Shift+←→↑↓ | prefix h j k l | focus the pane on that side (session.Neighbor) |
+| Ctrl+Shift+Alt+←→↑↓ | prefix r, then arrows | grow the pane in focus (WezTerm's keys for both) |
+| Ctrl+Shift+L | prefix ; | back to the pane focused before |
+| Ctrl+Shift+J | prefix u | the agent that has waited longest (sidebar.NextPending) |
+| Ctrl+Shift+PgDown / PgUp | prefix > < | next / previous agent |
+| Ctrl+Shift+Y | prefix y | type into every pane of the tab, each key encoded for each pane's program |
+| Ctrl+Shift+F | copy mode / ? n N | find in the pane's history: the server's search, the pane scrolled to the match and the match marked |
+| Ctrl+Shift+H | prefix e | the history in $EDITOR, zoomed over the tab |
+| palette | prefix H J K L | swap the pane with its neighbour |
+
+Not Ctrl+Shift+U for the next agent waiting: it is the desktop's typing of
+a character by its code (IBus). The window also wears `[ui] dim_unfocused`
+and `sidebar_side = "right"`, and draws the images a pane's program sends
+with the kitty graphics protocol: the server's `pane.graphics`, each image
+written once as a PNG to a folder of the window's and laid over the pane's
+cells, where the TUI passes them on to its terminal.
+
 The global menu's "detach" is the one item of the TUI's the window does
 not offer: a window is left by closing it, and the session goes on either
 way.

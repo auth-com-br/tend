@@ -64,6 +64,16 @@ type Session struct {
 	company   uint64
 	// companySpace is the space last shown in each company (companies.go).
 	companySpace map[uint64]uint64
+	// lastFocus is the pane focused before the one in focus, and seenFocus
+	// the one in focus when it was last noted (panekeys.go); synced the tabs
+	// whose panes all get what is typed.
+	lastFocus, seenFocus uint64
+	synced               map[uint64]bool
+	// find is the find bar, while it is open (find.go).
+	find *findState
+	// gfx are the panes' images, written out to gfxDir (graphics.go).
+	gfx    map[uint64]*paneGraphics
+	gfxDir string
 
 	// areaCols and areaRows are the panes' area in cells, which the tab is
 	// laid out in; rects is that layout.
@@ -224,6 +234,7 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 func (s *Session) Close() error {
 	s.mu.Lock()
 	c := s.client
+	s.dropGraphicsLocked()
 	select {
 	case <-s.done:
 	default:
@@ -405,6 +416,7 @@ func (s *Session) refreshOnce() error {
 	if reload != "" {
 		go s.loadDock(reload)
 	}
+	s.syncGraphics()
 	s.stateChanged()
 	return nil
 }
@@ -466,6 +478,10 @@ func (s *Session) layout(tab uint64, cols, rows int) error {
 		s.focus = ids[0]
 	}
 	s.mu.Unlock()
+	// The panes shown changed: their images are asked for now, not at the
+	// next snapshot — a window opening on a pane with a picture in it laid
+	// the pane out after its first snapshot, and drew nothing over it.
+	s.syncGraphics()
 	// Subscribing sends each pane's screen as it is now, which arrives
 	// before the pane's item has reported its size: the pane's terminal
 	// here is made at the layout's size for it, so what arrives lands at
@@ -539,17 +555,11 @@ func (s *Session) shownPanes() []uint64 {
 func (s *Session) Key(pane uint64, key, mods int, text string) error {
 	s.mu.Lock()
 	c := s.client
-	var m vt.Modes
-	if pv := s.panes[pane]; pv != nil {
-		m = pv.screen.Modes()
-	}
-	// The keyboard protocol the program asked for, as the server keeps it
-	// (FeatureKittyKeyboard): the screen here may have been made after the
-	// program asked, and only the server saw the request.
-	for _, p := range s.snap.Panes {
-		if p.ID == pane {
-			m.KittyKeyboard, m.ModifyOtherKeys = p.KittyKeyboard, p.ModifyOtherKeys
-		}
+	m := s.modesLocked(pane)
+	others := s.syncTargetsLocked(pane)
+	otherModes := make([]vt.Modes, len(others))
+	for i, o := range others {
+		otherModes[i] = s.modesLocked(o)
 	}
 	s.mu.Unlock()
 	if c == nil || pane == 0 {
@@ -558,6 +568,14 @@ func (s *Session) Key(pane uint64, key, mods int, text string) error {
 	b, ok := EncodeQtKey(key, mods, text, m)
 	if !ok {
 		return nil
+	}
+	// A tab typed into as one (Ctrl+Shift+Y): each other pane gets the key
+	// as its own program asked for it, and one that has gone does not stop
+	// the rest.
+	for i, o := range others {
+		if ob, ok := EncodeQtKey(key, mods, text, otherModes[i]); ok {
+			_ = c.SendInput(o, ob)
+		}
 	}
 	// Typing goes back to the present, as in a terminal: what is typed
 	// lands there, and a view of the past would hide it.
@@ -571,6 +589,23 @@ func (s *Session) Key(pane uint64, key, mods int, text string) error {
 		s.mu.Unlock()
 	}
 	return c.SendInput(pane, b)
+}
+
+// modesLocked are the keyboard modes a pane's program asked for. The
+// keyboard protocol is the server's (FeatureKittyKeyboard): the screen here
+// may have been made after the program asked, and only the server saw the
+// request.
+func (s *Session) modesLocked(pane uint64) vt.Modes {
+	var m vt.Modes
+	if pv := s.panes[pane]; pv != nil {
+		m = pv.screen.Modes()
+	}
+	for _, p := range s.snap.Panes {
+		if p.ID == pane {
+			m.KittyKeyboard, m.ModifyOtherKeys = p.KittyKeyboard, p.ModifyOtherKeys
+		}
+	}
+	return m
 }
 
 // Frame is what to paint for a pane now, reusing buf's storage. ok is false
