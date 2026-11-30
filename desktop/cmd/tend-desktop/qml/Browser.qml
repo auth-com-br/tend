@@ -15,6 +15,9 @@ Rectangle {
     // What the tab says, and the address shown; main.qml reads them.
     property string url: ""
     readonly property string pageTitle: view.title
+    // The site's icon, its favicon, as WebEngine serves it; "" until it
+    // has loaded, or for a page with none.
+    readonly property string pageIcon: view.icon.toString()
     readonly property bool loading: view.loading
 
     // The window's theme (main.qml's theme object), which this page, made

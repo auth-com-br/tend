@@ -112,8 +112,12 @@ Window {
         page.anchors.fill = browserLayer
         if (url) page.go(url)
         browsers[id] = page
-        browserModel.append({ key: "b" + id, bid: id, workspace: st.workspace, title: "New tab" })
+        browserModel.append({ key: "b" + id, bid: id, workspace: st.workspace, title: "New tab", icon: "" })
         page.pageTitleChanged.connect(function () { root.setBrowserTitle(id, page.pageTitle) })
+        page.pageIconChanged.connect(function () {
+            for (var i = 0; i < browserModel.count; i++)
+                if (browserModel.get(i).bid === id) browserModel.setProperty(i, "icon", page.pageIcon)
+        })
         showBrowser(id)
     }
     function showBrowser(id) {
@@ -285,12 +289,23 @@ Window {
                         spacing: 6
                         // The agent the tab runs, by its mark, as the
                         // agents list draws it.
-                        AgentIcon {
-                            kind: tabEntry.tagent
-                            colour: root.agentTint(tabEntry.tagent)
+                        Item {
                             width: 14
                             height: 14
                             anchors.verticalCenter: parent.verticalCenter
+                            AgentIcon {
+                                id: tabMark
+                                anchors.fill: parent
+                                kind: tabEntry.tagent
+                                colour: root.agentTint(tabEntry.tagent)
+                            }
+                            // A shell, or an agent with no mark of its own.
+                            TermIcon {
+                                anchors.fill: parent
+                                visible: !tabMark.has
+                                letter: tabEntry.tagent
+                                tint: tabEntry.tagent !== "" ? root.agentTint(tabEntry.tagent) : (tabEntry.active ? theme.text : theme.subtext)
+                            }
                         }
                         Text {
                             text: tabEntry.name
@@ -419,6 +434,7 @@ Window {
                     required property int bid
                     required property int workspace
                     required property string title
+                    required property string icon
                     visible: workspace === st.workspace
                     height: 30
                     width: visible ? Math.min(220, btRow.width + 24) : 0
@@ -439,7 +455,22 @@ Window {
                         id: btRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Text { text: "◎"; color: theme.accent; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+                        // The site's icon, or a globe until it has one.
+                        Item {
+                            width: 14
+                            height: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            Image {
+                                id: favicon
+                                anchors.fill: parent
+                                source: btab.icon
+                                sourceSize.width: 28
+                                sourceSize.height: 28
+                                smooth: true
+                                visible: status === Image.Ready
+                            }
+                            GlobeIcon { anchors.fill: parent; visible: favicon.status !== Image.Ready }
+                        }
                         Text {
                             id: btTitle
                             text: btab.title

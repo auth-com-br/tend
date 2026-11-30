@@ -433,20 +433,10 @@ Rectangle {
                                 }
                                 // A shell, or an agent with no mark of its
                                 // own: a prompt, or its letter.
-                                Rectangle {
+                                TermIcon {
                                     visible: !termMark.has
                                     anchors.fill: parent
-                                    radius: 3
-                                    color: "transparent"
-                                    border.width: 1
-                                    border.color: theme.overlay0
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: parent.parent.modelData === "" ? ">_" : parent.parent.modelData.charAt(0).toUpperCase()
-                                        color: theme.subtext
-                                        font.pixelSize: parent.parent.modelData === "" ? 7 : 9
-                                        font.bold: true
-                                    }
+                                    letter: parent.modelData
                                 }
                             }
                         }
