@@ -147,3 +147,33 @@ func TestAPCThatIsNotGraphicsIsStillDiscarded(t *testing.T) {
 		t.Errorf("the text after it was lost: %q", got)
 	}
 }
+
+// TestTheCursorGoesPastAnImageUnlessToldToStay: after an image placed over
+// cells, the cursor is on its last row past its last column, as kitty and
+// Ghostty leave it, so what is printed next is beside or under the image and
+// not over it; C=1 leaves it where it was. If it regresses, chafa's next line
+// and the shell's prompt are written over the picture and hidden under it,
+// in the window and in a terminal that draws images.
+func TestTheCursorGoesPastAnImageUnlessToldToStay(t *testing.T) {
+	data := base64.StdEncoding.EncodeToString([]byte("PNGDATA"))
+
+	s := NewScreen(20, 8, 10)
+	if _, err := s.Write([]byte("ab" + apc("a=T,i=1,f=100,c=4,r=3", data) + "\r\nnext")); err != nil {
+		t.Fatal(err)
+	}
+	if p := s.KittyPlacements()[0]; p.Row != 0 || p.Col != 2 {
+		t.Errorf("placed at row %d col %d, want 0, 2", p.Row, p.Col)
+	}
+	if got := strings.TrimRight(s.Grid().Line(3).Text(), " "); got != "next" {
+		t.Errorf("the line after the image is on row 3 as %q; rows: %q, %q", got,
+			strings.TrimSpace(s.Grid().Line(1).Text()), strings.TrimSpace(s.Grid().Line(2).Text()))
+	}
+
+	s = NewScreen(20, 8, 10)
+	if _, err := s.Write([]byte("ab" + apc("a=T,i=1,f=100,c=4,r=3,C=1", data) + "cd")); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimRight(s.Grid().Line(0).Text(), " "); got != "abcd" {
+		t.Errorf("with C=1 the text went on as %q, want abcd", got)
+	}
+}

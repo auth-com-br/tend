@@ -85,6 +85,8 @@ type kittyTransfer struct {
 	image KittyImage
 	place bool
 	spec  KittyPlacement
+	// stay is C=1: the cursor is left where the image was placed.
+	stay bool
 }
 
 // KittyImages is every image the screen holds, oldest first.
@@ -166,6 +168,7 @@ func (s *Screen) kittyTransmit(keys map[string]string, payload string) {
 			},
 			place: keys["a"] == "T",
 			spec:  placementFrom(keys),
+			stay:  keys["C"] == "1",
 		}
 	}
 	chunk, err := base64.StdEncoding.DecodeString(payload)
@@ -192,7 +195,7 @@ func (s *Screen) kittyTransmit(keys map[string]string, payload string) {
 	if transfer.place {
 		spec := transfer.spec
 		spec.ImageID = transfer.image.ID
-		s.addKittyPlacement(spec)
+		s.addKittyPlacement(spec, !transfer.stay)
 	}
 }
 
@@ -222,12 +225,12 @@ func (s *Screen) kittyPlace(keys map[string]string) {
 	if _, ok := s.kitty.images[spec.ImageID]; !ok {
 		return // nothing to place
 	}
-	s.addKittyPlacement(spec)
+	s.addKittyPlacement(spec, keys["C"] != "1")
 }
 
 // addKittyPlacement records where an image is, in absolute rows so that it
-// travels with the text.
-func (s *Screen) addKittyPlacement(spec KittyPlacement) {
+// travels with the text, and moves the cursor past it unless asked not to.
+func (s *Screen) addKittyPlacement(spec KittyPlacement, move bool) {
 	grid := s.Grid()
 	cursor := s.Cursor()
 	spec.Row = cursor.Y
@@ -242,6 +245,24 @@ func (s *Screen) addKittyPlacement(spec KittyPlacement) {
 		return p.ImageID == spec.ImageID && p.ID == spec.ID
 	})
 	s.kitty.placements = append(s.kitty.placements, spec)
+
+	// The protocol's default (C=0): the cursor goes to the image's last
+	// row, past its last column, as kitty and Ghostty move it — herdr's
+	// panes are Ghostty's, which does. Without it, what a program printed
+	// after an image (chafa's next line, the shell's prompt) was written
+	// over the image's rows and hidden under it. Only when the image's size
+	// in cells was given: in pixels alone it depends on a cell size this
+	// terminal of cells does not have.
+	if !move || spec.Rows <= 0 {
+		return
+	}
+	for i := 1; i < spec.Rows; i++ {
+		s.lineFeed()
+	}
+	if spec.Cols > 0 {
+		s.cur.X = min(spec.Col+spec.Cols, s.cols-1)
+	}
+	s.cur.pendingWrap = false
 }
 
 // kittyDelete removes placements, and images when asked in capitals.
