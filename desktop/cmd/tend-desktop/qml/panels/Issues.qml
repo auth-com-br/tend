@@ -26,6 +26,18 @@ Item {
         }
         return f
     }
+    // Its mark, told apart from the mode's: "open" is a list, not the issue
+    // mark the Issues switch above already wears.
+    function filterIcon(f) {
+        switch (f) {
+        case "open": return "list"
+        case "assigned to me": case "mine": return "person"
+        case "created by me": return "pencil"
+        case "needs my review": return "eye"
+        case "closed": return "closed"
+        }
+        return ""
+    }
     function call(args) { Bridge.call("issues", args) }
     function checks(p) {
         var out = []
@@ -95,14 +107,14 @@ Item {
         // words, each a choice of its own.
         DockSegments {
             visible: !issues.detail
-            options: [{ id: false, label: "Issues" }, { id: true, label: "Pull requests" }]
+            options: [{ id: false, label: "Issues", icon: "issue" }, { id: true, label: "Pull requests", icon: "pr" }]
             current: !!issues.v.pullRequests
             onPicked: (id) => issues.call({ do: "mode", pullRequests: id })
         }
         DockSegments {
             visible: !issues.detail && (issues.v.filters || []).length > 0
             height: 26
-            options: (issues.v.filters || []).map(function (f, i) { return { id: i, label: issues.filterLabel(f) } })
+            options: (issues.v.filters || []).map(function (f, i) { return { id: i, label: issues.filterLabel(f), icon: issues.filterIcon(f) } })
             current: issues.v.filter
             onPicked: (id) => issues.call({ do: "filter", filter: id })
         }
