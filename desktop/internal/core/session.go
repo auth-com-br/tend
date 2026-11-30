@@ -50,10 +50,12 @@ type Session struct {
 	snap                  proto.SessionSnapshot
 	workspace, tab, focus uint64
 	// The viewer's own: groups folded, agents grouped under tabs, the
-	// company chosen.
-	folded  map[string]bool
-	grouped bool
-	company uint64
+	// company chosen. The folds are kept between runs (folds.go), in
+	// prefsPath, the terminal's file for the same session.
+	folded    map[string]bool
+	prefsPath string
+	grouped   bool
+	company   uint64
 
 	// areaCols and areaRows are the panes' area in cells, which the tab is
 	// laid out in; rects is that layout.
@@ -167,6 +169,7 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 		lastCopy: map[uint64]string{},
 	}
 	s.applyThemeLocked()
+	s.loadFolds()
 	var (
 		c       *client.Client
 		started <-chan struct{}
@@ -845,7 +848,9 @@ func (s *Session) ToggleZoom(pane uint64) error {
 func (s *Session) ToggleGroup(name string) {
 	s.mu.Lock()
 	s.folded[name] = !s.folded[name]
+	p := s.foldsLocked()
 	s.mu.Unlock()
+	s.saveFolds(p)
 	s.stateChanged()
 }
 

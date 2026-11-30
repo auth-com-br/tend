@@ -138,6 +138,7 @@ func runAttach(args []string) error {
 	}
 	t.sidebar = cfg.SidebarShown()
 	t.grouped = cfg.UI.Grouped
+	t.loadFolds()
 	return t.run()
 }
 
@@ -266,8 +267,15 @@ type tui struct {
 	toolbarHover string
 	// folded names the groups shut in this client's sidebar. Which groups a
 	// space belongs to is a session fact; which of them this person has
-	// folded away is not, so it is never sent upstream.
+	// folded away is not, so it is never sent upstream. It is kept in the
+	// client's own file between runs (tui_folds.go).
 	folded map[string]bool
+	// prefsPath is that file; "" keeps nothing, as when there is no state
+	// directory to keep it in.
+	prefsPath string
+	// savedRemote is the other machines' folds read at start, given to
+	// each machine's list when the list is made.
+	savedRemote map[string]map[string]bool
 
 	prompt         promptKind
 	promptText     string

@@ -619,7 +619,9 @@ func (t *tui) renameGroup(group, name string) error {
 	if name == "" && t.client.Supports(proto.MethodGroupDelete) {
 		t.mu.Lock()
 		delete(t.folded, group)
+		p := t.foldsLocked()
 		t.mu.Unlock()
+		t.saveFolds(p)
 		if err := t.client.DeleteGroup(group); err != nil {
 			return err
 		}
@@ -630,7 +632,9 @@ func (t *tui) renameGroup(group, name string) error {
 		folded := t.folded[group]
 		delete(t.folded, group)
 		t.folded[name] = folded
+		p := t.foldsLocked()
 		t.mu.Unlock()
+		t.saveFolds(p)
 		if err := t.client.RenameGroup(group, name); err != nil {
 			return err
 		}
@@ -649,7 +653,9 @@ func (t *tui) renameGroup(group, name string) error {
 	if name != "" {
 		t.folded[name] = folded
 	}
+	p := t.foldsLocked()
 	t.mu.Unlock()
+	t.saveFolds(p)
 
 	for _, id := range ids {
 		if err := t.client.GroupWorkspace(id, name); err != nil {

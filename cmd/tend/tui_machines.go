@@ -336,7 +336,7 @@ func (t *tui) firstMachinesLocked(catalog machines.Catalog) *machinesState {
 		endpoints:    list,
 		active:       active,
 		folded:       make(map[string]bool),
-		remoteFolded: make(map[string]map[string]bool),
+		remoteFolded: t.takeSavedRemote(),
 		stop:         make(chan struct{}),
 	}
 	return t.machines
@@ -614,7 +614,9 @@ func (t *tui) toggleRemoteGroup(machine, group string) {
 		groups[group] = !groups[group]
 		t.dirty = true
 	}
+	p := t.foldsLocked()
 	t.mu.Unlock()
+	t.saveFolds(p)
 	t.wakeUp()
 }
 

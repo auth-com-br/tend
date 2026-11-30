@@ -859,7 +859,9 @@ func (t *tui) toggleGroup(group string) {
 	t.mu.Lock()
 	t.folded[group] = !t.folded[group]
 	t.dirty = true
+	p := t.foldsLocked()
 	t.mu.Unlock()
+	t.saveFolds(p)
 	t.wakeUp()
 }
 
