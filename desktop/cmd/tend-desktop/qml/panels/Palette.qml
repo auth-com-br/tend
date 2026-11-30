@@ -31,6 +31,7 @@ Rectangle {
         add("action", "Tasks", "dock", { name: "tasks" })
         add("action", "Agenda", "agenda.open")
         add("action", "Servers: work on another machine", "servers.open")
+        if (st.companiesOffered) add("action", "Companies: which spaces the sidebar shows", "companies.open")
         add("action", "WhatsApp", "whatsapp.open")
         add("action", "Reload settings", "settings.reload")
         ;(st.spaces || []).forEach(function (r) { if (r.kind === "space") add("space", r.label, "workspace", { workspace: r.workspace }) })

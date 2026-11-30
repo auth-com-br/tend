@@ -43,14 +43,15 @@ var toolPanels = map[string]bool{
 
 // toolScreens are the screens' states; only the open one is not nil.
 type toolScreens struct {
-	mcp      *mcpScreen
-	perm     *permScreen
-	agents   *agentsScreen
-	sessions *sessionsScreen
-	context  *contextScreen
-	notes    *NotesState
-	phone    *PhoneState
-	servers  *serversScreen
+	mcp       *mcpScreen
+	perm      *permScreen
+	agents    *agentsScreen
+	sessions  *sessionsScreen
+	context   *contextScreen
+	notes     *NotesState
+	phone     *PhoneState
+	servers   *serversScreen
+	companies *companiesScreen
 	// pending is what a "yes" to the open screen's question does.
 	pending func() error
 }
@@ -83,6 +84,8 @@ func (s *Session) panelOpened(name string) {
 	case panelServers:
 		s.tools.servers = &serversScreen{state: ServersState{Remote: s.place.Remote()}, probes: map[string]serverProbe{}}
 		load = func() { s.loadServers("") }
+	case panelCompanies:
+		s.tools.companies = &companiesScreen{}
 	case panelPhone:
 		s.tools.phone = &PhoneState{}
 		load = func() { s.phoneCall(proto.MethodWebStatus, "") }
@@ -138,6 +141,8 @@ func (s *Session) toolStateLocked(st *State) {
 		st.Notes = &n
 	case s.panel == panelServers && t.servers != nil:
 		st.Servers = s.serversStateLocked()
+	case s.panel == panelCompanies && t.companies != nil:
+		st.CompaniesScreen = s.companiesStateLocked()
 	case s.panel == panelPhone && t.phone != nil:
 		p := *t.phone
 		p.URLs = append([]string(nil), p.URLs...)

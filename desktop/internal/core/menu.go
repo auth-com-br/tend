@@ -649,6 +649,9 @@ func (s *Session) newWorkspaceIn(group string) error {
 	if err := c.GroupWorkspace(ws, group); err != nil {
 		return err
 	}
+	if err := s.intoCompany(ws); err != nil {
+		return err
+	}
 	tab, _, err := c.NewTab(ws, "", proto.PaneSpec{Dir: dir})
 	if err != nil {
 		return err
@@ -682,6 +685,9 @@ func (s *Session) startAgentInGroup(group, id string) error {
 		return err
 	}
 	if err := c.GroupWorkspace(ws, group); err != nil {
+		return err
+	}
+	if err := s.intoCompany(ws); err != nil {
 		return err
 	}
 	spec := agentSpec(agent)

@@ -282,6 +282,20 @@ checked against is in its commit; what was not is listed below.
 | 9 | .deb packages, AppImage target, launcher entry, CI | done |
 | 10 | Drawn as a window, after the owner's use: a sidebar of cards in two lists that scroll apart with a divider; the files tree as a file manager's (drawn icons, guides, the TUI's tree menu, a tooltip at the pointer, repositories folded); the window's own theme ([desktop] theme); the TUI's files panel left out of the window; the global menu's keybinds (the window's own keys) and phone view | done |
 
+Companies came after the phases, from the owner's use (November 2026): the
+sidebar had the filter by company from phase 1 and nothing to set it with,
+so a company made in the terminal could not be chosen in the window and none
+could be made there. The companies screen (`core/companies.go`,
+`panels/Companies.qml`) is the TUI's companies panel: the chip beside the
+"Spaces" heading (◆ and the company's name, ◇ all, a ! when an agent waits
+in a space it hides) or the palette opens it; a company is made, renamed,
+given its spaces by ticking them, chosen and deleted (asked first; its
+spaces stay). The lists are `internal/sidebar`'s (`CompanyEntries`,
+`CompanySpaces`), the TUI's own, and the company chosen is kept in the files
+the terminal keeps it in (`internal/prefs`), so both open on the same one. A
+space made while a company is chosen goes into it, and a space gone to that
+the company hides chooses one that holds it, or all — as in the TUI.
+
 The global menu's "detach" is the one item of the TUI's the window does
 not offer: a window is left by closing it, and the session goes on either
 way.

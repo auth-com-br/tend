@@ -585,6 +585,15 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		// capture (-shot does not ask where to work on its own).
 		sess.OpenServers(a.Kind == "start")
 		return nil
+	case "companies.open":
+		sess.OpenCompanies()
+		return nil
+	case "companies":
+		var v core.CompaniesAction
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return err
+		}
+		return sess.Companies(v)
 	case "servers":
 		var v core.ServersAction
 		if err := json.Unmarshal(raw, &v); err != nil {

@@ -1,16 +1,13 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/auth-com-br/tend/internal/prefs"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/sidebar"
-	"github.com/auth-com-br/tend/internal/transport"
 	"github.com/auth-com-br/tend/internal/ui"
 )
 
@@ -23,98 +20,8 @@ import (
 // navigator or an agent's notice, chooses a company that has it, or all of
 // them: somewhere the user has just gone to is never hidden.
 
-// companyFile is where this client keeps the company it last chose for a
-// session, so tend opens where it was left. One file per session: the ids
-// are the session's own.
-func companyFile(session string) string {
-	dir, err := transport.StateDir()
-	if err != nil || session == "" {
-		return ""
-	}
-	return filepath.Join(dir, "company-"+session)
-}
-
-func loadCompany(session string) uint64 {
-	path := companyFile(session)
-	if path == "" {
-		return 0
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return 0
-	}
-	id, _ := strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64)
-	return id
-}
-
-// saveCompany writes the choice down. Failing to is not worth telling the
-// user about: the choice still holds until tend is closed.
-func saveCompany(session string, id uint64) {
-	path := companyFile(session)
-	if path == "" {
-		return
-	}
-	if id == 0 {
-		_ = os.Remove(path)
-		return
-	}
-	_ = os.MkdirAll(filepath.Dir(path), 0o700)
-	_ = os.WriteFile(path, []byte(strconv.FormatUint(id, 10)+"\n"), 0o600)
-}
-
-// companySpacesFile is where this client keeps the space last shown in
-// each company of a session: one "company space" pair a line.
-func companySpacesFile(session string) string {
-	dir, err := transport.StateDir()
-	if err != nil || session == "" {
-		return ""
-	}
-	return filepath.Join(dir, "company-spaces-"+session)
-}
-
-func loadCompanySpaces(session string) map[uint64]uint64 {
-	out := make(map[uint64]uint64)
-	path := companySpacesFile(session)
-	if path == "" {
-		return out
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return out
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		f := strings.Fields(line)
-		if len(f) != 2 {
-			continue
-		}
-		c, err1 := strconv.ParseUint(f[0], 10, 64)
-		w, err2 := strconv.ParseUint(f[1], 10, 64)
-		if err1 == nil && err2 == nil && w != 0 {
-			out[c] = w
-		}
-	}
-	return out
-}
-
-// saveCompanySpaces writes the spaces down; as with the company chosen, a
-// failure is not worth telling the user about.
-func saveCompanySpaces(session string, spaces map[uint64]uint64) {
-	path := companySpacesFile(session)
-	if path == "" {
-		return
-	}
-	ids := make([]uint64, 0, len(spaces))
-	for c := range spaces {
-		ids = append(ids, c)
-	}
-	slices.Sort(ids)
-	var b strings.Builder
-	for _, c := range ids {
-		b.WriteString(strconv.FormatUint(c, 10) + " " + strconv.FormatUint(spaces[c], 10) + "\n")
-	}
-	_ = os.MkdirAll(filepath.Dir(path), 0o700)
-	_ = os.WriteFile(path, []byte(b.String()), 0o600)
-}
+// The company chosen and the space last shown in each company are kept in
+// the state directory, in the files the window reads too (internal/prefs).
 
 // rememberCompanySpaceLocked notes the space being shown as the one to come
 // back to in the company chosen, before the company changes.
@@ -129,7 +36,7 @@ func (t *tui) rememberCompanySpaceLocked() {
 		return
 	}
 	t.companySpace[t.company] = t.workspace
-	saveCompanySpaces(t.session, t.companySpace)
+	prefs.SaveCompanySpaces("", t.session, t.companySpace)
 }
 
 // rememberedSpaceLocked is the space last shown in the company chosen, when
@@ -173,14 +80,14 @@ func (t *tui) shownLocked(ws uint64) bool {
 // so a view that must move lands inside the company.
 func (t *tui) syncCompaniesLocked() {
 	if !t.companyLoaded {
-		t.company, t.companyLoaded = loadCompany(t.session), true
-		t.companySpace = loadCompanySpaces(t.session)
+		t.company, t.companyLoaded = prefs.LoadCompany("", t.session), true
+		t.companySpace = prefs.LoadCompanySpaces("", t.session)
 	}
 	if _, ok := t.companyLocked(); !ok && t.company != 0 && len(t.snap.Workspaces) > 0 {
 		// Only once there is a session to judge by: an empty snapshot
 		// before the first one arrives must not throw the choice away.
 		t.company = 0
-		saveCompany(t.session, 0)
+		prefs.SaveCompany("", t.session, 0)
 	}
 	if t.companies != nil {
 		t.fillCompaniesLocked()
@@ -193,16 +100,10 @@ func (t *tui) revealCompanyLocked(ws uint64) {
 	if ws == 0 || t.shownLocked(ws) {
 		return
 	}
-	next := uint64(0)
-	for _, c := range t.snap.Companies {
-		if slices.Contains(c.Workspaces, ws) {
-			next = c.ID
-			break
-		}
-	}
+	next := sidebar.CompanyHolding(&t.snap, ws)
 	t.rememberCompanySpaceLocked()
 	t.company = next
-	saveCompany(t.session, next)
+	prefs.SaveCompany("", t.session, next)
 }
 
 // landingSpaceLocked is where choosing the company chosen goes, zero to
@@ -235,7 +136,7 @@ func (t *tui) chooseCompany(id uint64) error {
 	t.mu.Lock()
 	t.rememberCompanySpaceLocked()
 	t.company = id
-	saveCompany(t.session, id)
+	prefs.SaveCompany("", t.session, id)
 	t.spacesScroll, t.agentsScroll = 0, 0
 	move := t.landingSpaceLocked()
 	if move != 0 {
@@ -296,23 +197,7 @@ func (t *tui) fillCompaniesLocked() {
 	if v.Cursor < len(v.Entries) {
 		at = v.Entries[v.Cursor].ID
 	}
-	waiting := map[uint64]int{}
-	info := sidebar.PaneIndex(&t.snap)
-	for _, w := range t.snap.Workspaces {
-		waiting[w.ID] = waitingIn(w, info)
-	}
-	all := ui.CompanyEntry{Spaces: len(t.snap.Workspaces)}
-	for _, n := range waiting {
-		all.Waiting += n
-	}
-	v.Entries = []ui.CompanyEntry{all}
-	for _, c := range t.snap.Companies {
-		e := ui.CompanyEntry{ID: c.ID, Name: c.Name, Spaces: len(c.Workspaces)}
-		for _, ws := range c.Workspaces {
-			e.Waiting += waiting[ws]
-		}
-		v.Entries = append(v.Entries, e)
-	}
+	v.Entries = sidebar.CompanyEntries(&t.snap)
 	v.Active = t.company
 	if _, ok := t.companyLocked(); !ok {
 		v.Active = 0
@@ -327,44 +212,14 @@ func (t *tui) fillCompaniesLocked() {
 	if v.Choosing == 0 {
 		return
 	}
-	var company proto.CompanyInfo
-	found := false
-	for _, c := range t.snap.Companies {
-		if c.ID == v.Choosing {
-			company, found = c, true
-		}
-	}
+	name, spaces, found := sidebar.CompanySpaces(&t.snap, v.Choosing)
 	if !found {
 		// Deleted while its spaces were being chosen: back to the list.
 		v.Choosing, v.Spaces, v.SpaceCursor = 0, nil, 0
 		return
 	}
-	v.ChoosingName = company.Name
-	v.Spaces = v.Spaces[:0]
-	for _, w := range t.snap.Workspaces {
-		detail := w.Branch
-		if w.Group != "" {
-			detail = strings.TrimSpace(w.Group + " · " + detail)
-		}
-		v.Spaces = append(v.Spaces, ui.CompanySpace{
-			ID: w.ID, Name: orDash(w.Name), Detail: strings.TrimSuffix(detail, " ·"),
-			In: slices.Contains(company.Workspaces, w.ID),
-		})
-	}
+	v.ChoosingName, v.Spaces = name, spaces
 	v.SpaceCursor = max(min(v.SpaceCursor, len(v.Spaces)-1), 0)
-}
-
-// waitingIn is how many of a space's agents want the user.
-func waitingIn(w proto.WorkspaceInfo, info map[uint64]proto.PaneInfo) int {
-	n := 0
-	for _, tab := range w.Tabs {
-		for _, id := range tab.Panes {
-			if p := info[id]; p.Agent != "" && p.State == "blocked" {
-				n++
-			}
-		}
-	}
-	return n
 }
 
 // waitingElsewhereLocked is how many agents want the user in spaces the
@@ -378,7 +233,7 @@ func (t *tui) waitingElsewhereLocked() int {
 	info := sidebar.PaneIndex(&t.snap)
 	for _, w := range t.snap.Workspaces {
 		if !t.shownLocked(w.ID) {
-			n += waitingIn(w, info)
+			n += sidebar.WaitingIn(w, info)
 		}
 	}
 	return n

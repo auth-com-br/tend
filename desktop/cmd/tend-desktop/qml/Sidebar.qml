@@ -169,6 +169,16 @@ Rectangle {
             id: spacesTitle
             text: "Spaces"
             count: spaceCount()
+            // The company shown, the TUI's mark beside its "spaces" heading:
+            // ◆ and its name, ◇ all when there are companies and none is
+            // chosen, ◇ alone when there are none yet; a ! when an agent
+            // waits in a space the company hides. A click opens the
+            // companies (core/companies.go).
+            trailing: !st.companiesOffered ? ""
+                : (st.waitingElsewhere > 0 ? "! " : "") + (st.company ? "◆ " + st.company : (st.companies > 0 ? "◇ all" : "◇ companies"))
+            trailingOn: !!st.company
+            trailingAlert: st.waitingElsewhere > 0
+            onTrailingClicked: st.panel === "companies" ? Bridge.call("panel", { name: "" }) : Bridge.call("companies.open", {})
         }
         ListView {
             id: spaceList
@@ -717,10 +727,46 @@ Rectangle {
     }
 
     component SectionTitle: Item {
+        id: section
         property alias text: label.text
         property int count: 0
+        // trailing is a button at the right of the heading, when it says
+        // anything: the companies' on the spaces' heading.
+        property string trailing: ""
+        property bool trailingOn: false
+        property bool trailingAlert: false
+        signal trailingClicked()
         width: parent ? parent.width : 0
         height: 30
+        Rectangle {
+            id: trailingChip
+            visible: section.trailing !== ""
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(trailingText.implicitWidth + 16, section.width - label.implicitWidth - 70)
+            height: 22
+            radius: 11
+            color: trailingArea.containsMouse ? theme.surface1 : (section.trailingOn ? theme.surface0 : "transparent")
+            border.color: section.trailingAlert ? theme.yellow : (section.trailingOn ? theme.accent : theme.surface1)
+            Text {
+                id: trailingText
+                anchors.centerIn: parent
+                width: parent.width - 16
+                horizontalAlignment: Text.AlignHCenter
+                text: section.trailing
+                elide: Text.ElideRight
+                color: section.trailingAlert ? theme.yellow : (section.trailingOn ? theme.accent : theme.subtext)
+                font.pixelSize: 11
+            }
+            MouseArea {
+                id: trailingArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: section.trailingClicked()
+            }
+        }
         Text {
             id: label
             x: 16

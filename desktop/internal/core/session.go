@@ -62,6 +62,8 @@ type Session struct {
 	editWatch sync.Once
 	grouped   bool
 	company   uint64
+	// companySpace is the space last shown in each company (companies.go).
+	companySpace map[uint64]uint64
 
 	// areaCols and areaRows are the panes' area in cells, which the tab is
 	// laid out in; rects is that layout.
@@ -176,6 +178,7 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 	}
 	s.applyThemeLocked()
 	s.loadFolds()
+	s.loadCompany()
 	var (
 		c       *client.Client
 		started <-chan struct{}
@@ -352,16 +355,6 @@ func (s *Session) refreshOnce() error {
 	s.mu.Lock()
 	s.snap = snap
 	prevFocus := s.focus
-	if s.company != 0 {
-		// A company deleted, here or by another client, stops being chosen.
-		found := false
-		for _, co := range snap.Companies {
-			found = found || co.ID == s.company
-		}
-		if !found {
-			s.company = 0
-		}
-	}
 	if s.pinned != 0 {
 		for _, w := range snap.Workspaces {
 			for _, t := range w.Tabs {
@@ -371,9 +364,11 @@ func (s *Session) refreshOnce() error {
 			}
 		}
 	}
-	if s.workspace == 0 {
+	opening := s.workspace == 0
+	if opening {
 		s.workspace = snap.ActiveWorkspace
 	}
+	s.settleCompanyLocked(opening)
 	ws, ok := workspaceIn(snap, s.workspace)
 	if !ok {
 		s.workspace, s.tab, s.focus = 0, 0, 0
@@ -739,6 +734,9 @@ func (s *Session) NewWorkspace() error {
 	s.mu.Unlock()
 	ws, err := c.NewWorkspace("")
 	if err != nil {
+		return err
+	}
+	if err := s.intoCompany(ws); err != nil {
 		return err
 	}
 	tab, _, err := c.NewTab(ws, "", proto.PaneSpec{})

@@ -30,14 +30,22 @@ type State struct {
 	// — what needs you, then what finished unseen, then what works, then
 	// the idle; the latest change first in each), "all" (the session's
 	// order) or "tab" (the session's, under their tabs).
-	AgentOrder string    `json:"agentOrder"`
-	Waiting    int       `json:"waiting"`
-	Workspace  uint64    `json:"workspace"`
-	Tabs       []TabRow  `json:"tabs"`
-	Panes      []PaneBox `json:"panes"`
-	Focus      uint64    `json:"focus"`
-	AreaCols   int       `json:"areaCols"`
-	AreaRows   int       `json:"areaRows"`
+	AgentOrder string `json:"agentOrder"`
+	// Company is the company the sidebar shows, by name, "" for every
+	// space; Companies how many the session has; CompaniesOffered whether
+	// the server has companies at all; WaitingElsewhere how many agents
+	// want the person in spaces the company hides (companies.go).
+	Company          string    `json:"company,omitempty"`
+	Companies        int       `json:"companies"`
+	CompaniesOffered bool      `json:"companiesOffered,omitempty"`
+	WaitingElsewhere int       `json:"waitingElsewhere,omitempty"`
+	Waiting          int       `json:"waiting"`
+	Workspace        uint64    `json:"workspace"`
+	Tabs             []TabRow  `json:"tabs"`
+	Panes            []PaneBox `json:"panes"`
+	Focus            uint64    `json:"focus"`
+	AreaCols         int       `json:"areaCols"`
+	AreaRows         int       `json:"areaRows"`
 	// NewAgents are the agents installed on the server's machine, which
 	// the new-tab menu offers.
 	NewAgents []NewAgent `json:"newAgents"`
@@ -69,15 +77,16 @@ type State struct {
 	// state, drawn large (whatsapp.go).
 	Messenger *WhatsAppState `json:"messenger,omitempty"`
 	// The global menu's tools' screens, each while it is open (tools.go).
-	MCP          *MCPState      `json:"mcp,omitempty"`
-	Perm         *PermState     `json:"perm,omitempty"`
-	AgentsScreen *AgentsState   `json:"agentsScreen,omitempty"`
-	Sessions     *SessionsState `json:"sessions,omitempty"`
-	Context      *ContextState  `json:"context,omitempty"`
-	About        *AboutState    `json:"about,omitempty"`
-	Notes        *NotesState    `json:"notes,omitempty"`
-	Phone        *PhoneState    `json:"phone,omitempty"`
-	Servers      *ServersState  `json:"servers,omitempty"`
+	MCP             *MCPState       `json:"mcp,omitempty"`
+	Perm            *PermState      `json:"perm,omitempty"`
+	AgentsScreen    *AgentsState    `json:"agentsScreen,omitempty"`
+	Sessions        *SessionsState  `json:"sessions,omitempty"`
+	Context         *ContextState   `json:"context,omitempty"`
+	About           *AboutState     `json:"about,omitempty"`
+	Notes           *NotesState     `json:"notes,omitempty"`
+	Phone           *PhoneState     `json:"phone,omitempty"`
+	Servers         *ServersState   `json:"servers,omitempty"`
+	CompaniesScreen *CompaniesState `json:"companiesScreen,omitempty"`
 	// Dock is the right side, while it is open; DockWidth the width its
 	// panel was last dragged to, kept between runs (0, its own).
 	Dock      *DockState `json:"dock,omitempty"`
@@ -342,6 +351,7 @@ func (s *Session) State() State {
 	}
 	st.Spent = s.liveCostLocked()
 	s.toolStateLocked(&st)
+	s.companyHeadingLocked(&st)
 	st.Toasts = append([]Toast(nil), s.notes.shown...)
 	if s.snap.Update != nil {
 		st.Update = s.snap.Update.Ready

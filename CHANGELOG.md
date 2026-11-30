@@ -3,6 +3,11 @@
 What changed in each release of tend, newest first. The same text is each
 release's notes on GitHub and what "what's new" shows inside tend.
 
+## Unreleased
+
+#### New
+- **Companies in the window.** The companies the terminal has (prefix O) are in the window too: the chip beside the sidebar's "Spaces" heading — ◆ and the company shown, or ◇ all — or "Companies" in the palette opens them. Make one, rename it, tick the spaces it holds, show it, delete it (asked first; its spaces stay). With one shown, the sidebar lists its spaces and their agents only, a new space goes into it, and a ! on the chip says an agent waits in a space it hides. The company shown is the terminal's too: both open on the one either left.
+
 ## v0.20.0 — 2026-11-30
 
 #### New
