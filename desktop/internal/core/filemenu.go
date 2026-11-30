@@ -154,7 +154,7 @@ func (s *Session) runFileMenu(action string) error {
 		// and nothing outside git's keeping comes back (the TUI's ask).
 		s.setPrompt(&Prompt{Kind: fileDelete, Title: "Delete " + what + "? Type yes"})
 	case fileChangeFolder:
-		s.setPrompt(&Prompt{Kind: fileChangeFolder, Title: "Show folder", Text: tildeHome(root)})
+		s.setPrompt(&Prompt{Kind: fileChangeFolder, Title: "Show folder", Text: tildeHome(root), Browse: s.browseFrom(root)})
 	case fileOpenExternal:
 		return explorer.OpenWithSystem(t.Path)
 	case fileReveal:

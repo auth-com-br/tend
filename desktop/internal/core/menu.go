@@ -27,6 +27,11 @@ type Prompt struct {
 	Kind  string `json:"kind"`
 	Title string `json:"title"`
 	Text  string `json:"text"`
+	// Browse is where a folder chooser beside the line opens, for a
+	// prompt that asks for a folder: picked, rather than typed out whole.
+	// Empty is no chooser, as in a window on another machine, where this
+	// computer's folders are not the ones asked for.
+	Browse string `json:"browse,omitempty"`
 	// What it is about.
 	Pane      uint64 `json:"-"`
 	Tab       uint64 `json:"-"`
@@ -284,7 +289,7 @@ func (s *Session) runMenu(m ui.Menu, item ui.MenuItem) error {
 			}
 		}
 		s.mu.Unlock()
-		s.setPrompt(&Prompt{Kind: promptGroupDir, Title: "folder for " + m.Group, Text: dir, Group: m.Group})
+		s.setPrompt(&Prompt{Kind: promptGroupDir, Title: "folder for " + m.Group, Text: tildeHome(dir), Group: m.Group, Browse: s.browseFrom(dir)})
 		return nil
 	case ui.MenuGroupDirClear:
 		return c.SetGroupDir(m.Group, "")
@@ -709,6 +714,24 @@ func tildeHome(dir string) string {
 		return "~" + strings.TrimPrefix(dir, home)
 	}
 	return dir
+}
+
+// browseFrom is where a folder chooser opens: the folder already given
+// when it is still there, else home. Empty in a window on another machine.
+func (s *Session) browseFrom(dir string) string {
+	if s.place.Remote() {
+		return ""
+	}
+	if dir = expandHome(dir); dir != "" {
+		if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
+			return dir
+		}
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "/"
+	}
+	return home
 }
 
 func expandHome(dir string) string {

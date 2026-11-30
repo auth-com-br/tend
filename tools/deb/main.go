@@ -68,20 +68,24 @@ const (
 // with QML_IMPORT_TRACE=1 against Ubuntu 26.04's Qt 6.10 and asking dpkg
 // -S whose each directory is: QtQuick and QtQuick.Window are imported by
 // main.qml, and QtQml, QtQml.Models and QtQml.WorkerScript come with them.
-// A new import in desktop/cmd/tend-desktop/qml belongs here too.
+// A new import in desktop/cmd/tend-desktop/qml belongs here too: so is
+// QtQuick.Dialogs, the folder chooser of a prompt that asks for a folder
+// (FolderPick.qml), which brings the Controls its own dialog is drawn with.
 var desktopQML = []string{
 	"qml6-module-qtqml",
 	"qml6-module-qtqml-models",
 	"qml6-module-qtqml-workerscript",
 	"qml6-module-qtquick",
+	"qml6-module-qtquick-dialogs",
 	"qml6-module-qtquick-window",
 }
 
 // desktopRecommends are what makes the window whole but not start:
 // QtWebEngine for the browser tab (loaded only when one opens), and Qt's
 // Wayland platform, without which Qt draws through XWayland on a Wayland
-// desktop — it works, scaled and blurrier.
-var desktopRecommends = []string{"qml6-module-qtwebengine", "qt6-wayland"}
+// desktop — it works, scaled and blurrier. And GTK's platform theme, with
+// which the folder chooser is the desktop's own rather than Qt's.
+var desktopRecommends = []string{"qml6-module-qtwebengine", "qt6-wayland", "qt6-gtk-platformtheme"}
 
 type builder struct {
 	arch, out, root, maintainer string

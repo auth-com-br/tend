@@ -7,6 +7,8 @@ release's notes on GitHub and what "what's new" shows inside tend.
 
 #### New
 - **Servers in the window.** The machines tend works on, in a screen of their own (Ctrl+Shift+M, or the button atop the sidebar): add one by its ssh target, rename it, turn it off, forget it — the same list as `tend machine`. Each is checked as the screen opens, with what is running there (spaces, agents working, agents waiting for you) or why it cannot be reached. Choosing one opens it in a window of its own, named after it. With servers saved, the window asks where to work as it opens; "open this computer next time without asking" (or `[desktop] servers_at_start = "here"`) stops it asking. A window on another machine logs in with an ssh key; the files, issues, errors and tickets of its dock are not there yet.
+- **Folded groups stay folded.** A group folded shut in the sidebar is shut the next time tend or the window opens on that session, as herdr keeps it: in a file of the client's (`client-shell/` in the state directory), shared by the terminal and the window — a fold is what you are looking at, never sent to the server.
+- **Choose a group's folder.** "set folder" on a group, and the files tab's "change folder", have a **Choose…** button beside the line: the desktop's own folder chooser, opening in the folder already set. The .deb now depends on `qml6-module-qtquick-dialogs`.
 
 ## v0.19.0 — 2026-11-28
 

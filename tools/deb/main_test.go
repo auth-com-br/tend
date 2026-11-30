@@ -79,7 +79,8 @@ func TestThePackagesCarryTheirFilesAndDependOnTheRightThings(t *testing.T) {
 	desktop := inspect("tend-desktop_0.18.0+git3.gabc1234_amd64.deb", "-f")
 	for _, want := range []string{
 		"Depends: tend (= 0.18.0+git3.gabc1234), libc6 (>= 2.34), libqt6quick6 (>= 6.6.0), qml6-module-qtqml,",
-		"qml6-module-qtquick-window", "Recommends: qml6-module-qtwebengine, qt6-wayland",
+		"qml6-module-qtquick-dialogs", "qml6-module-qtquick-window",
+		"Recommends: qml6-module-qtwebengine, qt6-wayland, qt6-gtk-platformtheme",
 	} {
 		if !strings.Contains(desktop, want) {
 			t.Errorf("tend-desktop's control lacks %q:\n%s", want, desktop)

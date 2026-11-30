@@ -16,7 +16,8 @@ pkg-config. On Ubuntu:
 ```
 sudo apt install build-essential pkg-config qt6-base-dev qt6-declarative-dev \
   qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
-  qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript
+  qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript \
+  qml6-module-qtquick-dialogs
 ```
 
 ```
@@ -76,8 +77,10 @@ version is `git describe` made a Debian one (`v0.18.0-17-gfb2cbbb` is
   tend beside it, both in `/usr/bin`), on the Qt libraries `dpkg-shlibdeps`
   reads from the binary, and on the QML modules it loads, which no linker
   sees: `qml6-module-qtqml`, `-qtqml-models`, `-qtqml-workerscript`,
-  `-qtquick`, `-qtquick-window`. Recommends `qml6-module-qtwebengine` (the
-  browser tab, loaded only when one opens) and `qt6-wayland`.
+  `-qtquick`, `-qtquick-dialogs` (the folder chooser), `-qtquick-window`.
+  Recommends `qml6-module-qtwebengine` (the browser tab, loaded only when
+  one opens), `qt6-wayland` and `qt6-gtk-platformtheme` (the folder
+  chooser as GNOME's own).
 - **tend-whatsapp** — `/usr/bin/tend-whatsapp`; depends on `tend` of the
   same version.
 

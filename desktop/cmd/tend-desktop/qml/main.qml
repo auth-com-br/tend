@@ -933,7 +933,7 @@ Window {
         Rectangle {
             id: promptBox
             anchors.centerIn: parent
-            width: 420
+            width: browseButton.visible ? 540 : 420
             height: 120
             radius: 10
             color: theme.mantle
@@ -950,7 +950,7 @@ Window {
             Rectangle {
                 x: 16
                 y: 50
-                width: parent.width - 32
+                width: parent.width - 32 - (browseButton.visible ? browseButton.width + 8 : 0)
                 height: 34
                 radius: 6
                 color: theme.base
@@ -969,10 +969,52 @@ Window {
                     Keys.onEscapePressed: Bridge.call("prompt.cancel", {})
                 }
             }
+            // A prompt for a folder: the desktop's chooser, to pick it
+            // instead of typing the whole path.
+            Rectangle {
+                id: browseButton
+                visible: !!(st.prompt && st.prompt.browse) && folderPick.status === Loader.Ready
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                y: 50
+                width: browseLabel.implicitWidth + 24
+                height: 34
+                radius: 6
+                color: browseArea.containsMouse ? theme.surface1 : theme.surface0
+                Text {
+                    id: browseLabel
+                    anchors.centerIn: parent
+                    text: "Choose…"
+                    color: theme.text
+                    font.pixelSize: 13
+                }
+                MouseArea {
+                    id: browseArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        folderPick.item.from = st.prompt.browse
+                        folderPick.item.open()
+                    }
+                }
+            }
+            Loader {
+                id: folderPick
+                active: !!(st.prompt && st.prompt.browse)
+                source: "FolderPick.qml"
+                Connections {
+                    target: folderPick.item
+                    function onPicked(path) {
+                        promptInput.text = path
+                        promptInput.forceActiveFocus()
+                    }
+                }
+            }
             Text {
                 x: 18
                 y: 92
-                text: "enter to confirm · esc to cancel"
+                text: browseButton.visible ? "enter to confirm · esc to cancel · or choose the folder" : "enter to confirm · esc to cancel"
                 color: theme.overlay0
                 font.pixelSize: 11
             }
