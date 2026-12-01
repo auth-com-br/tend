@@ -1,7 +1,7 @@
 // Package mcptools is the MCP server the agents run (`tend whatsapp serve`):
 // tools to list the owner's WhatsApp chats, read one, search them, and
 // propose a reply. Each tool is one call on the daemon's socket; the framing
-// is tend's own MCP server's (internal/mcpserve), shared.
+// is tend's own MCP server's, shared through tend's sdk/mcp.
 //
 // There is no tool that sends. propose_reply keeps the reply pending in the
 // daemon and returns its id; the owner approves it, or not.
@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/auth-com-br/tend/internal/mcpserve"
+	"github.com/auth-com-br/tend/sdk/mcp"
 	"github.com/auth-com-br/tend/whatsapp/internal/daemon"
 	"github.com/auth-com-br/tend/whatsapp/internal/store"
 )
@@ -34,7 +34,7 @@ type Tools struct {
 	Location *time.Location
 }
 
-var _ mcpserve.Tools = (*Tools)(nil)
+var _ mcp.Tools = (*Tools)(nil)
 
 // Info is the server's name and what the agent is told about it.
 func (t *Tools) Info() (string, string) {
@@ -146,7 +146,7 @@ func (t *Tools) Call(name string, args map[string]any) (string, error) {
 const maxShown = 5 << 20
 
 // CallImages runs one tool; download_media answers with the image too.
-func (t *Tools) CallImages(name string, args map[string]any) (string, []mcpserve.Image, error) {
+func (t *Tools) CallImages(name string, args map[string]any) (string, []mcp.Image, error) {
 	if name == "download_media" {
 		return t.download(args)
 	}
@@ -155,7 +155,7 @@ func (t *Tools) CallImages(name string, args map[string]any) (string, []mcpserve
 }
 
 // download is download_media: the file, and the image to see.
-func (t *Tools) download(args map[string]any) (string, []mcpserve.Image, error) {
+func (t *Tools) download(args map[string]any) (string, []mcp.Image, error) {
 	chat, err := need(args, "chat")
 	if err != nil {
 		return "", nil, err
@@ -186,7 +186,7 @@ func (t *Tools) download(args map[string]any) (string, []mcpserve.Image, error) 
 	if mimetype == "" {
 		mimetype = "image/jpeg"
 	}
-	return text + "; it is shown below", []mcpserve.Image{{Data: data, MimeType: strings.TrimSpace(mimetype)}}, nil
+	return text + "; it is shown below", []mcp.Image{{Data: data, MimeType: strings.TrimSpace(mimetype)}}, nil
 }
 
 // call runs one of the text tools.
@@ -319,7 +319,7 @@ func (t *Tools) call(name string, args map[string]any) (string, error) {
 		}
 		return fmt.Sprintf("reply %d to %s is waiting for the owner's approval; it has not been sent", r.Reply.ID, nameOr(store.Chat{JID: r.Reply.Chat, Name: r.Reply.ChatName})), nil
 	}
-	return "", fmt.Errorf("%w: %s", mcpserve.ErrUnknownTool, name)
+	return "", fmt.Errorf("%w: %s", mcp.ErrUnknownTool, name)
 }
 
 // line is one message as an agent reads it; in a search, with its chat.

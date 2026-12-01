@@ -55,7 +55,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 
-	"github.com/auth-com-br/tend/internal/transport"
+	"github.com/auth-com-br/tend/sdk/socket"
 )
 
 // Request is one call.
@@ -93,12 +93,12 @@ type LinkEvent struct {
 // SocketPath is the daemon's socket: a directory of its own under tend's
 // runtime directory, so that listing the sessions there does not find it.
 func SocketPath() (string, error) {
-	dir, err := transport.RuntimeDir()
+	dir, err := socket.RuntimeDir()
 	if err != nil {
 		return "", err
 	}
 	path := filepath.Join(dir, "whatsapp", "daemon.sock")
-	if err := transport.CheckSocketPath(path); err != nil {
+	if err := socket.CheckSocketPath(path); err != nil {
 		return "", err
 	}
 	return path, nil
@@ -107,7 +107,7 @@ func SocketPath() (string, error) {
 // StateDir is where the databases are: tend's state directory, under
 // whatsapp/. They are kept on this machine and nowhere else.
 func StateDir() (string, error) {
-	dir, err := transport.StateDir()
+	dir, err := socket.StateDir()
 	if err != nil {
 		return "", err
 	}

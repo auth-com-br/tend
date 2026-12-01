@@ -5,12 +5,12 @@ import (
 	"net"
 	"time"
 
-	"github.com/auth-com-br/tend/internal/api"
-	"github.com/auth-com-br/tend/internal/transport"
+	"github.com/auth-com-br/tend/sdk/api"
+	"github.com/auth-com-br/tend/sdk/socket"
 	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
-func apiSocketPath(session string) (string, error) { return transport.APISocketPath(session) }
+func apiSocketPath(session string) (string, error) { return socket.APISocketPath(session) }
 
 // notify is `tend notify title body` on the session at path, best effort.
 func notify(path, title, body string) {

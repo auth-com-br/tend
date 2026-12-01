@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auth-com-br/tend/internal/mcpserve"
+	"github.com/auth-com-br/tend/sdk/mcp"
 	"github.com/auth-com-br/tend/whatsapp/internal/daemon"
 	"github.com/auth-com-br/tend/whatsapp/internal/store"
 )
@@ -104,7 +104,7 @@ func TestTheToolsAreTheseAndNoneSends(t *testing.T) {
 	in := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}` + "\n" +
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n"
 	var out bytes.Buffer
-	if err := mcpserve.ServeTools(tools, "test", strings.NewReader(in), &out); err != nil {
+	if err := mcp.Serve(tools, "test", strings.NewReader(in), &out); err != nil {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")

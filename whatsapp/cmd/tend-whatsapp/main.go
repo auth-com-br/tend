@@ -30,8 +30,8 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/auth-com-br/tend/internal/api"
-	"github.com/auth-com-br/tend/internal/mcpserve"
+	"github.com/auth-com-br/tend/sdk/api"
+	"github.com/auth-com-br/tend/sdk/mcp"
 	"github.com/auth-com-br/tend/whatsapp/internal/daemon"
 	"github.com/auth-com-br/tend/whatsapp/internal/mcptools"
 	"github.com/auth-com-br/tend/whatsapp/internal/qrterm"
@@ -403,7 +403,7 @@ func runServe(args []string) error {
 		return err
 	}
 	tools := &mcptools.Tools{Daemon: c, By: os.Getenv(api.EnvPaneID)}
-	return mcpserve.ServeTools(tools, version, os.Stdin, os.Stdout)
+	return mcp.Serve(tools, version, os.Stdin, os.Stdout)
 }
 
 func runPending(args []string) error {

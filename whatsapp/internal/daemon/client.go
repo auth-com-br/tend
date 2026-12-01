@@ -11,13 +11,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/auth-com-br/tend/internal/transport"
+	"github.com/auth-com-br/tend/sdk/socket"
 )
 
-// Listen takes the daemon's socket, private to its owner: transport.Listen
+// Listen takes the daemon's socket, private to its owner: socket.Listen
 // makes the directory 0700 and the socket 0600, and refuses a socket another
 // daemon is still answering on — one number has one connection.
-func Listen(path string) (net.Listener, error) { return transport.Listen(path) }
+func Listen(path string) (net.Listener, error) { return socket.Listen(path) }
 
 // RemoteError is an error the daemon answered with.
 type RemoteError struct{ ErrorBody }
