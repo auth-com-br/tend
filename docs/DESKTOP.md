@@ -30,6 +30,25 @@ desktop/bin/tend-desktop -s work
 The first build compiles the Qt bindings and takes a few minutes; later ones
 are cached.
 
+**On the owner's machine** the window is built against Qt 6.8.3 from the Qt
+installer (`~/Qt/6.8.3/gcc_64`), not the system's Qt 6.2, and the build must be
+told both where to find it and where the binary will find it at run time:
+
+```
+export PKG_CONFIG_PATH=$HOME/Qt/6.8.3/gcc_64/lib/pkgconfig
+export CGO_LDFLAGS="-Wl,-rpath,$HOME/Qt/6.8.3/gcc_64/lib"
+make desktop-install INSTALL_DIR=$HOME/.local/bin
+```
+
+Without the rpath the binary links against 6.8 and loads the system's 6.2 at
+run time: it does not start (`version Qt_6.8 not found`), and the install
+replaces a working window with that one — it happened on 2026-12-01.
+`~/.local/lib/pkgconfig-qt6` describes the system's 6.2; do not point
+`PKG_CONFIG_PATH` at it. `make desktop-check` needs
+`LD_LIBRARY_PATH=$HOME/Qt/6.8.3/gcc_64/lib` for the same reason: the test
+binary has no rpath. Without `INSTALL_DIR`, asdf's `GOBIN` takes the install
+somewhere `~/.local/bin` shadows.
+
 `tend-desktop` starts a session's server with the `tend` binary — the one
 beside it, else the one on PATH, else `-tend <path>` — so the server is always
 the terminal tend's, and a desktop and a tend installed together are the same
