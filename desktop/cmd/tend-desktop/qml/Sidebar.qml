@@ -104,6 +104,27 @@ Rectangle {
                     Rectangle { x: 6; y: 11; width: 2; height: 1.5; color: parent.ink }
                 }
             }
+            // Names hidden for a recording (Ctrl+Shift+X); lit while they are.
+            IconButton {
+                tip: st.privacy ? "Show names (Ctrl+Shift+X)" : "Hide names for a recording (Ctrl+Shift+X)"
+                on: st.privacy === true
+                onClicked: Bridge.call("privacy", {})
+                // An eye, drawn, struck through while names are hidden.
+                Item {
+                    anchors.centerIn: parent
+                    width: 14
+                    height: 14
+                    readonly property color ink: parent.ink
+                    Rectangle { y: 3; width: 14; height: 8; radius: 4; color: "transparent"; border.color: parent.ink; border.width: 1.5 }
+                    Rectangle { x: 5; y: 5; width: 4; height: 4; radius: 2; color: parent.ink }
+                    Rectangle {
+                        visible: st.privacy === true
+                        x: 6.25; y: -1; width: 1.5; height: 16
+                        rotation: -45
+                        color: parent.ink
+                    }
+                }
+            }
             // The servers (Ctrl+Shift+M): another machine, in a window.
             IconButton {
                 tip: "Servers (Ctrl+Shift+M)"

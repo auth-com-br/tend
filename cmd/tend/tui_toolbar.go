@@ -31,7 +31,7 @@ func (t *tui) toolbarLocked() []ui.ToolbarItem {
 		items = append(items, ui.ToolbarItem{
 			ID:       id,
 			Label:    toolLabels[id],
-			Active:   id == ui.ToolFiles && t.filesPanelLocked() != 0,
+			Active:   (id == ui.ToolFiles && t.filesPanelLocked() != 0) || (id == ui.ToolPrivacy && t.privacy),
 			Disabled: !toolReady(id),
 			Hover:    id == t.toolbarHover,
 			Focused:  t.navigating && t.nav.tool == id,
@@ -81,6 +81,9 @@ func (t *tui) runTool(id string) error {
 		return t.openContext()
 	case ui.ToolBrowser:
 		t.startPrompt(promptOpenURL)
+		return nil
+	case ui.ToolPrivacy:
+		t.togglePrivacy()
 		return nil
 	}
 	return nil

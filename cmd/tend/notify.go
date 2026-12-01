@@ -9,6 +9,7 @@ import (
 	"github.com/auth-com-br/tend/internal/asks"
 	"github.com/auth-com-br/tend/internal/detect"
 	"github.com/auth-com-br/tend/internal/notify"
+	"github.com/auth-com-br/tend/internal/privacy"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/sidebar"
 	"github.com/auth-com-br/tend/internal/ui"
@@ -60,6 +61,11 @@ func (t *tui) announceFrom(e *endpoint, ev proto.Event) {
 
 	var agent, where string
 	muted := false
+	var names *privacy.Names
+	if t.privacy {
+		names = privacy.For(snap)
+	}
+	hide := names.On()
 	for _, p := range snap.Panes {
 		if p.ID == ev.Pane {
 			agent, muted = p.Agent, p.Muted
@@ -74,7 +80,7 @@ func (t *tui) announceFrom(e *endpoint, ev proto.Event) {
 		for _, tab := range w.Tabs {
 			for _, id := range tab.Panes {
 				if id == ev.Pane {
-					where = sidebar.AgentLabel(w, tab)
+					where = sidebar.NamedAgentLabel(names, w, tab)
 				}
 			}
 		}
@@ -103,6 +109,12 @@ func (t *tui) announceFrom(e *endpoint, ev proto.Event) {
 		// question to quote, the notice is as it always was.
 		go func() {
 			title, body := agent+" needs attention", where
+			if hide {
+				// What it asks is the agent's own words about the work,
+				// which name the client as often as anything does.
+				t.raiseOn(machine, ui.ToastAttention, title, body, ev.Pane, t.soundFor(agent, notify.SoundRequest))
+				return
+			}
 			if screen, err := t.client.PaneScreen(ev.Pane); err == nil {
 				if asked := asks.Read(screen.Text); asked != "" {
 					title, body = agent+" needs attention · "+where, asked
@@ -195,6 +207,14 @@ func (t *tui) deliverDue() {
 // deliver says it, by whichever means are turned on. kind and pane are for
 // tend's own card: what colour its dot is, and where a click on it goes.
 func (t *tui) deliver(machine, kind, title, body string, pane uint64, sound notify.Sound) {
+	t.mu.Lock()
+	if names := t.namesLocked(); names.On() {
+		// The net under every notice: a script's, another machine's, one
+		// raised before the mode was turned on and held until now. A system
+		// notification leaves the window, where the frame cannot swap it.
+		title, body = names.Text(title), names.Text(body)
+	}
+	t.mu.Unlock()
 	if t.toasts != "off" {
 		// tend's own card, herdr's "herdr" delivery, for every setting but
 		// off: the terminal's or the desktop's notification is for somebody

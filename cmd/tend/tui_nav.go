@@ -674,6 +674,7 @@ func (t *tui) sidebarViewLocked() sidebar.View {
 		Multi:      t.multiMachineLocked(),
 		DropGroup:  t.spaceDropGroup,
 		DropTarget: t.spaceDropTarget,
+		Names:      t.sidebarNamesLocked(),
 	}
 }
 

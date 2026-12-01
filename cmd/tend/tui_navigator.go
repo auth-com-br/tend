@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/auth-com-br/tend/internal/privacy"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/ui"
 )
@@ -79,7 +80,7 @@ func (t *tui) closeNavigator() {
 // called by the name the user gave it, then what its agent is called, then
 // its title, then its place, as herdr names them.
 func (t *tui) navigatorSourceLocked() ui.NavSource {
-	src := ui.NavSource{Focused: t.focus, Workspaces: navWorkspaces(&t.snap)}
+	src := ui.NavSource{Focused: t.focus, Workspaces: navWorkspaces(&t.snap, t.privacy)}
 	if !t.multiMachineLocked() {
 		return src
 	}
@@ -94,7 +95,7 @@ func (t *tui) navigatorSourceLocked() ui.NavSource {
 		case e.id == t.machines.active:
 			m.Shown, m.Stale, m.Workspaces = true, false, src.Workspaces
 		case e.have:
-			m.Workspaces = navWorkspaces(&e.snap)
+			m.Workspaces = navWorkspaces(&e.snap, t.privacy)
 			if t.navigator != nil {
 				m.Expanded = t.navigator.remoteExpanded[e.id]
 			}
@@ -104,17 +105,23 @@ func (t *tui) navigatorSourceLocked() ui.NavSource {
 	return src
 }
 
-// navWorkspaces is one session's spaces as the navigator lists them.
-func navWorkspaces(snap *proto.SessionSnapshot) []ui.NavWorkspace {
+// navWorkspaces is one session's spaces as the navigator lists them; hide
+// lists them under the names a recording shows (tui_privacy.go). The search
+// matches what is listed, so typing a client's name finds nothing then.
+func navWorkspaces(snap *proto.SessionSnapshot, hide bool) []ui.NavWorkspace {
+	var names *privacy.Names
+	if hide {
+		names = privacy.For(snap)
+	}
 	panes := make(map[uint64]proto.PaneInfo, len(snap.Panes))
 	for _, p := range snap.Panes {
 		panes[p.ID] = p
 	}
 	var out []ui.NavWorkspace
 	for _, w := range snap.Workspaces {
-		nw := ui.NavWorkspace{ID: w.ID, Label: orDash(w.Name), Branch: w.Branch}
+		nw := ui.NavWorkspace{ID: w.ID, Label: orDash(names.Space(w)), Branch: names.Text(w.Branch)}
 		for i, tab := range w.Tabs {
-			label := tab.Name
+			label := names.Tab(tab)
 			if label == "" {
 				label = "tab " + strconv.Itoa(i+1)
 			}
@@ -122,7 +129,7 @@ func navWorkspaces(snap *proto.SessionSnapshot) []ui.NavWorkspace {
 			for j, id := range tab.Panes {
 				p := panes[id]
 				nt.Panes = append(nt.Panes, ui.NavPane{
-					ID: id, Label: navigatorPaneLabel(p, j), Meta: p.Dir, State: navState(p),
+					ID: id, Label: navigatorPaneLabel(names, p, j), Meta: names.Text(p.Dir), State: navState(p),
 				})
 			}
 			nw.Tabs = append(nw.Tabs, nt)
@@ -132,16 +139,16 @@ func navWorkspaces(snap *proto.SessionSnapshot) []ui.NavWorkspace {
 	return out
 }
 
-func navigatorPaneLabel(p proto.PaneInfo, index int) string {
+func navigatorPaneLabel(names *privacy.Names, p proto.PaneInfo, index int) string {
 	switch {
 	case p.Named && p.Title != "":
-		return p.Title
+		return names.Pane(p)
 	case p.Display != "":
-		return p.Display
+		return names.Display(p)
 	case p.Agent != "":
 		return p.Agent
 	case p.Title != "":
-		return p.Title
+		return names.Pane(p)
 	}
 	return "pane " + strconv.Itoa(index+1)
 }

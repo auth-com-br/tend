@@ -45,6 +45,12 @@ func mustTitle(template string) *config.WindowTitleTemplate {
 // windowTitleLocked is the title to write now, or false for none. The caller
 // holds the lock.
 func (t *tui) windowTitleLocked() (string, bool) {
+	if t.privacy {
+		// The title is the one thing that leaves the window — the screen
+		// recorder's list of windows, the taskbar — and a script's title can
+		// say anything, so while names are hidden it says only this.
+		return "tend", true
+	}
 	if t.snap.WindowTitle != "" {
 		// Set by a script over the API, and it wins until it is cleared.
 		return config.SanitizeWindowTitle(t.snap.WindowTitle)

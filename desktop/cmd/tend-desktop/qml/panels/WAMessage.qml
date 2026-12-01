@@ -82,7 +82,7 @@ Item {
             Row {
                 id: nameRow
                 visible: msgItem.group && !m.fromMe && !!m.first
-                Text { id: nameText; text: m.from || ""; textFormat: Text.PlainText; color: root.tintOf(m.from || ""); font.pixelSize: 11; font.bold: true }
+                PrivateText { id: nameText; text: m.from || ""; color: root.tintOf(m.from || ""); font.pixelSize: 11; font.bold: true }
             }
             // Media: a card with what it is, and what can be done.
             Rectangle {

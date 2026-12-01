@@ -106,6 +106,16 @@ func (t *tui) startPrompt(kind promptKind) {
 		}
 		t.promptText = tildeHome(t.promptText)
 	}
+	if t.privacy {
+		switch kind {
+		case promptRenameTab, promptRenameSpace, promptRenamePane, promptRenameGroup, promptGroupDir:
+			// What is being renamed would be on screen in the field, and
+			// the frame cannot swap it: it is the text being edited.
+			t.promptText, t.promptPristine = "", false
+		case promptNewWorktree:
+			t.promptRepo = ""
+		}
+	}
 	t.dirty = true
 	t.mu.Unlock()
 	t.wakeUp()

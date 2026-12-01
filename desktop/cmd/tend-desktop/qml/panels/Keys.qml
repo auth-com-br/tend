@@ -29,6 +29,7 @@ ToolFrame {
         { k: "Ctrl+Shift+H", d: "The pane's history in your editor" },
         { k: "Ctrl+Shift+B", d: "Files tab" },
         { k: "Ctrl+Shift+A", d: "Agenda" },
+        { k: "Ctrl+Shift+X", d: "Hide names for a recording (again to show them)" },
         { k: "Ctrl+Shift+M", d: "Servers: open another machine in a window" },
         { k: "Ctrl+S", d: "In a file's tab: save it" },
         { k: "Ctrl+F · Ctrl+H", d: "In a file's tab: find · find and replace" },

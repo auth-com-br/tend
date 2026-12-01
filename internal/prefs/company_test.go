@@ -42,3 +42,21 @@ func TestTheCompanyChosenIsKeptWhereTheTerminalAlwaysKeptIt(t *testing.T) {
 		t.Errorf("choosing every space left the file: %v", err)
 	}
 }
+
+// TestHidingNamesIsRememberedAcrossClients: what one client turns on, the
+// next client to start reads, and off removes it. If it regresses, a
+// recording that reconnects shows every name it was hiding.
+func TestHidingNamesIsRememberedAcrossClients(t *testing.T) {
+	t.Setenv("TEND_STATE_DIR", t.TempDir())
+	if LoadPrivacy() {
+		t.Fatal("on before anyone turned it on")
+	}
+	SavePrivacy(true)
+	if !LoadPrivacy() {
+		t.Fatal("turned on and read as off")
+	}
+	SavePrivacy(false)
+	if LoadPrivacy() {
+		t.Fatal("turned off and read as on")
+	}
+}

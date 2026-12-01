@@ -131,6 +131,10 @@ const (
 	// (tmux's synchronize-panes; herdr#949 asks it of herdr), until it is
 	// pressed again. Each client's own, as zoom is.
 	CommandSyncInput
+	// CommandPrivacy hides the names of spaces, agents, tabs, groups and
+	// companies on this client's screen, for recording it, until it is
+	// pressed again (tend's own, prefix+V, for video).
+	CommandPrivacy
 	// CommandLiteralPrefix sends the prefix key itself to the pane, which is
 	// how an inner multiplexer or an editor bound to Ctrl+B still receives it.
 	CommandLiteralPrefix
@@ -256,6 +260,8 @@ func (c Command) String() string {
 		return "tickets"
 	case CommandCompanies:
 		return "companies"
+	case CommandPrivacy:
+		return "privacy"
 	default:
 		return "none"
 	}
@@ -306,6 +312,7 @@ var Keys = []struct {
 	{"C", CommandContext, "context: captured, to send to an agent"},
 	{"B", CommandBrowser, "open a page in the browser"},
 	{"O", CommandCompanies, "companies: which spaces the sidebar shows"},
+	{"V", CommandPrivacy, "hide names, for recording (again to show them)"},
 	{"g", CommandNavigator, "find a space, tab or pane"},
 	{"w", CommandNavigate, "walk the sidebar"},
 	{"m", CommandMenu, "menu"},
@@ -404,6 +411,7 @@ func DefaultBindings() map[string]Command {
 		"C":         CommandContext,
 		"B":         CommandBrowser,
 		"O":         CommandCompanies,
+		"V":         CommandPrivacy,
 		"g":         CommandNavigator, "w": CommandNavigate,
 		"e": CommandEditScrollback,
 		"f": CommandFiles,

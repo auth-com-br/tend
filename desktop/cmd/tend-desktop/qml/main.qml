@@ -241,6 +241,10 @@ Window {
         for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0
         return tints[h % tints.length]
     }
+    // A person's name or number inside a sentence, while names are hidden
+    // for a recording: dots, since a sentence cannot be blurred in part
+    // (panels/PrivateText.qml blurs the ones drawn on their own).
+    function priv(s) { return st.privacy === true && s ? "•••••" : (s || "") }
     // An agent's colour, by which agent it is.
     function agentTint(kind) {
         switch (kind) {
@@ -1544,6 +1548,8 @@ Window {
     // The agenda, again to close it.
     Shortcut { sequence: "Ctrl+Shift+M"; context: Qt.ApplicationShortcut; onActivated: st.panel === "servers" ? Bridge.call("panel", { name: "" }) : Bridge.call("servers.open", {}) }
     Shortcut { sequence: "Ctrl+Shift+A"; context: Qt.ApplicationShortcut; onActivated: st.panel === "agenda" ? Bridge.call("panel", { name: "" }) : Bridge.call("agenda.open", {}) }
+    // Names hidden for a recording, and shown again (privacy.go).
+    Shortcut { sequence: "Ctrl+Shift+X"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("privacy", {}) }
     Loader {
         id: paletteLoader
         objectName: "palette"

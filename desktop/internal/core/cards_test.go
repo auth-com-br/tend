@@ -39,7 +39,7 @@ func TestTheSidebarCardsSayWhatEachSpaceAndAgentIs(t *testing.T) {
 	}
 	spaces := []Row{{Kind: "space", Workspace: 1}}
 	agents := []Row{{Kind: "agent", Pane: 100}, {Kind: "agent", Pane: 101}}
-	cards(spaces, agents, snap, info, time.Now())
+	cards(spaces, agents, snap, info, time.Now(), nil)
 
 	sc := spaces[0].Space
 	if sc == nil || sc.Name != "shop" || sc.Folder != "~/src/shop" || sc.Branch != "main" || sc.Ahead != 2 || sc.Behind != 1 {

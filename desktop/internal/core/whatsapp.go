@@ -416,7 +416,36 @@ func (s *Session) whatsAppStateLocked() *WhatsAppState {
 		row := waReplyRow(*w.confirm)
 		st.Confirm = &row
 	}
+	if s.privacy {
+		hideSenders(st)
+	}
 	return st
+}
+
+// hideSenders takes the sender's name off a group's last message while names
+// are hidden (privacy.go): "Maria: chego às 3" is the message and a name,
+// and the message is what stays legible. The names and numbers drawn on
+// their own are blurred in QML; this one is inside the text.
+func hideSenders(st *WhatsAppState) {
+	strip := func(c *WAChatRow) {
+		if !c.Group {
+			return
+		}
+		for _, text := range []*string{&c.LastText, &c.Preview} {
+			if i := strings.Index(*text, ": "); i > 0 {
+				*text = (*text)[i+2:]
+			}
+		}
+	}
+	for i := range st.Chats {
+		strip(&st.Chats[i])
+	}
+	for i := range st.Contacts {
+		strip(&st.Contacts[i])
+	}
+	if st.Open != nil {
+		strip(st.Open)
+	}
 }
 
 // waNumber is a JID as a phone number: 5511…@s.whatsapp.net, or with a

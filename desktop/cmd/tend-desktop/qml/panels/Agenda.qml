@@ -507,7 +507,7 @@ Rectangle {
                                 width: parent.width - (openChat.visible ? openChat.width + 6 : 0)
                                 anchors.verticalCenter: parent.verticalCenter
                                 wrapMode: Text.Wrap
-                                text: a.edit && a.edit.link ? "💬 from " + (a.edit.link.label || a.edit.link.chat) + " on WhatsApp" : ""
+                                text: a.edit && a.edit.link ? "💬 from " + root.priv(a.edit.link.label || a.edit.link.chat) + " on WhatsApp" : ""
                                 color: theme.teal
                                 font.pixelSize: 12
                             }
@@ -581,7 +581,7 @@ Rectangle {
         if (t.repeat) parts.push("↻ " + t.repeat)
         if (t.steps) parts.push(t.steps + (t.steps === 1 ? " step" : " steps"))
         if (t.agent) parts.push("▶ " + t.agent)
-        if (t.link) parts.push("💬 " + t.link)
+        if (t.link) parts.push("💬 " + root.priv(t.link))
         return parts.join("  ·  ")
     }
 

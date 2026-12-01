@@ -107,6 +107,7 @@ func (s *Session) announceState(ev proto.Event) {
 	n.notices[ev.Pane] = announce.Notice{State: state, At: time.Now()}
 	var agent, where string
 	muted := false
+	names := s.namesLocked()
 	for _, p := range s.snap.Panes {
 		if p.ID == ev.Pane {
 			agent, muted = p.Agent, p.Muted
@@ -120,7 +121,7 @@ func (s *Session) announceState(ev proto.Event) {
 	for _, w := range s.snap.Workspaces {
 		for _, t := range w.Tabs {
 			if hasPane(t, ev.Pane) {
-				where = sidebar.AgentLabel(w, t)
+				where = sidebar.NamedAgentLabel(names, w, t)
 			}
 		}
 	}
@@ -140,6 +141,12 @@ func (s *Session) announceState(ev proto.Event) {
 		// quote, the notice says where it is.
 		go func() {
 			title, body := agent+" needs attention", where
+			if names.On() {
+				// What it asks is the agent's own words about the work,
+				// which name the client as often as anything does.
+				s.hold(ui.ToastAttention, title, body, ev.Pane, sound)
+				return
+			}
 			if screen, err := c.PaneScreen(ev.Pane); err == nil {
 				if asked := asks.Read(screen.Text); asked != "" {
 					title, body = agent+" needs attention · "+where, asked
@@ -231,6 +238,14 @@ func (s *Session) deliverDue() {
 }
 
 func (s *Session) deliver(mode string, player *notify.Player, h heldNotice) {
+	s.mu.Lock()
+	if names := s.namesLocked(); names.On() {
+		// The net under every notice: a script's, a reminder, one held from
+		// before the mode was on. The system's notification leaves the
+		// window, where nothing else can swap it.
+		h.title, h.body = names.Text(h.title), names.Text(h.body)
+	}
+	s.mu.Unlock()
 	if mode != "off" {
 		s.mu.Lock()
 		n := s.notes

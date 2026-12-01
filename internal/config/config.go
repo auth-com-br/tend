@@ -653,12 +653,13 @@ type Toolbar struct {
 }
 
 // ToolbarTools are the tools a toolbar can hold, in their order.
-var ToolbarTools = []string{"files", "agents", "mcp", "permissions", "sessions", "issues", "errors", "tickets", "browser", "context"}
+var ToolbarTools = []string{"privacy", "files", "agents", "mcp", "permissions", "sessions", "issues", "errors", "tickets", "browser", "context"}
 
 // DefaultToolbarTools are the ones it holds when the settings do not say:
-// all but mcp and permissions, since a ninth tool does not fit the
-// sidebar's default width and the last one would be cut off. Both managers
-// are in the menu.
+// all but mcp, permissions and privacy, since a ninth tool does not fit the
+// sidebar's default width and the last one would be cut off. The managers
+// are in the menu; hiding names is on prefix+V and in "all tools", and goes
+// on the toolbar by naming it in [ui.toolbar] items.
 var DefaultToolbarTools = []string{"files", "agents", "sessions", "issues", "errors", "tickets", "browser", "context"}
 
 // ToolbarItems is the tools the sidebar shows, none when it is off.
@@ -1243,7 +1244,8 @@ grouped = false
 # agents, browser and context. items picks which, in order.
 # [ui.toolbar]
 # enabled = true
-# (mcp, the MCP manager, can be added too.)
+# (mcp, the MCP manager, and privacy, hiding names while recording as
+# prefix+V does, can be added too; past eight, a wider sidebar shows them.)
 # items = ["files", "agents", "sessions", "issues", "errors", "tickets", "browser", "context"]
 
 [ui.theme]

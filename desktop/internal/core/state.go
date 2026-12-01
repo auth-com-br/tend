@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/auth-com-br/tend/internal/privacy"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/sidebar"
 	"github.com/auth-com-br/tend/internal/ui"
@@ -20,6 +21,9 @@ import (
 // panes' contents, which change all the time, never go this way.
 type State struct {
 	Session string `json:"session"`
+	// Privacy is names hidden for a recording: the session's are aliases
+	// already, and the WhatsApp screens blur their contacts (privacy.go).
+	Privacy bool `json:"privacy,omitempty"`
 	// Machine is the machine the session is on, by its label, when it is
 	// not this one (servers.go).
 	Machine string `json:"machine,omitempty"`
@@ -313,15 +317,16 @@ func (s *Session) State() State {
 	defer s.mu.Unlock()
 	s.noteFocusLocked()
 	snap := &s.snap
+	names := s.namesLocked()
 	view := sidebar.View{
 		UI: s.ui, Snap: snap, Company: s.company,
 		Workspace: s.workspace, Tab: s.tab, Focus: s.focus,
-		Grouped: s.grouped, Now: time.Now(),
+		Grouped: s.grouped, Now: time.Now(), Names: sidebarNames(names),
 	}
 	st := State{
 		Session: s.name, Machine: s.machineLabelLocked(), Grouped: s.grouped, AgentOrder: agentOrder(s.ui.AgentPanelSort, s.grouped),
 		Workspace: s.workspace, Focus: s.focus,
-		AreaCols: s.areaCols, AreaRows: s.areaRows,
+		AreaCols: s.areaCols, AreaRows: s.areaRows, Privacy: names.On(),
 	}
 	if m := s.menu; m != nil {
 		ms := &MenuState{Title: m.Title, X: m.X, Y: m.Y}
@@ -387,7 +392,7 @@ func (s *Session) State() State {
 		st.Agents = append(st.Agents, rowOf(r))
 	}
 	info := sidebar.PaneIndex(snap)
-	cards(st.Spaces, st.Agents, snap, info, view.Now)
+	cards(st.Spaces, st.Agents, snap, info, view.Now, names)
 	for _, p := range snap.Panes {
 		if p.Agent != "" && p.Running && sidebar.DisplayState(p) == "blocked" {
 			st.Waiting++
@@ -398,12 +403,16 @@ func (s *Session) State() State {
 			if s.pinned != 0 && t.ID != s.pinned {
 				continue
 			}
-			st.Tabs = append(st.Tabs, tabRow(t, info, t.ID == s.tab))
+			row := tabRow(t, info, t.ID == s.tab)
+			if t.Name != "" {
+				row.Name = names.Tab(t)
+			}
+			st.Tabs = append(st.Tabs, row)
 		}
 	}
 	for _, r := range s.rects {
 		p := info[r.Pane]
-		title := sidebar.StrippedTerminalTitle(p.Title)
+		title := sidebar.StrippedTerminalTitle(names.Pane(p))
 		box := PaneBox{
 			Pane: r.Pane, X: r.X, Y: r.Y, Cols: r.Cols, Rows: r.Rows,
 			Title: title, Agent: p.Agent, State: sidebar.DisplayState(p),
@@ -419,6 +428,7 @@ func (s *Session) State() State {
 		box.Images = s.paneImagesLocked(r.Pane, rows)
 		st.Panes = append(st.Panes, box)
 	}
+	hideNamesInState(&st, names)
 	return st
 }
 
@@ -448,7 +458,9 @@ func (s *Session) Waiting() (count int, oldest uint64) {
 }
 
 // cards puts each space's and agent's card on its row.
-func cards(spaces, agents []Row, snap *proto.SessionSnapshot, info map[uint64]proto.PaneInfo, now time.Time) {
+//
+// names are what to call them, nil for their own.
+func cards(spaces, agents []Row, snap *proto.SessionSnapshot, info map[uint64]proto.PaneInfo, now time.Time, names *privacy.Names) {
 	home, _ := os.UserHomeDir()
 	type place struct {
 		w   proto.WorkspaceInfo
@@ -459,12 +471,14 @@ func cards(spaces, agents []Row, snap *proto.SessionSnapshot, info map[uint64]pr
 	tally := map[uint64]*SpaceCard{}
 	for _, w := range snap.Workspaces {
 		spaceOf[w.ID] = w
-		c := &SpaceCard{Name: w.Name, Branch: w.Branch, Ahead: w.Ahead, Behind: w.Behind}
+		c := &SpaceCard{Name: names.Space(w), Branch: names.Text(w.Branch), Ahead: w.Ahead, Behind: w.Behind}
 		if w.Dir != "" {
 			c.Folder = w.Dir
 			if home != "" && (w.Dir == home || strings.HasPrefix(w.Dir, home+"/")) {
 				c.Folder = "~" + strings.TrimPrefix(w.Dir, home)
 			}
+			// A project's folder is usually named as its space is.
+			c.Folder = names.Text(c.Folder)
 			if c.Name == "" {
 				c.Name = filepath.Base(w.Dir)
 			}
@@ -522,15 +536,15 @@ func cards(spaces, agents []Row, snap *proto.SessionSnapshot, info map[uint64]pr
 		state := sidebar.DisplayState(p)
 		c := &AgentCard{Kind: p.Agent, Name: p.Agent, StateText: stateWords[state], Context: -1}
 		if p.Display != "" {
-			c.Name = p.Display
+			c.Name = names.Display(p)
 		}
 		if label := p.StateLabels[state]; label != "" {
 			c.StateText = label
 		}
 		if p.Named {
-			c.Doing = p.Title
+			c.Doing = names.Pane(p)
 		} else {
-			c.Doing = sidebar.StrippedTerminalTitle(p.Title)
+			c.Doing = sidebar.StrippedTerminalTitle(names.Pane(p))
 		}
 		if d := strings.TrimSpace(c.Doing); strings.EqualFold(d, c.Name) || strings.EqualFold(d, c.Kind) || shellTitle.MatchString(d) {
 			// A title that only names the agent, or a shell's
@@ -539,15 +553,15 @@ func cards(spaces, agents []Row, snap *proto.SessionSnapshot, info map[uint64]pr
 			c.Doing = ""
 		}
 		if pl, ok := where[r.Pane]; ok {
-			name := pl.w.Name
+			name := names.Space(pl.w)
 			if name == "" {
 				if sc := tally[pl.w.ID]; sc != nil {
 					name = sc.Name
 				}
 			}
 			c.Where = name
-			if pl.tab.Name != "" {
-				c.Where += " · " + pl.tab.Name
+			if t := names.Tab(pl.tab); t != "" {
+				c.Where += " · " + t
 			}
 		}
 		u := ui.FormatUsage(p.Usage, now)

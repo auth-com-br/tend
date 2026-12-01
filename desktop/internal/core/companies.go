@@ -247,14 +247,15 @@ func (s *Session) companiesStateLocked() *CompaniesState {
 	if st.Old {
 		st.Message = "this server is older than companies; " + tools.HandoffCommand(s.name) + " moves it to this build"
 	}
-	for _, e := range sidebar.CompanyEntries(&s.snap) {
+	names := s.namesLocked()
+	for _, e := range sidebar.CompanyEntries(&s.snap, names) {
 		st.Entries = append(st.Entries, CompanyRow{ID: e.ID, Name: e.Name, Spaces: e.Spaces, Waiting: e.Waiting})
 	}
 	if _, ok := s.companyLocked(); ok {
 		st.Active = s.company
 	}
 	if v.choosing != 0 {
-		name, spaces, ok := sidebar.CompanySpaces(&s.snap, v.choosing)
+		name, spaces, ok := sidebar.CompanySpaces(&s.snap, v.choosing, names)
 		if !ok {
 			// Deleted while its spaces were being ticked: back to the list.
 			v.choosing = 0

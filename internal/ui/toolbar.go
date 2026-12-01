@@ -26,6 +26,7 @@ const (
 	ToolTickets  = "tickets"
 	ToolBrowser  = "browser"
 	ToolContext  = "context"
+	ToolPrivacy  = "privacy"
 )
 
 // ToolbarItem is one tool as a frame shows it.
@@ -53,6 +54,7 @@ var toolIcons = map[string][3]string{
 	ToolTickets:  {"\uf145", "🎫", "T"},
 	ToolBrowser:  {"\uf0ac", "🌐", "B"},
 	ToolContext:  {"\uf0ea", "📋", "C"},
+	ToolPrivacy:  {"\uf070", "🙈", "V"},
 }
 
 // ToolIcon is a tool's glyph in an icon theme ("nerd", "emoji", else none).

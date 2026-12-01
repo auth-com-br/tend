@@ -70,6 +70,7 @@ var ToolLabels = map[string]string{
 	ui.ToolTickets:  "Tickets — Linear, Jira, ClickUp, Issue Gateway (prefix+T)",
 	ui.ToolBrowser:  "Browser — open a page (prefix+B)",
 	ui.ToolContext:  "Context — captured, to send to an agent (prefix+C)",
+	ui.ToolPrivacy:  "Hide names — spaces, agents, tabs, groups and companies, for recording (prefix+V)",
 }
 
 // ToolChoices are the tools as the "all tools" menu lists them: every one

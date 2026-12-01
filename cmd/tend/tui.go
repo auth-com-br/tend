@@ -15,6 +15,7 @@ import (
 	"github.com/auth-com-br/tend/internal/client"
 	"github.com/auth-com-br/tend/internal/config"
 	"github.com/auth-com-br/tend/internal/notify"
+	"github.com/auth-com-br/tend/internal/prefs"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/session"
 	"github.com/auth-com-br/tend/internal/ui"
@@ -97,6 +98,7 @@ func runAttach(args []string) error {
 		notices:       make(map[uint64]paneNotice),
 		graphics:      graphicsFor(os.Getenv),
 		toasts:        cfg.Toasts(),
+		privacy:       prefs.LoadPrivacy(),
 		notifyDelay:   cfg.NotifyDelay(),
 		notifier:      notify.New(),
 		sound: &notify.Player{
@@ -314,6 +316,9 @@ type tui struct {
 	companies     *ui.CompaniesView
 	company       uint64
 	companyLoaded bool
+	// privacy hides the names of spaces, agents, tabs, groups and companies
+	// on this client's screen, for recording it (tui_privacy.go).
+	privacy bool
 	// companySpace is the space last shown in each company (zero for every
 	// space), so going back to a company lands where it was left rather
 	// than on its first space; kept on disk beside the company chosen.
@@ -1269,16 +1274,17 @@ func (t *tui) buildFrame() ui.Frame {
 	for _, p := range t.snap.Panes {
 		info[p.ID] = p
 	}
+	names := t.namesLocked()
 	if w, ok := t.workspaceLocked(); ok {
-		frame.Workspace = w.Name
+		frame.Workspace = names.Space(w)
 	}
 	for i, tab := range t.tabsLocked() {
 		if tab.ID == t.tab {
-			frame.Tab = tab.Name
+			frame.Tab = names.Tab(tab)
 		}
 		label := ui.Tab{
 			ID:     tab.ID,
-			Name:   tab.Name,
+			Name:   names.Tab(tab),
 			Panes:  len(tab.Panes),
 			Active: tab.ID == t.tab,
 			Number: i + 1,
@@ -1348,7 +1354,7 @@ func (t *tui) buildFrame() ui.Frame {
 		frame.Panes = append(frame.Panes, ui.Pane{
 			ID:      r.Pane,
 			Rect:    ui.Rect{X: r.X, Y: r.Y, Cols: r.Cols, Rows: r.Rows},
-			Title:   p.Title,
+			Title:   names.Pane(p),
 			Agent:   p.Agent,
 			State:   state,
 			Command: commandName(p.Command),
@@ -1357,6 +1363,7 @@ func (t *tui) buildFrame() ui.Frame {
 			Focused: r.Pane == t.focus,
 		})
 	}
+	hideNamesInFrame(&frame, names)
 	return frame
 }
 
@@ -1731,6 +1738,9 @@ func (t *tui) command(action ui.Action) error {
 		return t.openSessions()
 	case ui.CommandCompanies:
 		return t.openCompanies()
+	case ui.CommandPrivacy:
+		t.togglePrivacy()
+		return nil
 	case ui.CommandTickets:
 		return t.openTickets()
 	case ui.CommandIssues:

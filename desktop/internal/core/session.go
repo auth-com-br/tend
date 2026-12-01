@@ -8,6 +8,7 @@ import (
 
 	"github.com/auth-com-br/tend/internal/client"
 	"github.com/auth-com-br/tend/internal/config"
+	"github.com/auth-com-br/tend/internal/prefs"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/tools"
 	"github.com/auth-com-br/tend/internal/ui"
@@ -61,7 +62,10 @@ type Session struct {
 	// editWatch starts the look at files open in editors once.
 	editWatch sync.Once
 	grouped   bool
-	company   uint64
+	// privacy hides the session's names in the window, for recording it
+	// (privacy.go); the same file as the terminal's remembers it.
+	privacy bool
+	company uint64
 	// companySpace is the space last shown in each company (companies.go).
 	companySpace map[uint64]uint64
 	// lastFocus is the pane focused before the one in focus, and seenFocus
@@ -179,6 +183,7 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 		cfg:      cfg,
 		ui:       cfg.UI,
 		grouped:  cfg.UI.Grouped,
+		privacy:  prefs.LoadPrivacy(),
 		notes:    newNotifier(cfg),
 		done:     make(chan struct{}),
 		colours:  DefaultColours,

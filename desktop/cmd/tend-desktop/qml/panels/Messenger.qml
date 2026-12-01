@@ -83,8 +83,11 @@ Rectangle {
                 label: "⇥ side panel"
                 onClicked: { screen.close(); Bridge.call("dock", { name: "whatsapp" }) }
             }
-            Text {
+            PrivateText {
                 id: who
+                // The owner's own name and number, once linked; "not
+                // running" and the like say nothing about anybody.
+                hidden: st.privacy === true && !!screen.s && screen.s.linked
                 x: 16
                 y: sideHead.y + sideHead.height + 4
                 width: side.width - 32
@@ -241,7 +244,7 @@ Rectangle {
                     color: theme.overlay0
                     font.pixelSize: 11
                 }
-                Text {
+                PrivateText {
                     x: face.x + face.width + 12
                     y: 13
                     width: when.x - x - 8
@@ -281,7 +284,7 @@ Rectangle {
                     y: 9
                     width: parent.width - 32
                     spacing: 3
-                    Text { width: parent.width; text: (parent.parent.m.from || "") + " · " + (parent.parent.m.at || ""); color: theme.overlay0; font.pixelSize: 11; elide: Text.ElideRight }
+                    Text { width: parent.width; text: root.priv(parent.parent.m.from) + " · " + (parent.parent.m.at || ""); color: theme.overlay0; font.pixelSize: 11; elide: Text.ElideRight }
                     Text { width: parent.width; text: parent.parent.m.text || ""; textFormat: Text.PlainText; color: theme.text; font.pixelSize: 12; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight }
                 }
                 MouseArea { id: foundArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { query.text = ""; screen.act({ do: "search", query: "" }); screen.act({ do: "chat", chat: parent.m.chat }) } }
@@ -316,9 +319,10 @@ Rectangle {
                     x: openFace.x + openFace.width + 12
                     anchors.verticalCenter: parent.verticalCenter
                     width: headActions.x - x - 12
-                    Text { width: parent.width; text: screen.open ? screen.open.name : ""; textFormat: Text.PlainText; color: theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    Text {
+                    PrivateText { width: parent.width; text: screen.open ? screen.open.name : ""; color: theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    PrivateText {
                         width: parent.width
+                        hidden: st.privacy === true && !!screen.open && !screen.open.group && screen.open.named
                         text: !screen.open ? "" : screen.open.group ? "group" : screen.open.named && screen.open.number ? screen.open.number : "no name kept — rename it"
                         color: theme.overlay0
                         font.pixelSize: 11
@@ -331,7 +335,7 @@ Rectangle {
                     anchors.rightMargin: root.closeLeft ? 16 : 44
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    Pill { visible: !!screen.open && !screen.open.group; label: renaming.visible ? "cancel" : "✎ rename"; onClicked: { renaming.visible = !renaming.visible; if (renaming.visible) { renameInput.text = screen.open.named ? screen.open.name : ""; renameInput.forceActiveFocus() } } }
+                    Pill { visible: !!screen.open && !screen.open.group; label: renaming.visible ? "cancel" : "✎ rename"; onClicked: { renaming.visible = !renaming.visible; if (renaming.visible) { renameInput.text = screen.open.named && st.privacy !== true ? screen.open.name : ""; renameInput.forceActiveFocus() } } }
                     Pill { label: "↻"; onClicked: screen.act({ do: "chat", chat: screen.open.jid }) }
                 }
                 Text {
@@ -364,6 +368,10 @@ Rectangle {
                     border.color: renameInput.activeFocus ? theme.accent : theme.surface1
                     TextInput {
                         id: renameInput
+                        // A name typed on camera is still a name.
+                        layer.enabled: st.privacy === true
+                        layer.smooth: true
+                        layer.textureSize: Qt.size(Math.max(1, Math.round(width / 7)), Math.max(1, Math.round(height / 7)))
                         anchors.fill: parent
                         anchors.leftMargin: 8
                         anchors.rightMargin: 8
@@ -395,7 +403,7 @@ Rectangle {
                             y: 8
                             width: parent.width - 36 - propButtons.width
                             spacing: 2
-                            Text { width: parent.width; text: (modelData.by || "an agent") + " proposes a reply to " + modelData.chatName; color: theme.yellow; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight }
+                            Text { width: parent.width; text: (modelData.by || "an agent") + " proposes a reply to " + root.priv(modelData.chatName); color: theme.yellow; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight }
                             Text { width: parent.width; text: modelData.text; textFormat: Text.PlainText; color: theme.text; font.pixelSize: 12; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight }
                         }
                         Row {
@@ -484,7 +492,7 @@ Rectangle {
                         visible: draft.text === "" && !draft.activeFocus
                         x: 16
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Write to " + (screen.open ? screen.open.name : "") + "  ·  Ctrl+Enter, then confirm"
+                        text: "Write to " + root.priv(screen.open ? screen.open.name : "") + "  ·  Ctrl+Enter, then confirm"
                         textFormat: Text.PlainText
                         color: theme.overlay0
                         font.pixelSize: 12
@@ -574,7 +582,7 @@ Rectangle {
                     y: 18
                     width: parent.width - 36
                     spacing: 10
-                    Text { width: parent.width; wrapMode: Text.Wrap; text: "Send this to " + (screen.s && screen.s.confirm ? screen.s.confirm.chatName : "") + "?"; textFormat: Text.PlainText; color: theme.text; font.pixelSize: 16; font.bold: true }
+                    Text { width: parent.width; wrapMode: Text.Wrap; text: "Send this to " + root.priv(screen.s && screen.s.confirm ? screen.s.confirm.chatName : "") + "?"; textFormat: Text.PlainText; color: theme.text; font.pixelSize: 16; font.bold: true }
                     Rectangle {
                         width: parent.width
                         height: exact.height + 20
@@ -613,8 +621,9 @@ Rectangle {
         color: Qt.rgba(tint.r, tint.g, tint.b, 0.22)
         border.width: 1
         border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.4)
-        Text {
+        PrivateText {
             anchors.centerIn: parent
+            hidden: st.privacy === true && !!face.chat.initials && !face.chat.group
             text: face.chat.group ? "👥" : (face.chat.initials || "👤")
             color: face.tint
             font.pixelSize: face.chat.initials && !face.chat.group ? 15 : 18

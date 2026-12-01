@@ -542,6 +542,9 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 	case "agenda.open":
 		sess.OpenAgenda()
 		return nil
+	case "privacy":
+		sess.TogglePrivacy()
+		return nil
 	case "agenda":
 		var g core.AgendaAction
 		if err := json.Unmarshal(raw, &g); err != nil {

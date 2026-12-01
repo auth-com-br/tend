@@ -197,7 +197,7 @@ func (t *tui) fillCompaniesLocked() {
 	if v.Cursor < len(v.Entries) {
 		at = v.Entries[v.Cursor].ID
 	}
-	v.Entries = sidebar.CompanyEntries(&t.snap)
+	v.Entries = sidebar.CompanyEntries(&t.snap, t.namesLocked())
 	v.Active = t.company
 	if _, ok := t.companyLocked(); !ok {
 		v.Active = 0
@@ -212,7 +212,7 @@ func (t *tui) fillCompaniesLocked() {
 	if v.Choosing == 0 {
 		return
 	}
-	name, spaces, found := sidebar.CompanySpaces(&t.snap, v.Choosing)
+	name, spaces, found := sidebar.CompanySpaces(&t.snap, v.Choosing, t.namesLocked())
 	if !found {
 		// Deleted while its spaces were being chosen: back to the list.
 		v.Choosing, v.Spaces, v.SpaceCursor = 0, nil, 0
@@ -431,7 +431,13 @@ func (t *tui) companiesKey(key string) error {
 		}
 		switch key {
 		case "r":
-			v.Naming, v.Input, v.Message = ui.CompanyNamingRename, v.Entries[v.Cursor].Name, ""
+			// Hidden, the list holds the alias: seeding the field with it
+			// would rename the company "empresa 2" on a bare enter.
+			seed := v.Entries[v.Cursor].Name
+			if t.privacy {
+				seed = ""
+			}
+			v.Naming, v.Input, v.Message = ui.CompanyNamingRename, seed, ""
 		case "s":
 			v.Choosing, v.SpaceCursor, v.Scroll, v.Message = selected, 0, 0, ""
 			t.fillCompaniesLocked()

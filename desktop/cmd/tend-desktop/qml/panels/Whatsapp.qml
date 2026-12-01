@@ -71,7 +71,7 @@ Item {
             text: !wa.s ? "" :
                   !wa.s.running ? "tend-whatsapp's daemon is not running." :
                   !wa.s.linked ? "No number is linked yet." :
-                  (wa.s.name ? wa.s.name + " · " : "") + (wa.s.number || "") +
+                  (wa.s.name ? root.priv(wa.s.name) + " · " : "") + root.priv(wa.s.number) +
                   (wa.s.connected ? " · connected" : " · not connected now") +
                   (wa.s.kept ? "\n" + wa.s.kept : "")
         }
@@ -95,7 +95,7 @@ Item {
                 spacing: 8
                 Text {
                     width: parent.width
-                    text: "Disconnect " + (wa.s && wa.s.number ? wa.s.number : "the number") + " from this machine?"
+                    text: "Disconnect " + (wa.s && wa.s.number ? root.priv(wa.s.number) : "the number") + " from this machine?"
                     color: theme.text
                     font.pixelSize: 13
                     font.bold: true
@@ -398,7 +398,7 @@ Item {
                     spacing: 4
                     Text {
                         width: parent.width
-                        text: "to " + reply.modelData.chatName + (reply.modelData.by ? "  ·  from " + reply.modelData.by : "") + "  ·  " + reply.modelData.at
+                        text: "to " + root.priv(reply.modelData.chatName) + (reply.modelData.by ? "  ·  from " + reply.modelData.by : "") + "  ·  " + reply.modelData.at
                         textFormat: Text.PlainText
                         color: theme.subtext
                         font.pixelSize: 11
@@ -466,7 +466,7 @@ Item {
             visible: wa.linked && (!!wa.s.open || !!wa.s.query)
             spacing: 8
             Text {
-                text: "← " + (wa.s && wa.s.open ? wa.s.open.name : "")
+                text: "← " + root.priv(wa.s && wa.s.open ? wa.s.open.name : "")
                 visible: !!(wa.s && wa.s.open) && !naming.visible
                 textFormat: Text.PlainText
                 color: theme.accent
@@ -490,7 +490,7 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        nameInput.text = wa.s.open.named ? wa.s.open.name : ""
+                        nameInput.text = wa.s.open.named && st.privacy !== true ? wa.s.open.name : ""
                         naming.visible = true
                         nameInput.forceActiveFocus()
                     }
@@ -506,6 +506,10 @@ Item {
                 border.color: nameInput.activeFocus ? theme.accent : theme.surface1
                 TextInput {
                     id: nameInput
+                    // A name typed on camera is still a name.
+                    layer.enabled: st.privacy === true
+                    layer.smooth: true
+                    layer.textureSize: Qt.size(Math.max(1, Math.round(width / 7)), Math.max(1, Math.round(height / 7)))
                     anchors.fill: parent
                     anchors.margins: 6
                     color: theme.text
@@ -519,7 +523,7 @@ Item {
                     visible: nameInput.text === ""
                     x: 7
                     y: 6
-                    text: "a name for " + (wa.s && wa.s.open ? wa.s.open.number : "") + " — empty: WhatsApp's"
+                    text: "a name for " + root.priv(wa.s && wa.s.open ? wa.s.open.number : "") + " — empty: WhatsApp's"
                     color: theme.overlay0
                     font.pixelSize: 12
                 }
@@ -600,7 +604,7 @@ Item {
             height: 46
             radius: 6
             color: chatArea.containsMouse ? theme.surface0 : "transparent"
-            Text {
+            PrivateText {
                 x: 8
                 y: 6
                 width: parent.width - 70
@@ -692,7 +696,7 @@ Item {
                 visible: draft.text === "" && !draft.activeFocus
                 x: 9
                 y: 9
-                text: "Write to " + (wa.s && wa.s.open ? wa.s.open.name : "") + "…"
+                text: "Write to " + root.priv(wa.s && wa.s.open ? wa.s.open.name : "") + "…"
                 textFormat: Text.PlainText
                 color: theme.overlay0
                 font.pixelSize: 12
@@ -743,13 +747,13 @@ Item {
                 Text {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: "Send this to " + (wa.s && wa.s.confirm ? wa.s.confirm.chatName : "") + "?"
+                    text: "Send this to " + root.priv(wa.s && wa.s.confirm ? wa.s.confirm.chatName : "") + "?"
                     textFormat: Text.PlainText
                     color: theme.text
                     font.pixelSize: 15
                     font.bold: true
                 }
-                Text {
+                PrivateText {
                     width: parent.width
                     text: wa.s && wa.s.confirm ? wa.s.confirm.chat : ""
                     textFormat: Text.PlainText

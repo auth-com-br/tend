@@ -38,6 +38,7 @@ Rectangle {
         add("action", "Files", "dock", { name: "files" })
         add("action", "Tasks", "dock", { name: "tasks" })
         add("action", "Agenda", "agenda.open")
+        add("action", st.privacy ? "Show names" : "Hide names (recording)", "privacy")
         add("action", "Servers: work on another machine", "servers.open")
         if (st.companiesOffered) add("action", "Companies: which spaces the sidebar shows", "companies.open")
         add("action", "WhatsApp", "whatsapp.open")

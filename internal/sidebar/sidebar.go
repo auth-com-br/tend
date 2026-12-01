@@ -24,6 +24,7 @@ import (
 
 	"github.com/auth-com-br/tend/internal/agentview"
 	"github.com/auth-com-br/tend/internal/config"
+	"github.com/auth-com-br/tend/internal/privacy"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/ui"
 )
@@ -51,6 +52,21 @@ type View struct {
 	DropTarget uint64
 	// Now is when the list is made, for usage that counts down to a reset.
 	Now time.Time
+	// Names, when set, is what a snapshot's names are shown as while the
+	// client hides them (internal/privacy); nil shows them. It is a function
+	// of the snapshot because another machine's rows come from that
+	// machine's own, and so that the client can keep the answer between
+	// frames rather than build it for every one.
+	Names func(*proto.SessionSnapshot) *privacy.Names
+}
+
+// names is the snapshot's names as this view shows them: nil, the real ones,
+// unless the client is hiding them.
+func (v View) names(snap *proto.SessionSnapshot) *privacy.Names {
+	if v.Names == nil || snap == nil {
+		return nil
+	}
+	return v.Names(snap)
 }
 
 // SpaceSource is one machine's session as the space list reads it: the one
@@ -104,6 +120,7 @@ func (v View) Shown(ws uint64) bool {
 // made a space expects to find it where they put it, not where an alphabet
 // puts it.
 func (v View) SpaceRows(src SpaceSource) []ui.SidebarRow {
+	names := v.names(src.Snap)
 	var rows []ui.SidebarRow
 	seen := make(map[string]bool)
 	here := src.Machine == ""
@@ -155,8 +172,10 @@ func (v View) SpaceRows(src SpaceSource) []ui.SidebarRow {
 			inGroup = inGroup || m.ID == src.Current
 		}
 		rows = append(rows, ui.SidebarRow{
-			Kind:     ui.SidebarSpaceGroup,
-			Label:    name,
+			Kind: ui.SidebarSpaceGroup,
+			// The label is what is drawn; Group stays the real name, which is
+			// what folding, dropping and the group's menu send.
+			Label:    names.Group(name),
 			Group:    name,
 			Folded:   folded,
 			DropHere: here && name == v.DropGroup,
@@ -203,12 +222,19 @@ func (v View) SpaceRows(src SpaceSource) []ui.SidebarRow {
 // spaceRow is one space, at the given depth.
 func (v View) spaceRow(src SpaceSource, w proto.WorkspaceInfo, depth int) ui.SidebarRow {
 	state := SpaceState(src.Snap, w)
+	names := v.names(src.Snap)
+	custom := SpaceTokens(w)
+	for k, value := range custom {
+		custom[k] = names.Text(value)
+	}
 	return ui.SidebarRow{
 		Kind:  ui.SidebarSpace,
-		Label: OrDash(w.Name),
+		Label: OrDash(names.Space(w)),
 		Lines: ui.ResolveSpaceRows(v.UI.Sidebar.SpaceRows(), ui.SpaceTokenValues{
-			StateText: state, Workspace: OrDash(w.Name), Branch: w.Branch,
-			Ahead: w.Ahead, Behind: w.Behind, Custom: SpaceTokens(w),
+			// A branch is often named after the work, and so after the
+			// client: it goes through the same net as any free text.
+			StateText: state, Workspace: OrDash(names.Space(w)), Branch: names.Text(w.Branch),
+			Ahead: w.Ahead, Behind: w.Behind, Custom: custom,
 		}),
 		Gap:       v.UI.Sidebar.Spaces.RowGap,
 		Symbols:   v.UI.StatusIndicators == "symbols",
@@ -246,6 +272,7 @@ func (v View) AgentRows(label string) []ui.SidebarRow {
 // order.
 func (v View) AgentEntries(src AgentSource) ([]ui.SidebarRow, []uint64) {
 	info := PaneIndex(src.Snap)
+	names := v.names(src.Snap)
 	priority := v.UI.AgentPanelSort == "priority"
 	symbols := v.UI.StatusIndicators == "symbols"
 
@@ -270,8 +297,8 @@ func (v View) AgentEntries(src AgentSource) ([]ui.SidebarRow, []uint64) {
 				}
 				entries = append(entries, ui.SidebarRow{
 					Kind:      ui.SidebarAgent,
-					Label:     AgentLabel(w, tab),
-					Lines:     v.AgentLines(w, tab, p, src.Label),
+					Label:     NamedAgentLabel(names, w, tab),
+					Lines:     v.agentLines(names, w, tab, p, src.Label),
 					Gap:       v.UI.Sidebar.Agents.RowGap,
 					Symbols:   symbols,
 					Pane:      id,
@@ -289,7 +316,7 @@ func (v View) AgentEntries(src AgentSource) ([]ui.SidebarRow, []uint64) {
 				continue
 			}
 			if v.Grouped && !priority {
-				label := OrDash(w.Name) + " · " + OrDash(tab.Name)
+				label := OrDash(names.Space(w)) + " · " + OrDash(names.Tab(tab))
 				if v.Multi {
 					label = src.Label + " · " + label
 				}
@@ -365,14 +392,20 @@ func (v View) ApplyAgentView(view *agentview.View, rows []ui.SidebarRow, info ma
 // AgentLines lays an agent's entry out as the settings say, herdr's
 // agent_rows: what each token says, from the session.
 func (v View) AgentLines(w proto.WorkspaceInfo, tab proto.TabInfo, p proto.PaneInfo, machine string) [][]ui.SidebarToken {
+	return v.agentLines(v.names(v.Snap), w, tab, p, machine)
+}
+
+// agentLines is AgentLines with the names of the snapshot the agent is in,
+// which is another machine's for its rows.
+func (v View) agentLines(names *privacy.Names, w proto.WorkspaceInfo, tab proto.TabInfo, p proto.PaneInfo, machine string) [][]ui.SidebarToken {
 	tv := ui.AgentTokenValues{
 		StateText: DisplayState(p),
 		// Empty for this machine when it is the only one; with saved
 		// machines, every row names its own, "Local" included, as herdr's
 		// do.
 		Machine:   machine,
-		Workspace: OrDash(w.Name),
-		Tab:       tab.Name,
+		Workspace: OrDash(names.Space(w)),
+		Tab:       names.Tab(tab),
 		Agent:     p.Agent,
 		Custom:    make(map[string]string, len(p.Tokens)),
 	}
@@ -380,18 +413,20 @@ func (v View) AgentLines(w proto.WorkspaceInfo, tab proto.TabInfo, p proto.PaneI
 		tv.StateText = label // what a hook calls this state for this pane
 	}
 	if p.Display != "" {
-		tv.Agent = p.Display
+		tv.Agent = names.Display(p)
 	}
 	// One title goes over the wire: the user's name when there is one, the
-	// program's own otherwise.
+	// program's own otherwise. Hidden, the program's title goes too: Claude
+	// Code writes a summary of the task there, which names what it works on.
+	title := names.Pane(p)
 	if p.Named {
-		tv.Pane = p.Title
+		tv.Pane = title
 	} else {
-		tv.TerminalTitle = p.Title
-		tv.TerminalTitleStripped = StrippedTerminalTitle(p.Title)
+		tv.TerminalTitle = title
+		tv.TerminalTitleStripped = StrippedTerminalTitle(title)
 	}
 	for _, token := range p.Tokens {
-		tv.Custom[token.Key] = token.Value
+		tv.Custom[token.Key] = names.Text(token.Value)
 	}
 	now := v.Now
 	if now.IsZero() {
@@ -560,9 +595,15 @@ func SpaceTokens(w proto.WorkspaceInfo) map[string]string {
 
 // AgentLabel names where an agent is, since what it is goes underneath.
 func AgentLabel(w proto.WorkspaceInfo, tab proto.TabInfo) string {
-	name := OrDash(w.Name)
-	if tab.Name != "" {
-		name += " · " + tab.Name
+	return NamedAgentLabel(nil, w, tab)
+}
+
+// NamedAgentLabel is AgentLabel as names shows it: the real names when it is
+// nil, the aliases while the client hides them.
+func NamedAgentLabel(names *privacy.Names, w proto.WorkspaceInfo, tab proto.TabInfo) string {
+	name := OrDash(names.Space(w))
+	if t := names.Tab(tab); t != "" {
+		name += " · " + t
 	}
 	return name
 }
