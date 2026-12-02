@@ -11,3 +11,6 @@
 # and aqt's log from installing Qt's WebEngine (docs/DESKTOP.md).
 /desktop/tend-desktop
 /desktop/aqtinstall.log
+
+# The owner's market analysis: internal, kept beside the docs, never published.
+/docs/analise-mercado-2026-11.md
