@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -395,5 +396,55 @@ func TestAContactIsFoundAsItIsTyped(t *testing.T) {
 	}
 	if got := names("zz"); len(got) != 0 {
 		t.Errorf("zz: %q", got)
+	}
+}
+
+// An agent asked for a group by the name the owner said, not as WhatsApp
+// writes it: "Cass-Systems chip" for "CASS SYSTEMS - Chip" found nothing, and
+// the agent gave up (the owner's, 2026-12-02). Read and found by its words;
+// a name no chat has names the closest ones instead of a bare "no such chat".
+func TestAGroupIsFoundByItsWordsWhateverThePunctuation(t *testing.T) {
+	s := open(t)
+	_ = s.PutMessages(ctx,
+		Message{Chat: "120363111@g.us", ID: "1", At: at(1), Text: "a"},
+		Message{Chat: "120363222@g.us", ID: "2", At: at(2), Text: "b"},
+		Message{Chat: "5511988887777@s.whatsapp.net", ID: "3", At: at(3), Text: "c"},
+	)
+	_ = s.NameChat(ctx, "120363111@g.us", "CASS SYSTEMS - Chip", false)
+	_ = s.NameChat(ctx, "120363222@g.us", "Cass Systems — Suporte", false)
+	_ = s.NameChat(ctx, "5511988887777@s.whatsapp.net", "Juliano Cassemiro", false)
+
+	for _, ref := range []string{"Cass-Systems chip", "cass systems chip", "chip cass", "CassSystems Chip"} {
+		c, err := s.ResolveChat(ctx, ref)
+		if err != nil || c.JID != "120363111@g.us" {
+			t.Errorf("%q = %q, %v; want the Chip group", ref, c.JID, err)
+		}
+	}
+	if _, err := s.ResolveChat(ctx, "cass systems"); !errors.Is(err, ErrAmbiguousChat) {
+		t.Errorf("cass systems: err = %v, want both groups named as ambiguous", err)
+	}
+	_, err := s.ResolveChat(ctx, "Cass-Systems financeiro")
+	if !errors.Is(err, ErrNoSuchChat) || !strings.Contains(err.Error(), "CASS SYSTEMS - Chip") {
+		t.Errorf("a name no chat has: err = %v, want the closest named", err)
+	}
+
+	// A typo: the owner's group is "Class-Systems chip", asked for as
+	// "Cass-Systems chip". Not resolved by guess, but named as the closest.
+	_ = s.PutMessages(ctx, Message{Chat: "120363333@g.us", ID: "4", At: at(4), Text: "d"})
+	_ = s.NameChat(ctx, "120363333@g.us", "Class-Systems chip", false)
+	_, err = s.ResolveChat(ctx, "Cass-Systems chip suporte")
+	if !errors.Is(err, ErrNoSuchChat) || !strings.Contains(err.Error(), "Class-Systems chip") {
+		t.Errorf("a typo: err = %v, want Class-Systems chip among the closest", err)
+	}
+	if found, _ := s.FindChats(ctx, "Cass-Systems suporte", 0); len(found) == 0 || found[0].Name != "Cass Systems — Suporte" {
+		t.Errorf("FindChats(Cass-Systems suporte) = %v", found)
+	}
+	if found, _ := s.FindChats(ctx, "Clas Systems chipp", 0); len(found) == 0 || found[0].JID != "120363333@g.us" {
+		t.Errorf("FindChats(Clas Systems chipp) = %v, want the Class-Systems group first", found)
+	}
+
+	found, err := s.FindChats(ctx, "cass-systems chip", 0)
+	if err != nil || len(found) != 1 || found[0].JID != "120363111@g.us" {
+		t.Errorf("FindChats(cass-systems chip) = %v, %v", found, err)
 	}
 }

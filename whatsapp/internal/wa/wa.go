@@ -334,6 +334,23 @@ func (c *Conn) handle(cli *whatsmeow.Client, evt any) {
 		c.retryArrived(e)
 	case *events.Connected:
 		c.nameFromContacts(ctx, cli)
+		go func() {
+			gctx, gcancel := context.WithTimeout(context.Background(), time.Minute)
+			defer gcancel()
+			if n, err := c.syncGroups(gctx, cli); err != nil {
+				c.log.Warnf("listing the groups: %v", err)
+			} else {
+				c.log.Infof("%d groups listed", n)
+			}
+		}()
+	case *events.JoinedGroup:
+		_ = c.store.NameChat(ctx, e.GroupInfo.JID.ToNonAD().String(), e.GroupInfo.GroupName.Name, false)
+	case *events.GroupInfo:
+		// A group renamed, here or on the phone: the new name, or an agent
+		// asked for it by the name it now has finds nothing.
+		if e.Name != nil {
+			_ = c.store.NameChat(ctx, e.JID.ToNonAD().String(), e.Name.Name, false)
+		}
 	case *events.LoggedOut:
 		// The phone removed the device, or WhatsApp did. whatsmeow has
 		// deleted the keys already.
@@ -384,6 +401,31 @@ func (c *Conn) history(ctx context.Context, cli *whatsmeow.Client, e *events.His
 		batches[chat.ToNonAD().String()] = got
 	}
 	c.nameFromContacts(ctx, cli)
+}
+
+// syncGroups keeps every group the owner is in, by its name, whether or not
+// a message of it was ever kept: a chat used to be known only once a message
+// of it arrived, or came in the history the phone sends on linking, and an
+// agent asked for a quiet group found nothing (the owner's, 2026-12-02, "the
+// AI could not find the group"). One query per connection, as WhatsApp Web
+// lists the groups when it opens.
+func (c *Conn) syncGroups(ctx context.Context, cli *whatsmeow.Client) (int, error) {
+	if cli.Store.ID == nil {
+		return 0, errors.New("no number is linked")
+	}
+	groups, err := cli.GetJoinedGroups(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for _, g := range groups {
+		_ = c.store.NameChat(ctx, g.JID.ToNonAD().String(), g.Name, false)
+	}
+	return len(groups), nil
+}
+
+// SyncGroups lists the owner's groups again, on demand (daemon groups.sync).
+func (c *Conn) SyncGroups(ctx context.Context) (int, error) {
+	return c.syncGroups(ctx, c.current())
 }
 
 // nameFromContacts names the chats with the names the owner's phone has for

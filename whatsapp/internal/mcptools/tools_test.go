@@ -259,3 +259,22 @@ func TestAnAgentNamesOnlyAChatThatIsANumber(t *testing.T) {
 		t.Errorf("after naming: %q", out)
 	}
 }
+
+// list_chats with a query finds a group among every chat kept, by its words:
+// the agent asked for "Cass-Systems chip" had only the 30 latest chats to look
+// through and an exact name to guess (the owner's, 2026-12-02).
+func TestAnAgentFindsAGroupByTheNameItWasGiven(t *testing.T) {
+	tools, _, st := setup(t)
+	_ = st.PutMessages(context.Background(), store.Message{Chat: "120363111@g.us", ID: "g1", At: time.Unix(1, 0), Text: "bom dia"})
+	_ = st.NameChat(context.Background(), "120363111@g.us", "CASS SYSTEMS - Chip", false)
+
+	if out := call(t, tools, "list_chats", map[string]any{"query": "Cass-Systems chip"}); !strings.Contains(out, "120363111@g.us") {
+		t.Errorf("list_chats query: %s", out)
+	}
+	if out := call(t, tools, "list_chats", map[string]any{"query": "nada parecido"}); !strings.Contains(out, "no chat or group") {
+		t.Errorf("list_chats query with no match: %s", out)
+	}
+	if out := call(t, tools, "read_chat", map[string]any{"chat": "cass systems chip"}); !strings.Contains(out, "bom dia") {
+		t.Errorf("read_chat by words: %s", out)
+	}
+}

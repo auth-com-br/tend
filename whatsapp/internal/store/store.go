@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -461,7 +462,138 @@ func (s *Store) ResolveChat(ctx context.Context, ref string) (Chat, error) {
 	if len(exact) > 0 {
 		return one(ref, exact)
 	}
-	return one(ref, part)
+	if len(part) > 0 {
+		return one(ref, part)
+	}
+	// By its words, punctuation, order and spacing aside: an agent asked
+	// for "Cass-Systems chip" while the group is "CASS SYSTEMS - Chip"
+	// (the owner's, 2026-12-02), and the text as typed is in no name.
+	want := Words(ref)
+	var byWords []Chat
+	for _, c := range chats {
+		if HasWords(c.Name, want) {
+			byWords = append(byWords, c)
+		}
+	}
+	if len(byWords) > 0 {
+		return one(ref, byWords)
+	}
+	return Chat{}, notFound(ref, want, chats)
+}
+
+// Words is s folded (accents and case aside) and cut at everything that is
+// not a letter or a digit: "Cass-Systems  chip!" is cass, systems, chip.
+func Words(s string) []string {
+	return strings.FieldsFunc(Fold(s), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+}
+
+// HasWords is whether every one of want is in name — in any order, and
+// inside a word too, so "cass systems" finds "CassSystems".
+func HasWords(name string, want []string) bool {
+	if len(want) == 0 {
+		return false
+	}
+	joined := " " + strings.Join(Words(name), " ") + " "
+	glued := strings.Join(Words(name), "")
+	for _, w := range want {
+		if !strings.Contains(joined, w) && !strings.Contains(glued, w) {
+			return false
+		}
+	}
+	return true
+}
+
+// notFound says no chat is ref, and names the ones closest to it, so an
+// agent asked for a name it does not have exactly can choose instead of
+// giving up.
+func notFound(ref string, want []string, chats []Chat) error {
+	best := closest(want, chats, 5)
+	if len(best) == 0 {
+		return fmt.Errorf("%w: %q", ErrNoSuchChat, ref)
+	}
+	var names []string
+	for _, c := range best {
+		names = append(names, fmt.Sprintf("%s (%s)", c.Name, c.JID))
+	}
+	return fmt.Errorf("%w: %q; the closest: %s", ErrNoSuchChat, ref, strings.Join(names, ", "))
+}
+
+// closest is the chats sharing the most of want's words, the latest first
+// among equals. A word counts when it is in the name, or one letter off a
+// word of it: the owner asked for "Cass-Systems chip" and the group is
+// "Class-Systems chip" (2026-12-02), a typo the name alone never matches.
+func closest(want []string, chats []Chat, limit int) []Chat {
+	type scored struct {
+		c Chat
+		n int
+	}
+	var best []scored
+	for _, c := range chats {
+		words := Words(c.Name)
+		joined := strings.Join(words, " ")
+		n := 0
+		for _, w := range want {
+			if len(w) < 3 {
+				continue
+			}
+			if strings.Contains(joined, w) {
+				n++
+				continue
+			}
+			for _, nw := range words {
+				if oneEditApart(w, nw) {
+					n++
+					break
+				}
+			}
+		}
+		if n > 0 {
+			best = append(best, scored{c, n})
+		}
+	}
+	sort.SliceStable(best, func(i, j int) bool { return best[i].n > best[j].n })
+	var out []Chat
+	for i, b := range best {
+		if i == limit {
+			break
+		}
+		out = append(out, b.c)
+	}
+	return out
+}
+
+// oneEditApart is whether a and b differ by one letter added, dropped or
+// changed — a typo — and are long enough for that to mean anything.
+func oneEditApart(a, b string) bool {
+	ra, rb := []rune(a), []rune(b)
+	if len(ra) < 4 || len(rb) < 4 {
+		return false
+	}
+	if len(ra) > len(rb) {
+		ra, rb = rb, ra
+	}
+	if len(rb)-len(ra) > 1 {
+		return false
+	}
+	i, j, edits := 0, 0, 0
+	for i < len(ra) && j < len(rb) {
+		if ra[i] == rb[j] {
+			i++
+			j++
+			continue
+		}
+		edits++
+		if edits > 1 {
+			return false
+		}
+		if len(ra) == len(rb) {
+			i++
+		}
+		j++
+	}
+	return edits+(len(ra)-i)+(len(rb)-j) == 1
 }
 
 func one(ref string, found []Chat) (Chat, error) {
@@ -504,6 +636,7 @@ func (s *Store) FindChats(ctx context.Context, query string, limit int) ([]Chat,
 	if err != nil {
 		return nil, err
 	}
+	want := Words(query)
 	var starts, contains []Chat
 	for _, c := range all {
 		name := Fold(c.Name)
@@ -513,9 +646,18 @@ func (s *Store) FindChats(ctx context.Context, query string, limit int) ([]Chat,
 			starts = append(starts, c)
 		case strings.Contains(name, folded) || (len(digits) >= 3 && strings.Contains(user, digits)):
 			contains = append(contains, c)
+		case len(want) > 1 && HasWords(c.Name, want):
+			// Several words, in another order or with other punctuation
+			// between them: "cass systems chip" finds "Chip — Cass-Systems".
+			contains = append(contains, c)
 		}
 	}
 	out := append(starts, contains...)
+	if len(out) == 0 && len(want) > 1 {
+		// Nothing has every word: the closest, so a name said with a typo
+		// still finds the chat meant (closest).
+		out = closest(want, all, limit)
+	}
 	if len(out) > limit {
 		out = out[:limit]
 	}

@@ -61,8 +61,13 @@ var tools = []map[string]any{
 	{
 		"name": "list_chats",
 		"description": "The WhatsApp chats, the most recent first: name, JID, when the last message was and what it said. " +
-			"unnamed lists only the chats with no name — a number the phone has no contact for — which name_chat can name.",
+			"query finds a chat or group by its name among every one kept, not only the latest — by its words, " +
+			"accents, case, punctuation and order aside (\"cass systems chip\" finds \"CASS-SYSTEMS - Chip\"), " +
+			"or by a few digits of its number. Use it before read_chat when you are given a name, and read the chat " +
+			"by the JID it returns. unnamed lists only the chats with no name — a number the phone has no contact " +
+			"for — which name_chat can name.",
 		"inputSchema": schema(map[string]any{
+			"query":   str("A chat's or group's name, or a part of it, or digits of its number."),
 			"limit":   intg("How many. Default 30."),
 			"unnamed": map[string]any{"type": "boolean", "description": "Only the chats that are a number with no name."},
 		}),
@@ -221,7 +226,8 @@ func (t *Tools) call(name string, args map[string]any) (string, error) {
 		if unnamed {
 			ask = 1 << 20 // every chat, to find the unnamed among them
 		}
-		if err := t.Daemon.Call(ctx, "chats.list", daemon.ChatsParams{Limit: ask}, &r); err != nil {
+		query := strings.TrimSpace(text(args["query"]))
+		if err := t.Daemon.Call(ctx, "chats.list", daemon.ChatsParams{Limit: ask, Query: query}, &r); err != nil {
 			return "", err
 		}
 		if unnamed {
@@ -235,6 +241,10 @@ func (t *Tools) call(name string, args map[string]any) (string, error) {
 				return "every chat has a name", nil
 			}
 			r.Chats = only
+		}
+		if len(r.Chats) == 0 && query != "" {
+			return fmt.Sprintf("no chat or group is called anything like %q. Try fewer words, or one word of the name; "+
+				"a group the owner has not opened since tend was linked may only be listed once tend whatsapp reconnects", query), nil
 		}
 		if len(r.Chats) == 0 {
 			return "no chats are kept yet: the number may not be linked, or the history not synced", nil
