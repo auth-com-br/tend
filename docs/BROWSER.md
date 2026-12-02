@@ -83,13 +83,66 @@ tend-desktop attaches as a browser too (`tend-desktop` in `browser.status`):
 a page opened through the session — `tend browser open`, an agent's MCP
 tool — opens in a browser tab of the window (QtWebEngine, loaded only when
 one opens); `navigate` sends the tab in front; `select` turns element
-picking on in it, with the extension's selector rules, and a picked
-element goes into the context buffer as the extension's do
-(`browser.context`). It attaches again by itself when the server is
-replaced. With both the window and an outside Chromium attached, both get
-the commands. Checked: a page opened with `tend browser open` arriving in
-the window, and a pick reaching the context buffer; the picking script's
-own click on a page was not exercised.
+picking on in it. It attaches again by itself when the server is replaced.
+With both the window and an outside Chromium attached, both get the
+commands.
+
+**Picking is the extension's own.** Each page of a tab runs the extension's
+`content.js` (`browserext.ContentScript`), behind a small stand-in for the
+`chrome.runtime` calls it makes (`desktop/internal/core/browserpick.js`): its
+messages go to the window as console lines (`tend-msg:`), and the window
+answers through `window.__tendDeliver`. So the window has the same outline,
+numbers, notes, panel, message and "send all"; ◎ on the tab's toolbar starts
+it, as the extension's icon does. What was picked on a page is kept by the
+tab, per page, until it closes, as the extension keeps it per tab. A page can
+write such console lines itself, so the window takes nothing from them but
+picked items, into the context buffer the owner then looks over.
+
+### Agents drive the tabs (`browser.do`)
+
+The owner chose (2026-12-01) that agents drive tend-desktop's browser tabs —
+read, snapshot, click, type, run scripts, take screenshots — with no
+confirmation per action, and only tend-desktop's tabs: an outside Chromium
+with the extension follows commands but is never asked to answer.
+
+- The window attaches with `"do": true`. `browser.do {op, params,
+  timeout_ms}` sends a request to the newest such browser with an id and
+  waits for its `browser.reply {id, result | error}`; a browser that detaches
+  fails its requests at once (`server/browserdo.go`).
+- Ops: `tabs`, `open`, `navigate`, `back`, `forward`, `reload`, `tab`
+  (select or close), `read`, `snapshot`, `screenshot`, `eval`, `wait`,
+  `click`, `type`, `select`, `hover`, `press`, `scroll`. Tab ops are done by
+  `main.qml`; page ops by `desktop/internal/core/browseragent.js`, run in the
+  page with `runJavaScript`.
+- The snapshot follows Orca's shape (`../orca/src/main/browser/
+  snapshot-engine.ts`): a ref per element that can be acted on, `[@e3]
+  button "Sign in"`, kept by the page until the next snapshot. **Different
+  from Orca on purpose:** Orca reads Chromium's accessibility tree over CDP;
+  QtWebEngine gives CDP only through a debugging port open to every local
+  process, so the script walks the DOM and names elements as the tree would
+  (aria-label, label, text, placeholder). Events are dispatched from script
+  (`isTrusted` is false), which nearly every page acts on.
+- A screenshot is the tab grabbed by QML into a file Go reads, sends as
+  base64 and removes; the MCP tool hands it to the agent as an image.
+- The MCP tools are `browser_tabs`, `browser_open`, `browser_snapshot`,
+  `browser_read`, `browser_click`, `browser_type`, `browser_select`,
+  `browser_hover`, `browser_press`, `browser_scroll`, `browser_wait`,
+  `browser_screenshot`, `browser_eval`, `browser_history`, `browser_tab`
+  (`internal/mcpserve/browser.go`); from a shell, `tend browser do <op>
+  [json]`.
+- While an agent acts on a tab, a strip over the page says so, with "Stop
+  agents"; 🤖 on the toolbar turns agents off and on again. Off, their
+  requests are refused with that reason. It lasts while the window is open.
+- The window's log does not carry what agents type or what pages say: a
+  request and a reply are logged by their size.
+
+Checked with the real tend-desktop (Qt 6.8.3) on a page with a form and on
+example.com: tabs, snapshot, type, select, click submitting the form, wait
+for text, eval, read, open in a new tab, a screenshot that shows the page,
+and `tend mcp serve` answering `browser_screenshot` with an image; a
+`tend-send` from the page reaching the context buffer with its note and
+message. Not checked: the picking panel driven by a real pointer, and the
+🤖 switch clicked (no way to click in the window from here).
 
 ## The protocol
 
@@ -178,7 +231,10 @@ tend api browser.context '{"url":"https://example.com","selector":"h1","text":"E
 - Firefox: it gives extensions native messaging too, but loads an unsigned
   one only for a session and only through its developer tools, so tend's
   browser is Chromium-family.
-- Picking a stretch of text rather than an element, and screenshots, which
-  the context's kinds leave room for.
+- Picking a stretch of text rather than an element, and screenshots as
+  context items, which the context's kinds leave room for (an agent can
+  take a screenshot of a tab: `browser_screenshot`).
+- Agents driving an outside Chromium through the extension: only the
+  window's tabs answer `browser.do`.
 - Knowing when the agent has read what was sent: the extension marks an item
   sent when tend has typed it, not when anybody has pressed Enter.

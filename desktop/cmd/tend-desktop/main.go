@@ -187,7 +187,13 @@ func main() {
 		return sess.AskDoc(method, args)
 	}
 	qtterm.Handlers.Call = func(method string, args []byte) {
-		logf("call %s %s", method, args)
+		if strings.HasPrefix(method, "browser.") {
+			// What a page says and an agent types are not the log's: a
+			// password typed, a signed-in page's text, a screenshot.
+			logf("call %s (%d bytes)", method, len(args))
+		} else {
+			logf("call %s %s", method, args)
+		}
 		background(func() error { return dispatch(sess, method, args) })
 	}
 
@@ -272,7 +278,11 @@ func main() {
 	systemTray = newTray(sess, window, *session)
 	// The window's browser tabs are a browser the session drives (#74).
 	sess.AttachBrowser(func(action, url string, on bool) {
-		logf("browser %s %s %v", action, url, on)
+		if action == "do" {
+			logf("browser request (%d bytes)", len(url)) // an agent's: may carry what it types
+		} else {
+			logf("browser %s %s %v", action, url, on)
+		}
 		mainthread.Start(func() { qtterm.BrowserCommand(action, url, on) })
 	})
 	logf("window loaded, focus on pane %d", sess.Focused())
@@ -327,6 +337,14 @@ var systemTray *tray
 // with (Bridge.call). It runs off the main thread: each one talks to the
 // server.
 func dispatch(sess *core.Session, method string, raw []byte) error {
+	// The browser's calls have shapes of their own (a request's id is a
+	// string, "b3"), which the common arguments below would refuse.
+	if said, ok, err := sess.BrowserCall(method, raw); ok {
+		if err == nil && said != "" {
+			setStatus(said)
+		}
+		return err
+	}
 	var a struct {
 		Pane      uint64 `json:"pane"`
 		Tab       uint64 `json:"tab"`
@@ -434,16 +452,6 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return nil
 	case "tab.window":
 		return openTabWindow(sess, a.Tab)
-	case "browser.picked":
-		var p core.Picked
-		if err := json.Unmarshal(raw, &p); err != nil {
-			return err
-		}
-		if err := sess.SendPicked(p); err != nil {
-			return err
-		}
-		setStatus("picked " + p.Selector + " — in the context buffer")
-		return nil
 	case "pane.paste":
 		return sess.Paste(a.Pane, a.Text)
 	case "pane.zoom":

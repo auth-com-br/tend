@@ -57,6 +57,9 @@ func (a *API) followBrowser(conn net.Conn, cmds <-chan server.BrowserCommand, de
 			if cmd.URL != "" {
 				out["url"] = cmd.URL
 			}
+			if cmd.Action == server.BrowserDo {
+				out["id"], out["op"], out["params"] = cmd.ID, cmd.Op, cmd.Params
+			}
 			if cmd.Action == server.BrowserSelect {
 				out["on"] = cmd.On
 			}

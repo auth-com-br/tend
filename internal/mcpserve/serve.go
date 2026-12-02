@@ -116,7 +116,10 @@ func (s *Server) Info() (string, string) {
 	return "tend", "These tools drive the tend session you run in: start another coding agent " +
 		"beside you, give it a task, wait for it and read what it says. An agent is named by its " +
 		"pane id (p_7) or the name it was started with. The session's tasks are the person's plan of the " +
-		"work: list_tasks, add_task (with an agent and a time, tend starts the agent then), complete_task."
+		"work: list_tasks, add_task (with an agent and a time, tend starts the agent then), complete_task. " +
+		"The browser_* tools drive the browser tabs of tend-desktop, the person's window: browser_tabs, " +
+		"browser_open, then browser_snapshot for refs to browser_click and browser_type, browser_read for the " +
+		"text, browser_screenshot to see it. Those tabs are signed in as the person: do only what the task needs."
 }
 
 // List is tend's tools.
@@ -356,6 +359,9 @@ var tools = []map[string]any{
 }
 
 func (s *Server) call(name string, args map[string]any) (string, error) {
+	if out, _, ok, err := s.browserCall(name, args); ok {
+		return out, err
+	}
 	switch name {
 	case "list_agents":
 		return s.listAgents()

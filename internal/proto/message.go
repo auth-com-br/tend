@@ -429,6 +429,9 @@ const (
 	// message at once, and the server says they came with
 	// EventContextArrived, which opens the client's context panel.
 	FeatureContextArrived = "context-arrived"
+	// FeatureBrowserControl: browser.do and browser.reply — agents drive a
+	// browser that answers (tend-desktop's tabs) and wait for its answer.
+	FeatureBrowserControl = "browser-control"
 	// FeatureFollowCwd: a pane spec's DirOf is honoured, and a split with
 	// no directory starts where the pane split is working.
 	FeatureFollowCwd = "follow-cwd"
@@ -463,7 +466,7 @@ var KnownFeatures = []string{
 	FeaturePaneClipboard, FeatureMouseDetail, FeatureSessionChanged, FeatureGraphics,
 	FeatureLifecycle, FeatureWindowTitle, FeatureTabBarStatus, FeatureDone, FeatureWindowFocus,
 	FeatureFocusRequest, FeatureScrollRequest, FeatureKittyKeyboard, FeatureAgentView, FeatureServerShell, FeaturePopup, FeatureUpdate,
-	FeatureDockUnless, FeatureContext, FeatureContextArrived, FeatureFollowCwd, FeatureGitHubFolders,
+	FeatureDockUnless, FeatureContext, FeatureContextArrived, FeatureBrowserControl, FeatureFollowCwd, FeatureGitHubFolders,
 	FeatureGroups, FeatureWheelKeys, FeatureDormant, FeatureMarkUnread, FeatureUsage,
 	FeatureTasks, FeatureAgenda,
 }

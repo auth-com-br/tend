@@ -410,6 +410,16 @@ func (s *Session) AskDoc(method string, raw []byte) string {
 			default:
 				answer["ok"] = true
 			}
+		case "browser.scripts":
+			// What a browser tab injects (browser.go): asked once per tab.
+			answer["agent"], answer["pick"] = BrowserScripts()
+		case "browser.shot":
+			path, err := ShotPath()
+			if err != nil {
+				answer["error"] = err.Error()
+			} else {
+				answer["path"] = path
+			}
 		default:
 			answer["error"] = "unknown: " + method
 		}

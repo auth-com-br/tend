@@ -102,6 +102,8 @@ var methodParams = map[string]any{
 	MethodBrowserSelect:           BrowserSelectParams{},
 	MethodBrowserContext:          BrowserCaptureParams{},
 	MethodBrowserSendToAgent:      BrowserCaptureParams{},
+	MethodBrowserDo:               BrowserDoParams{},
+	MethodBrowserReply:            BrowserReplyParams{},
 	MethodSessionSnapshot:         EmptyParams{},
 	MethodTabClose:                TabCloseParams{},
 	MethodTabCreate:               TabCreateParams{},

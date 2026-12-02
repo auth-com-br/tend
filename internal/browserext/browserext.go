@@ -231,3 +231,9 @@ func Args(p Profile, url string) []string {
 	}
 	return args
 }
+
+// ContentScript is the extension's picking script (content.js): tend-desktop
+// injects it into its own browser tabs, behind a small stand-in for the
+// chrome.runtime calls it makes, so picking there is the extension's, not a
+// second one that drifts from it.
+func ContentScript() ([]byte, error) { return files.ReadFile("extension/content.js") }

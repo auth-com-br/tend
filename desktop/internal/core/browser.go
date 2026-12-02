@@ -2,11 +2,17 @@ package core
 
 import (
 	"bufio"
+	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/auth-com-br/tend/internal/browserext"
 	"github.com/auth-com-br/tend/internal/transport"
 )
 
@@ -58,7 +64,8 @@ func (s *Session) attachOnce(command func(action, url string, on bool)) error {
 	defer conn.Close()
 	req, _ := json.Marshal(map[string]any{
 		"id": "desktop-browser", "method": "browser.attach",
-		"params": map[string]any{"name": browserName},
+		// do: this window answers agents' requests (browser.do) too
+		"params": map[string]any{"name": browserName, "do": true},
 	})
 	if _, err := conn.Write(append(req, '\n')); err != nil {
 		return err
@@ -88,12 +95,23 @@ func (s *Session) attachOnce(command func(action, url string, on bool)) error {
 			return err
 		}
 		var c struct {
-			Type   string `json:"type"`
-			Action string `json:"action"`
-			URL    string `json:"url"`
-			On     bool   `json:"on"`
+			Type   string          `json:"type"`
+			Action string          `json:"action"`
+			URL    string          `json:"url"`
+			On     bool            `json:"on"`
+			ID     string          `json:"id"`
+			Op     string          `json:"op"`
+			Params json.RawMessage `json:"params"`
 		}
 		if json.Unmarshal([]byte(line), &c) != nil || c.Type != "browser_command" {
+			continue
+		}
+		if c.Action == "do" {
+			// An agent's request: the whole of it goes to QML in the url's
+			// place, so the bridge's signal needs no new shape (and no new
+			// moc), and QML answers with browser.reply.
+			req, _ := json.Marshal(map[string]any{"id": c.ID, "op": c.Op, "params": c.Params})
+			command("do", string(req), false)
 			continue
 		}
 		command(c.Action, c.URL, c.On)
@@ -123,4 +141,126 @@ func (s *Session) SendPicked(p Picked) error {
 	}
 	_, err := s.apiCall("browser.context", params)
 	return err
+}
+
+// The scripts the window's tabs run: the agent's side of browser.do, and the
+// stand-in for chrome.runtime the extension's picking script needs.
+//
+//go:embed browseragent.js
+var browserAgentJS string
+
+//go:embed browserpick.js
+var browserPickShim string
+
+// BrowserScripts are what Browser.qml injects into a page: agent, for an
+// agent's request, and pick, the extension's picking with its stand-in.
+func BrowserScripts() (agent, pick string) {
+	content, err := browserext.ContentScript()
+	if err != nil {
+		return browserAgentJS, ""
+	}
+	return browserAgentJS, browserPickShim + "\n" + string(content)
+}
+
+// BrowserReply is the window's answer to an agent's request, as QML sends it
+// (Bridge.call "browser.reply"): a result or an error, or, for a screenshot,
+// the file QML saved the picture in, which is read here, sent as base64 and
+// removed.
+type BrowserReply struct {
+	ID     string `json:"id"`
+	Result any    `json:"result,omitempty"`
+	Error  string `json:"error,omitempty"`
+	File   string `json:"file,omitempty"`
+	URL    string `json:"url,omitempty"`
+	Width  int    `json:"width,omitempty"`
+	Height int    `json:"height,omitempty"`
+}
+
+// SendBrowserReply hands the server the answer to request r.ID.
+func (s *Session) SendBrowserReply(r BrowserReply) error {
+	if r.File != "" {
+		data, err := os.ReadFile(r.File)
+		_ = os.Remove(r.File)
+		if err != nil {
+			r.Error = "the screenshot was not saved: " + err.Error()
+		} else {
+			mime := "image/png"
+			if strings.HasSuffix(r.File, ".jpg") {
+				mime = "image/jpeg"
+			}
+			r.Result = map[string]any{"data": base64.StdEncoding.EncodeToString(data), "mime": mime, "url": r.URL, "width": r.Width, "height": r.Height}
+		}
+	}
+	params := map[string]any{"id": r.ID}
+	if r.Error != "" {
+		params["error"] = r.Error
+	} else {
+		params["result"] = r.Result
+	}
+	_, err := s.apiCall("browser.reply", params)
+	return err
+}
+
+// ShotPath is a new file for a screenshot, in a directory of the window's
+// own: QML saves the picture there and SendBrowserReply takes it.
+func ShotPath() (string, error) {
+	dir := filepath.Join(os.TempDir(), fmt.Sprintf("tend-desktop-%d", os.Getuid()))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, "shot-*.png")
+	if err != nil {
+		return "", err
+	}
+	name := f.Name()
+	_ = f.Close()
+	return name, nil
+}
+
+// SendPickedItems hands the session the items picked with the extension's
+// picking (several, with the message over them), as the extension does:
+// browser.context, without the page's own id and sent marks.
+func (s *Session) SendPickedItems(raw []byte) (int, error) {
+	var in struct {
+		Items   []map[string]any `json:"items"`
+		Message string           `json:"message"`
+	}
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return 0, err
+	}
+	items := make([]map[string]any, 0, len(in.Items))
+	for _, it := range in.Items {
+		delete(it, "id")
+		delete(it, "sent")
+		items = append(items, it)
+	}
+	if len(items) == 0 && strings.TrimSpace(in.Message) == "" {
+		return 0, fmt.Errorf("nothing picked")
+	}
+	_, err := s.apiCall("browser.context", map[string]any{"items": items, "message": in.Message})
+	return len(items), err
+}
+
+// BrowserCall is a call from the window's browser tabs, as QML makes it
+// (Bridge.call): browser.reply, an agent's answer, and browser.context,
+// what was picked. ok is false for any other method. said is for the
+// status line. They are decoded here, not with the window's other calls,
+// whose arguments take id as a number: a request's id is "b3", and the
+// first answer the real window sent was refused for it.
+func (s *Session) BrowserCall(method string, raw []byte) (said string, ok bool, err error) {
+	switch method {
+	case "browser.reply":
+		var r BrowserReply
+		if err := json.Unmarshal(raw, &r); err != nil {
+			return "", true, fmt.Errorf("%s: %w", method, err)
+		}
+		return "", true, s.SendBrowserReply(r)
+	case "browser.context":
+		n, err := s.SendPickedItems(raw)
+		if err != nil {
+			return "", true, err
+		}
+		return fmt.Sprintf("%d picked — in the context buffer; send it to an agent from there", n), true, nil
+	}
+	return "", false, nil
 }

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -737,5 +738,93 @@ func TestTheAgentsAreListedActiveFirstWhenAsked(t *testing.T) {
 	}
 	if cfg, _ := config.Load(); cfg.UI.AgentPanelSort != "spaces" {
 		t.Errorf("the settings file still says %q", cfg.UI.AgentPanelSort)
+	}
+}
+
+// TestAnAgentsRequestReachesTheWindowAndItsAnswerTheAgent: browser.do goes
+// to the window as one "do" command carrying the id, op and params; the
+// answer QML sends (Bridge.call "browser.reply", with the id as a string)
+// is the agent's result, and a screenshot saved to a file goes back as
+// base64 and the file is removed. If it regresses, an agent's tool call
+// waits for an answer the window gave and nobody took.
+func TestAnAgentsRequestReachesTheWindowAndItsAnswerTheAgent(t *testing.T) {
+	s := openTest(t)
+	reqs := make(chan string, 4)
+	s.AttachBrowser(func(action, url string, on bool) {
+		if action == "do" {
+			reqs <- url
+		}
+	})
+	waitFor(t, "the window attached", func() bool {
+		res, err := s.apiCall("browser.status", nil)
+		b, _ := json.Marshal(res)
+		return err == nil && strings.Contains(string(b), browserName)
+	})
+	// The window: answers a snapshot with text, a screenshot with a file.
+	go func() {
+		for req := range reqs {
+			var r struct {
+				ID     string         `json:"id"`
+				Op     string         `json:"op"`
+				Params map[string]any `json:"params"`
+			}
+			_ = json.Unmarshal([]byte(req), &r)
+			var raw []byte
+			switch r.Op {
+			case "snapshot":
+				raw, _ = json.Marshal(map[string]any{"id": r.ID, "result": map[string]any{"text": "[@e1] button \"" + r.Params["tab_id"].(string) + "\""}})
+			case "screenshot":
+				path, _ := ShotPath()
+				_ = os.WriteFile(path, []byte("png bytes"), 0o600)
+				raw, _ = json.Marshal(map[string]any{"id": r.ID, "file": path, "url": "https://example.com/", "width": 10, "height": 5})
+			default:
+				continue
+			}
+			if _, ok, err := s.BrowserCall("browser.reply", raw); !ok || err != nil {
+				t.Errorf("the reply was refused: %v", err)
+			}
+		}
+	}()
+	res, err := s.apiCall("browser.do", map[string]any{"op": "snapshot", "params": map[string]any{"tab_id": "Sign in"}, "timeout_ms": 5000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(res); !strings.Contains(string(b), `[@e1] button \"Sign in\"`) {
+		t.Errorf("the agent got %s", b)
+	}
+	res, err = s.apiCall("browser.do", map[string]any{"op": "screenshot", "timeout_ms": 5000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _ := res["result"].(map[string]any)
+	if data, _ := base64.StdEncoding.DecodeString(fmt.Sprint(m["data"])); string(data) != "png bytes" || m["mime"] != "image/png" {
+		t.Errorf("the screenshot came as %v", m)
+	}
+}
+
+// TestWhatIsPickedInTheWindowGoesToTheContextBuffer: the extension's
+// picking, in the window's tabs, sends its items as the extension does —
+// several at once, with the message over them, without the page's own id
+// and sent marks. If it regresses, "send all" in the window's panel goes
+// nowhere.
+func TestWhatIsPickedInTheWindowGoesToTheContextBuffer(t *testing.T) {
+	s := openTest(t)
+	raw := []byte(`{"items":[{"id":1,"sent":false,"kind":"element","url":"https://example.com/","selector":"h1","tag":"h1","text":"Example Domain","note":"this title"}],"message":"make it bigger"}`)
+	said, ok, err := s.BrowserCall("browser.context", raw)
+	if !ok || err != nil || !strings.Contains(said, "1 picked") {
+		t.Fatalf("%q %v %v", said, ok, err)
+	}
+	res, err := s.apiCall("context.list", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(res)
+	for _, want := range []string{`"selector":"h1"`, "make it bigger", "this title"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("the context buffer has no %s: %s", want, b)
+		}
+	}
+	if _, _, err := s.BrowserCall("browser.context", []byte(`{"items":[],"message":" "}`)); err == nil {
+		t.Error("an empty send was taken")
 	}
 }

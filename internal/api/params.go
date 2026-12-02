@@ -493,9 +493,26 @@ type TaskParams struct {
 	Link     *proto.TaskLink `json:"link"`
 }
 
-// BrowserAttachParams attaches a browser; Name says which, for status.
+// BrowserAttachParams attaches a browser; Name says which, for status. Do is
+// a browser that answers requests (browser.do) as well as following commands.
 type BrowserAttachParams struct {
 	Name string `json:"name"`
+	Do   bool   `json:"do,omitempty"`
+}
+
+// BrowserDoParams is a request to the browser that answers: Op is what
+// (server.BrowserOps), Params its arguments, TimeoutMS how long to wait.
+type BrowserDoParams struct {
+	Op        string         `json:"op" schema:"required"`
+	Params    map[string]any `json:"params,omitempty"`
+	TimeoutMS int64          `json:"timeout_ms,omitempty"`
+}
+
+// BrowserReplyParams is the browser's answer to the request with ID.
+type BrowserReplyParams struct {
+	ID     string `json:"id" schema:"required"`
+	Result any    `json:"result,omitempty"`
+	Error  string `json:"error,omitempty"`
 }
 
 // BrowserURLParams is a page to open or go to.

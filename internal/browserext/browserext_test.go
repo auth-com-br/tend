@@ -176,3 +176,18 @@ func TestUbuntusChromiumScriptIsKnownForASnap(t *testing.T) {
 		t.Error("/snap/bin/chromium was not known for a snap")
 	}
 }
+
+// TestTheWindowGetsTheExtensionsPickingScript: the script tend-desktop puts
+// in its tabs is the extension's own content.js. If it regresses, the
+// window's picking has no panel, notes or numbers, or a copy that drifts.
+func TestTheWindowGetsTheExtensionsPickingScript(t *testing.T) {
+	js, err := ContentScript()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"__tendPicker", "tend-send", "tend-load", "tend-select"} {
+		if !strings.Contains(string(js), want) {
+			t.Errorf("content.js has no %s", want)
+		}
+	}
+}

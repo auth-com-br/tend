@@ -20,7 +20,7 @@ import (
 // through will do, and how that road is tried before there is an extension.
 func runBrowser(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: tend browser status|open <url>|select on|off|attach|launch [url]|bridge")
+		return errors.New("usage: tend browser status|open <url>|navigate <url>|select on|off|do <op> [json]|attach|launch [url]|bridge")
 	}
 	if args[0] == "keep" {
 		// Before the flags: what follows is the browser's own, which
@@ -53,6 +53,41 @@ func runBrowser(args []string) error {
 		}
 		_, err := apiCall(*name, api.MethodBrowserOpen, map[string]any{"url": fs.Arg(0)}, false)
 		return err
+	case "navigate":
+		if fs.NArg() != 1 {
+			return errors.New("usage: tend browser navigate <url>")
+		}
+		_, err := apiCall(*name, api.MethodBrowserNavigate, map[string]any{"url": fs.Arg(0)}, false)
+		return err
+	case "do":
+		// What an agent's browser_* tools do, from a shell: tend browser do
+		// snapshot, tend browser do click '{"ref":"@e3"}'. The answer is
+		// printed as the browser gave it.
+		if fs.NArg() < 1 || fs.NArg() > 2 {
+			return errors.New("usage: tend browser do <op> [json params]   (ops: tabs open navigate snapshot read click type select hover press scroll wait screenshot eval back forward reload tab)")
+		}
+		params := map[string]any{}
+		if fs.NArg() == 2 {
+			if err := json.Unmarshal([]byte(fs.Arg(1)), &params); err != nil {
+				return fmt.Errorf("tend browser do: params are not a JSON object: %w", err)
+			}
+		}
+		out, err := apiCall(*name, api.MethodBrowserDo, map[string]any{"op": fs.Arg(0), "params": params, "timeout_ms": int64(60000)}, true)
+		if err != nil {
+			return err
+		}
+		if s, ok := out["result"].(string); ok {
+			fmt.Println(s)
+			return nil
+		}
+		// A snapshot or a page's words: the text, as an agent reads it.
+		if m, ok := out["result"].(map[string]any); ok {
+			if s, ok := m["text"].(string); ok {
+				fmt.Println(s)
+				return nil
+			}
+		}
+		return printJSON(out["result"])
 	case "select":
 		on := fs.Arg(0)
 		if on != "on" && on != "off" {
@@ -73,7 +108,7 @@ func runBrowser(args []string) error {
 		fmt.Fprintf(os.Stderr, "%s opened %s with tend's extension, for session %q\n", tag(), used, *name)
 		return nil
 	}
-	return fmt.Errorf("tend browser: %q is not status, open, select, attach, launch or bridge", args[0])
+	return fmt.Errorf("tend browser: %q is not status, open, navigate, select, do, attach, launch or bridge", args[0])
 }
 
 // browserAttach holds a browser.attach stream open and prints what comes.

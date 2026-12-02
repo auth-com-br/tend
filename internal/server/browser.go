@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -38,6 +39,11 @@ type BrowserCommand struct {
 	Action string
 	URL    string
 	On     bool
+	// ID, Op and Params are a request that waits for an answer
+	// (browserdo.go): the action is BrowserDo.
+	ID     string
+	Op     string
+	Params json.RawMessage
 }
 
 // ErrNoBrowser is a command with no browser attached to follow it.
@@ -59,12 +65,20 @@ type browserHub struct {
 type attachedBrowser struct {
 	name string
 	ch   chan BrowserCommand
+	// canDo is a browser that answers requests (browser.do): tend-desktop's.
+	canDo bool
 }
 
 // AttachBrowser registers a browser, and returns the commands it is to
 // follow and the way to let it go. name says which browser it is, for
 // browser.status.
 func (s *Server) AttachBrowser(name string) (<-chan BrowserCommand, func()) {
+	return s.AttachBrowserWith(name, false)
+}
+
+// AttachBrowserWith is AttachBrowser for a browser that says whether it
+// answers requests (browser.do) as well as following commands.
+func (s *Server) AttachBrowserWith(name string, canDo bool) (<-chan BrowserCommand, func()) {
 	h := &s.browsers
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -74,13 +88,14 @@ func (s *Server) AttachBrowser(name string) (<-chan BrowserCommand, func()) {
 	h.next++
 	id := h.next
 	ch := make(chan BrowserCommand, browserBuffer)
-	h.conns[id] = attachedBrowser{name: strings.TrimSpace(name), ch: ch}
+	h.conns[id] = attachedBrowser{name: strings.TrimSpace(name), ch: ch, canDo: canDo}
 	var once sync.Once
 	return ch, func() {
 		once.Do(func() {
 			h.mu.Lock()
 			delete(h.conns, id)
 			h.mu.Unlock()
+			s.failBrowserRequests(id)
 		})
 	}
 }
@@ -119,6 +134,9 @@ func (s *Server) SendBrowser(cmd BrowserCommand) (int, error) {
 	defer h.mu.Unlock()
 	sent := 0
 	for _, b := range h.conns {
+		if cmd.Action == BrowserDo {
+			continue // requests go to one browser, through AskBrowser
+		}
 		select {
 		case b.ch <- cmd:
 			sent++

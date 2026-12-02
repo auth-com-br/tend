@@ -101,13 +101,38 @@ Window {
     property int nextBrowser: 1
     property var browsers: ({})
 
+    // The one browser profile every tab shares, made the first time a tab
+    // asks: from a prototype where Qt has it (6.9+), else a plain profile
+    // with the same storage name (6.8 has no prototype, and a Browser.qml
+    // that named one failed to load whole there).
+    property var browserProfile: null
+    function sharedBrowserProfile() {
+        if (browserProfile)
+            return browserProfile
+        var proto = Qt.createComponent("BrowserProfileNew.qml")
+        if (proto.status === Component.Ready) {
+            browserProfile = proto.createObject(root).instance()
+        } else {
+            var plain = Qt.createComponent("BrowserProfileOld.qml")
+            if (plain.status === Component.Ready)
+                browserProfile = plain.createObject(root)
+        }
+        return browserProfile
+    }
+
     function openBrowser(url) {
         var component = Qt.createComponent("Browser.qml")
         if (component.status !== Component.Ready) {
-            Bridge.call("status", { text: "the browser needs Qt WebEngine: sudo apt install qml6-module-qtwebengine" })
-            return
+            // Say why: "install QtWebEngine" was all this said, and the
+            // module was installed — Browser.qml used a type of a newer Qt.
+            console.warn("Browser.qml: " + component.errorString())
+            var why = component.errorString().indexOf("QtWebEngine") >= 0 && component.errorString().indexOf("not installed") >= 0
+                ? "the browser needs Qt WebEngine for the Qt this window runs on (docs/DESKTOP.md)"
+                : "the browser did not load: " + component.errorString().trim().split("\n")[0]
+            Bridge.call("status", { text: why })
+            return 0
         }
-        var page = component.createObject(browserLayer)
+        var page = component.createObject(browserLayer, { sharedProfile: sharedBrowserProfile() })
         var id = nextBrowser++
         page.anchors.fill = browserLayer
         if (url) page.go(url)
@@ -119,6 +144,7 @@ Window {
                 if (browserModel.get(i).bid === id) browserModel.setProperty(i, "icon", page.pageIcon)
         })
         showBrowser(id)
+        return id
     }
     function showBrowser(id) {
         activeBrowser = id
@@ -136,11 +162,116 @@ Window {
     }
     ListModel { id: browserModel }
 
+    // --- agents driving the browser tabs (browser.do) ---------------------
+    //
+    // A request comes from the server through core/browser.go as JSON
+    // {id, op, params}; it is answered with Bridge.call("browser.reply").
+    // Tab ops are done here; page ops go to the tab's Browser.qml, which
+    // runs core/browseragent.js in the page.
+    //
+    // agentControl: whether agents may drive these tabs. On, the owner's
+    // choice; the toolbar's 🤖 and the strip over a driven page turn it off
+    // for as long as the window is open.
+    property bool agentControl: true
+
+    function agentReply(id, answer) {
+        var out = { id: id }
+        for (var k in answer) out[k] = answer[k]
+        Bridge.call("browser.reply", out)
+    }
+    // agentTab is the tab a request is for: the one it names, else the one
+    // in front, else the newest.
+    function agentTab(params) {
+        if (params && params.tab_id !== undefined && params.tab_id !== null)
+            return Number(params.tab_id)
+        if (activeBrowser !== 0) return activeBrowser
+        var newest = 0
+        for (var k in browsers) if (Number(k) > newest) newest = Number(k)
+        return newest
+    }
+    function tabInfo(id) {
+        var page = browsers[id]
+        return { tab_id: id, title: page.pageTitle, url: page.url, active: id === activeBrowser, loading: page.loading }
+    }
+    function agentRequest(json) {
+        var req
+        try { req = JSON.parse(json) } catch (e) { return }
+        var id = req.id, op = req.op, p = req.params || {}
+        var done = function (answer) { root.agentReply(id, answer) }
+        if (!agentControl) {
+            done({ error: "the owner stopped agents from driving tend-desktop's browser (the 🤖 on its toolbar turns it back on)" })
+            return
+        }
+        if (op === "tabs") {
+            var list = []
+            for (var i = 0; i < browserModel.count; i++) list.push(tabInfo(browserModel.get(i).bid))
+            done({ result: { tabs: list, note: list.length ? "" : "no browser tab is open: browser_open opens one" } })
+            return
+        }
+        if (op === "open" || (op === "navigate" && !browsers[agentTab(p)])) {
+            if (!p.url) { done({ error: "open needs a url" }); return }
+            var nid = openBrowser(p.url)
+            if (!nid) { done({ error: "the browser did not open (see the window's status line)" }); return }
+            browsers[nid].whenLoaded(30000, function (ok) {
+                var info = tabInfo(nid)
+                if (!ok) info.note = "still loading after 30 s"
+                done({ result: info })
+            })
+            return
+        }
+        var tid = agentTab(p)
+        var page = browsers[tid]
+        if (!page) { done({ error: p.tab_id !== undefined ? "no browser tab " + p.tab_id + " (browser_tabs lists them)" : "no browser tab is open: browser_open opens one" }); return }
+        var afterLoad = function () {
+            page.whenLoaded(30000, function (ok) {
+                var info = tabInfo(tid)
+                if (!ok) info.note = "still loading after 30 s"
+                done({ result: info })
+            })
+        }
+        switch (op) {
+        case "navigate": page.go(p.url || ""); afterLoad(); return
+        case "back": page.goBack(); afterLoad(); return
+        case "forward": page.goForward(); afterLoad(); return
+        case "reload": page.reload(); afterLoad(); return
+        case "tab":
+            if (p.action === "close") { closeBrowser(tid); done({ result: { closed: tid } }) }
+            else { showBrowser(tid); done({ result: tabInfo(tid) }) }
+            return
+        case "eval": page.evalScript(p.script || "", done); return
+        case "screenshot":
+            // Only a tab on screen can be pictured: it is brought to the
+            // front, and the picture taken once it has been drawn.
+            showBrowser(tid)
+            Qt.callLater(function () { page.screenshot(done) })
+            return
+        case "wait":
+            var ms = Number(p.timeout_ms) > 0 ? Number(p.timeout_ms) : 15000
+            if (!p.text && !p.selector) {
+                page.whenLoaded(ms, function (ok) { done(ok ? { result: tabInfo(tid) } : { error: "still loading after " + Math.round(ms / 1000) + " s" }) })
+            } else {
+                page.waitFor({ text: p.text, selector: p.selector }, ms, done)
+            }
+            return
+        default:
+            // A click can start a page load: the answer waits for it, so the
+            // agent's next snapshot is of the new page.
+            page.agentRun(op, p, function (r) {
+                if (r.error || (op !== "click" && op !== "type" && op !== "press")) { done(r); return }
+                page.whenLoaded(15000, function () {
+                    if (r.result && typeof r.result === "object") r.result.url = page.url
+                    done(r)
+                })
+            })
+        }
+    }
+
     // What the session asks of its browsers (#74): open a page in a new
     // browser tab, send the one in front somewhere, pick elements on it.
     Connections {
         target: Bridge
         function onBrowserCommand(action, url, on) {
+            if (action === "do") { root.agentRequest(url); return }
             var page = root.browsers[root.activeBrowser]
             if (action === "open" || (action === "navigate" && !page)) root.openBrowser(url)
             else if (action === "navigate") page.go(url)
@@ -224,7 +355,7 @@ Window {
     Sidebar {
         id: sidebar
         visible: !st.pinned
-        width: st.pinned ? 0 : wanted
+        width: st.pinned ? 0 : Math.max(wanted, minWidth)
         anchors.top: parent.top
         anchors.bottom: statusBar.top
         // [ui] sidebar_side = "right", as the TUI puts it: the sidebar at
@@ -959,8 +1090,18 @@ Window {
             kind: mi.agent
             colour: root.agentTint(mi.agent)
         }
+        // An agent with no mark of its own (Antigravity, Grok, Aider…) by
+        // its initial in a box, as its tab draws it: one ✦ for all of them
+        // said nothing of which was which.
+        TermIcon {
+            visible: mi.agent !== "" && !miMark.has
+            x: 11
+            anchors.verticalCenter: parent.verticalCenter
+            letter: mi.text.replace(/^[^A-Za-z0-9]+/, "")
+            tint: root.agentTint(mi.agent)
+        }
         Text {
-            visible: !miMark.has
+            visible: !miMark.has && mi.agent === ""
             x: 10
             anchors.verticalCenter: parent.verticalCenter
             width: 22

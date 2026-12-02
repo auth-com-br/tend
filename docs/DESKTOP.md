@@ -49,6 +49,15 @@ replaces a working window with that one — it happened on 2026-12-01.
 binary has no rpath. Without `INSTALL_DIR`, asdf's `GOBIN` takes the install
 somewhere `~/.local/bin` shadows.
 
+The browser tab needs QtWebEngine **in that Qt**: the window's hint says `apt
+install qml6-module-qtwebengine`, which only adds it to the system's 6.2. For
+the installer's 6.8.3 it comes from aqt (added 2026-12-01, when the browser
+stopped opening after the window moved to 6.8.3):
+
+```
+aqt install-qt linux desktop 6.8.3 linux_gcc_64 -m qtwebengine qtwebchannel qtpositioning --noarchives -O ~/Qt
+```
+
 `tend-desktop` starts a session's server with the `tend` binary — the one
 beside it, else the one on PATH, else `-tend <path>` — so the server is always
 the terminal tend's, and a desktop and a tend installed together are the same
@@ -350,7 +359,9 @@ Not checked, and why:
 - Real GitHub, GitLab, GlitchTip, Sentry and trackers: stand-in servers.
 - The AppImage file itself (appimagetool is a download) and the CI workflow
   (GitHub Actions): written, not run.
-- The browser's element picking by a real click inside a page.
+- The browser's element picking by a real click inside a page, and the 🤖
+  switch on the browser tab's toolbar clicked (agents driving the tabs were
+  checked through `tend browser do` and `tend mcp serve`).
 - Typing with an input method or dead keys into the window, the tray
   icon as drawn, the window's own keys (Ctrl+Shift+T and the others) and
   the tooltip under a real resting pointer: there is no way here to type

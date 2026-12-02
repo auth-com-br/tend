@@ -33,8 +33,10 @@ const Protocol = 1
 
 // maxLine bounds one request. A hook's report is a few hundred bytes; a line
 // with no end is a caller that is broken or hostile, and neither should be
-// able to grow the server's memory by not sending a newline.
-const maxLine = 1 << 20
+// able to grow the server's memory by not sending a newline. It was 1 MiB
+// until browser.reply: a screenshot of a page comes back in one, base64, and
+// a full-page one passes a megabyte (server/browserdo.go).
+const maxLine = 16 << 20
 
 // Environment a pane's programs find themselves in, which is how a hook knows
 // where to report and about which pane. The names mirror herdr's

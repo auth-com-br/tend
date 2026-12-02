@@ -410,8 +410,11 @@ type Server struct {
 	captured contextState
 	// browsers are the browsers attached (browser.go).
 	browsers browserHub
-	branches *branchCache
-	closed   bool
+	// browserReqs are agents' requests waiting for a browser's answer
+	// (browserdo.go).
+	browserReqs browserRequests
+	branches    *branchCache
+	closed      bool
 	// focusedPane, focusedTab and focusedWorkspace are what a client last
 	// said it was looking at, so the events about focus are sent when it
 	// moves rather than on every report.

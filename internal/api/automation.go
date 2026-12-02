@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -138,6 +139,11 @@ const (
 	MethodBrowserSelect      = "browser.select"
 	MethodBrowserContext     = "browser.context"
 	MethodBrowserSendToAgent = "browser.send_to_agent"
+	// MethodBrowserDo is an agent driving the browser that answers (read,
+	// snapshot, click, type…); it waits for the answer (server/browserdo.go).
+	MethodBrowserDo = "browser.do"
+	// MethodBrowserReply is that browser's answer to one, by its id.
+	MethodBrowserReply = "browser.reply"
 )
 
 // waitCeiling bounds any wait, however long the caller asked for. A script
@@ -1118,7 +1124,7 @@ func (a *API) callMore(req Request, pend *pending) (any, error) {
 		}
 		// Attached before the reply, so a command sent once the browser
 		// has its answer reaches it (browser.go).
-		cmds, detach := a.srv.AttachBrowser(p.Name)
+		cmds, detach := a.srv.AttachBrowserWith(p.Name, p.Do)
 		pend.stream = func(conn net.Conn) error { return a.followBrowser(conn, cmds, detach) }
 		pend.drop = detach
 		// What the server can do goes with it, as it does in a client's
@@ -1130,6 +1136,36 @@ func (a *API) callMore(req Request, pend *pending) (any, error) {
 
 	case MethodBrowserStatus:
 		return map[string]any{"type": "browser_status", "browsers": a.srv.Browsers()}, nil
+
+	case MethodBrowserDo:
+		var p BrowserDoParams
+		if err := decode(req.Params, &p); err != nil {
+			return nil, err
+		}
+		params, err := json.Marshal(p.Params)
+		if err != nil {
+			return nil, fail("invalid_params", "%v", err)
+		}
+		res, err := a.srv.AskBrowser(p.Op, params, time.Duration(p.TimeoutMS)*time.Millisecond)
+		if err != nil {
+			if errors.Is(err, server.ErrNoBrowserControl) {
+				return nil, fail("no_browser", "%v", err)
+			}
+			return nil, fail("browser_failed", "%v", err)
+		}
+		return map[string]any{"type": "browser_result", "op": p.Op, "result": res}, nil
+
+	case MethodBrowserReply:
+		var p BrowserReplyParams
+		if err := decode(req.Params, &p); err != nil {
+			return nil, err
+		}
+		result, err := json.Marshal(p.Result)
+		if err != nil {
+			return nil, fail("invalid_params", "%v", err)
+		}
+		taken := a.srv.BrowserReply(p.ID, server.BrowserAnswer{Result: result, Error: p.Error})
+		return map[string]any{"type": "browser_replied", "taken": taken}, nil
 
 	case MethodBrowserOpen, MethodBrowserNavigate:
 		var p BrowserURLParams
