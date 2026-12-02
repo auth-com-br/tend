@@ -545,3 +545,38 @@ type BrowserCaptureParams struct {
 	Attributes map[string]string `json:"attributes"`
 	PaneID     string            `json:"pane_id"`
 }
+
+// WorkspaceGroupParams is what MethodWorkspaceGroup takes: the space, and
+// the group to put it in, made when it is new; empty takes it out of any.
+type WorkspaceGroupParams struct {
+	WorkspaceID string `json:"workspace_id" schema:"required"`
+	Group       string `json:"group"`
+}
+
+// GroupParams is what MethodGroupRename and MethodGroupSetDir take: the
+// group by its name, and its new name or its folder (empty clears it).
+type GroupParams struct {
+	Group string `json:"group" schema:"required"`
+	Name  string `json:"name"`
+	Dir   string `json:"dir"`
+}
+
+// CompanyCreateParams is what MethodCompanyCreate takes: its name, and a
+// space to put in it at once.
+type CompanyCreateParams struct {
+	Name        string `json:"name" schema:"required"`
+	WorkspaceID string `json:"workspace_id"`
+}
+
+// CompanyParams is what MethodCompanyRename and MethodCompanyDelete take.
+type CompanyParams struct {
+	CompanyID string `json:"company_id" schema:"required"`
+	Name      string `json:"name"`
+}
+
+// CompanyAssignParams is what MethodCompanyAssign and MethodCompanyUnassign
+// take.
+type CompanyAssignParams struct {
+	CompanyID   string `json:"company_id" schema:"required"`
+	WorkspaceID string `json:"workspace_id" schema:"required"`
+}

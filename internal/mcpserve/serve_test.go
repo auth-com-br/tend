@@ -117,7 +117,8 @@ func TestAnMCPClientIsGreetedAndShownTheTools(t *testing.T) {
 	}
 	want := "list_agents start_agent send_message read_screen wait_for_agent list_tasks add_task update_task complete_task focus_agent " +
 		"browser_tabs browser_open browser_snapshot browser_read browser_click browser_type browser_select browser_hover " +
-		"browser_press browser_scroll browser_wait browser_screenshot browser_eval browser_history browser_tab"
+		"browser_press browser_scroll browser_wait browser_screenshot browser_eval browser_history browser_tab " +
+		"list_spaces create_space rename_space set_space_group update_group create_company set_space_company open_tab close_space"
 	if strings.Join(names, " ") != want {
 		t.Fatalf("tools = %v, want %s", names, want)
 	}

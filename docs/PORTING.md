@@ -10,7 +10,7 @@ herdr's source. Read `AGENTS.md` first for how to work.
 
 Sizes: herdr is about 258k lines of Rust; tend is about 106k lines of Go plus
 43k of tests (November 2026). herdr's API has about 110 methods; tend's client
-protocol has 92, and its automation socket 99.
+protocol has 92, and its automation socket 111.
 
 ---
 
@@ -642,6 +642,18 @@ What a script needs is ported (see "Ported, and checked"). What is left:
   herdr's filter and sort, its limits, the view kept by the server and
   applied by each client, with its label in the list's heading.) (`command.invoke` is left out
   on purpose; see item 11.)
+- `workspace.create` makes a space with no tab; herdr's makes it with its
+  first tab and pane and answers `workspace_created` with all three
+  (`app/api/workspaces.rs`). `tend layout open` depends on the empty space,
+  building its own tabs into it, so the change waits for an option to ask
+  for none. Every other caller opens the first tab itself — the window, the
+  terminal, and tend's MCP `create_space`.
+- Groups and companies over the socket, tend's own (herdr has neither):
+  `workspace.group`, `group.list`, `group.rename`, `group.set_dir`,
+  `company.list`, `company.create`, `.rename`, `.delete`, `.assign`,
+  `.unassign` (`internal/api/spaces.go`), the same operations the window
+  does through the client protocol; `workspace.list` says each space's
+  companies.
 - The published schema is ported: `tend api schema` (summary, -json,
   -output PATH), a JSON Schema of every method's params read by reflection
   off the named types the handlers decode into (internal/api/params.go), so

@@ -455,6 +455,21 @@ message one and wait for its answer (`send_message` with `wait`), read its
 screen, and show it to you. The session's policies and companies hold, as
 they do for anything else that starts an agent.
 
+The same server arranges the session as you do from the sidebar:
+`list_spaces` (each space's folder, group and companies, then the groups and
+the companies), `create_space` (with its first tab, optionally in a group —
+made when it is new, its folder the space's — and in a company),
+`rename_space`, `set_space_group`, `update_group` (a name, or the folder its
+new spaces start in), `create_company`, `set_space_company`, `open_tab` and
+`close_space`. Spaces and companies are named by id or by name; a name two
+of them share is answered with their ids instead of a guess. An agent cannot
+close its own space, and is told to close one only when you ask: it stops
+every program in it.
+
+Over the socket, for a script: `workspace.group`, `group.list`,
+`group.rename`, `group.set_dir`, `company.list`, `company.create`,
+`company.rename`, `company.delete`, `company.assign`, `company.unassign`.
+
 ## Tasks
 
 The session keeps a list of the work ahead — tasks with a title, notes, a

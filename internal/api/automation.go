@@ -177,7 +177,10 @@ type WorkspaceInfo struct {
 	Name        string `json:"name,omitempty"`
 	Dir         string `json:"dir,omitempty"`
 	Group       string `json:"group,omitempty"`
-	Tabs        int    `json:"tabs"`
+	// Companies are the companies the space is in (c_3), for an agent
+	// arranging the session to see where each space is.
+	Companies []string `json:"companies,omitempty"`
+	Tabs      int      `json:"tabs"`
 }
 
 // TabInfo describes a tab.
@@ -222,6 +225,9 @@ func (a *API) callMore(req Request, pend *pending) (any, error) {
 		return result, err
 	}
 	if result, mine, err := a.callWorktrees(req); mine {
+		return result, err
+	}
+	if result, mine, err := a.callSpaces(req); mine {
 		return result, err
 	}
 	switch req.Method {
@@ -1456,7 +1462,7 @@ func (a *API) workspaces() []WorkspaceInfo {
 		for _, w := range sess.Workspaces() {
 			out = append(out, WorkspaceInfo{
 				WorkspaceID: WorkspaceID(w.ID), Name: w.Name, Dir: w.Dir,
-				Group: w.Group, Tabs: len(w.Tabs()),
+				Group: w.Group, Companies: companiesOf(sess, w.ID), Tabs: len(w.Tabs()),
 			})
 		}
 	})
