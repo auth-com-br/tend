@@ -25,6 +25,7 @@ import (
 	"github.com/auth-com-br/tend/internal/pty"
 	"github.com/auth-com-br/tend/internal/server"
 	"github.com/auth-com-br/tend/internal/session"
+	"github.com/auth-com-br/tend/internal/shellpath"
 	"github.com/auth-com-br/tend/internal/transport"
 )
 
@@ -200,6 +201,12 @@ func runServe(args []string) error {
 	if err != nil {
 		return err
 	}
+	// The PATH the person's shell sets up, for a server started outside
+	// one — by the desktop window opened from the desktop's menu — whose
+	// agents in an rc's folders (asdf's shims, ~/.opencode/bin) were
+	// otherwise "not installed" (internal/shellpath). Off the start: an rc
+	// takes a moment, and a handoff should not wait on it.
+	go shellpath.Complete(os.Getenv("SHELL"), 5*time.Second)
 	detect := *interval
 	if detect <= 0 {
 		detect, _ = cfg.DetectInterval()
