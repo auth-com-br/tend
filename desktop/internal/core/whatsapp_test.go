@@ -34,6 +34,14 @@ type fakeDaemon struct {
 	// holdLink, when set, holds the link's answer after its code until it
 	// is closed: the owner scanning.
 	holdLink chan struct{}
+	// avatar is the picture file avatars.get answers with for the one
+	// chat, "" for none; avatarsAsked the chats each call asked about.
+	avatar       string
+	avatarsAsked [][]string
+	// reimports are the chats reimport was asked for; holdReimport, when
+	// set, holds the answer until it is closed: the phone answering.
+	reimports    []string
+	holdReimport chan struct{}
 }
 
 func startFakeDaemon(t *testing.T) *fakeDaemon {
@@ -77,14 +85,15 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 		ID     string `json:"id"`
 		Method string `json:"method"`
 		Params struct {
-			State  string `json:"state"`
-			Chat   string `json:"chat"`
-			Query  string `json:"query"`
-			ID     int64  `json:"id"`
-			Text   string `json:"text"`
-			By     string `json:"by"`
-			Forget bool   `json:"forget"`
-			Name   string `json:"name"`
+			State  string   `json:"state"`
+			Chat   string   `json:"chat"`
+			Query  string   `json:"query"`
+			ID     int64    `json:"id"`
+			Text   string   `json:"text"`
+			By     string   `json:"by"`
+			Forget bool     `json:"forget"`
+			Name   string   `json:"name"`
+			Chats  []string `json:"chats"`
 		} `json:"params"`
 	}
 	_ = json.Unmarshal(line, &req)
@@ -132,6 +141,13 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 		}
 	case "messages.read":
 		result = map[string]any{"chat": chat, "messages": msgs}
+	case "avatars.get":
+		d.avatarsAsked = append(d.avatarsAsked, req.Params.Chats)
+		avatars := map[string]string{}
+		if d.avatar != "" {
+			avatars["5511999@s.whatsapp.net"] = d.avatar
+		}
+		result = map[string]any{"avatars": avatars}
 	case "messages.search":
 		var hits []any
 		for _, m := range msgs {
@@ -183,6 +199,15 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 		d.transcribed = append(d.transcribed, msg.Params.ID)
 		d.transcript = "o pedido chega amanhã?"
 		result = map[string]any{"chat": req.Params.Chat, "id": msg.Params.ID, "text": d.transcript}
+	case "chats.reimport":
+		d.reimports = append(d.reimports, req.Params.Chat)
+		hold := d.holdReimport
+		d.mu.Unlock()
+		if hold != nil {
+			<-hold
+		}
+		d.mu.Lock()
+		result = map[string]any{"requests": 65, "received": 3126, "media_before": 324, "media_after": 1118, "media_all": 1118, "complete": true}
 	case "chats.label":
 		d.label = req.Params.Name
 		chat["name"] = req.Params.Name
@@ -634,5 +659,94 @@ func TestTheWhatsAppScreenFindsAContactAsItIsTyped(t *testing.T) {
 	_ = s.WhatsApp(WhatsAppAction{Do: "find", Query: ""})
 	if m := s.State().Messenger; m.Find != "" || m.Contacts != nil {
 		t.Errorf("an empty box still finds: %q %+v", m.Find, m.Contacts)
+	}
+}
+
+// TestAChatShowsItsProfilePictureOnceTheDaemonHasIt: the tab asks the daemon
+// for the listed chats' pictures and a kept one reaches the row as a file
+// URL, on the list, in the chat open and with the file's time in the query.
+// If it regresses, the window keeps showing initials for every contact.
+func TestAChatShowsItsProfilePictureOnceTheDaemonHasIt(t *testing.T) {
+	s := openTest(t)
+	d := startFakeDaemon(t)
+	pic := filepath.Join(t.TempDir(), "maria.png")
+	if err := os.WriteFile(pic, []byte("png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.mu.Lock()
+	d.avatar = pic
+	d.mu.Unlock()
+	s.ToggleDock("whatsapp")
+	var wa *WhatsAppState
+	waitFor(t, "a picture on the chat", func() bool {
+		wa = waState(s)
+		return wa != nil && len(wa.Chats) == 1 && wa.Chats[0].Avatar != ""
+	})
+	if !strings.HasPrefix(wa.Chats[0].Avatar, "file://"+pic+"?") {
+		t.Errorf("avatar %q", wa.Chats[0].Avatar)
+	}
+	d.mu.Lock()
+	asked := d.avatarsAsked
+	d.mu.Unlock()
+	if len(asked) == 0 || len(asked[0]) != 1 || asked[0][0] != "5511999@s.whatsapp.net" {
+		t.Errorf("asked about %v", asked)
+	}
+	if err := s.WhatsApp(WhatsAppAction{Do: "chat", Chat: "5511999@s.whatsapp.net"}); err != nil {
+		t.Fatal(err)
+	}
+	if wa = waState(s); wa.Open == nil || wa.Open.Avatar == "" {
+		t.Errorf("the chat open has no picture: %+v", wa.Open)
+	}
+}
+
+// TestWithoutAPictureTheRowHasNone: a chat the daemon has no picture of, or
+// a daemon from before pictures, leaves the avatar empty and the initials in
+// place. If it regresses, the window shows a broken image for every contact.
+func TestWithoutAPictureTheRowHasNone(t *testing.T) {
+	s := openTest(t)
+	startFakeDaemon(t)
+	s.ToggleDock("whatsapp")
+	var wa *WhatsAppState
+	waitFor(t, "the WhatsApp tab", func() bool { wa = waState(s); return wa != nil && len(wa.Chats) == 1 })
+	if wa.Chats[0].Avatar != "" || wa.Chats[0].Initials == "" {
+		t.Errorf("row %+v", wa.Chats[0])
+	}
+}
+
+// TestTheOwnerReimportsAChatFromItsHeader: "reimport" on an open chat asks
+// the daemon to ask the phone for it again, says so on the chat while it
+// runs — once, however often it is pressed — and says what it brought when
+// it ends. If it regresses, the owner's old photos need the terminal, or a
+// second press starts a second reimport the daemon refuses.
+func TestTheOwnerReimportsAChatFromItsHeader(t *testing.T) {
+	s := openTest(t)
+	d := startFakeDaemon(t)
+	d.mu.Lock()
+	d.holdReimport = make(chan struct{})
+	d.mu.Unlock()
+	s.ToggleDock("whatsapp")
+	waitFor(t, "the tab", func() bool { st := waState(s); return st != nil && st.Linked })
+	maria := "5511999@s.whatsapp.net"
+	if err := s.WhatsApp(WhatsAppAction{Do: "chat", Chat: maria}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := s.WhatsApp(WhatsAppAction{Do: "reimport", Chat: maria}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitFor(t, "the chat saying it is reimported", func() bool {
+		st := waState(s)
+		return st != nil && st.Open != nil && st.Open.Reimporting
+	})
+	close(d.holdReimport)
+	waitFor(t, "what it brought", func() bool {
+		st := waState(s)
+		return st != nil && st.Open != nil && !st.Open.Reimporting && strings.Contains(st.Open.Reimported, "1118 of 1118")
+	})
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.reimports) != 1 || d.reimports[0] != maria {
+		t.Errorf("reimport asked for %v", d.reimports)
 	}
 }

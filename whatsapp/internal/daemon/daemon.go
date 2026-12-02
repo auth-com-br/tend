@@ -94,6 +94,16 @@ type Daemon struct {
 	// owner's alone, erased with the rest when the number is unlinked);
 	// "" downloads nothing.
 	MediaDir string
+	// AvatarDir is where chats' profile pictures are kept (avatars.go);
+	// "" keeps none and answers avatars.get with nothing.
+	AvatarDir string
+
+	avatarsOnce sync.Once
+	avatars     *avatars
+
+	// reimporting is held while a chat is reimported (reimport.go): the
+	// phone's answers name no request, so one at a time.
+	reimporting sync.Mutex
 
 	stopOnce sync.Once
 	stopped  chan struct{}
@@ -110,6 +120,24 @@ var ErrChatNamed = errors.New("the chat has a name already; only the owner renam
 // New is a daemon on a store and a connection.
 func New(s *store.Store, c Conn) *Daemon {
 	return &Daemon{Store: s, Conn: c, stopped: make(chan struct{})}
+}
+
+// avatarCache is the profile pictures' cache, nil when there is none to keep:
+// no directory, or a connection that cannot read pictures (a test's).
+func (d *Daemon) avatarCache() *avatars {
+	d.avatarsOnce.Do(func() {
+		if f, ok := d.Conn.(AvatarFetcher); ok && d.AvatarDir != "" {
+			d.avatars = newAvatars(d.AvatarDir, f)
+		}
+	})
+	return d.avatars
+}
+
+// RunAvatars fetches the pictures asked for, one at a time, until ctx ends.
+func (d *Daemon) RunAvatars(ctx context.Context) {
+	if a := d.avatarCache(); a != nil {
+		a.run(ctx)
+	}
 }
 
 // Stopped is closed when a client asked the daemon to stop.
@@ -245,6 +273,8 @@ type (
 		FileName string `json:"file_name,omitempty"`
 		Path     string `json:"path"`
 		Size     int64  `json:"size"`
+		// At is when the message was sent: what a copy is named by.
+		At time.Time `json:"at,omitzero"`
 	}
 	// TranscribeStatus is whether transcribing is set up, and what is not.
 	TranscribeStatus struct {
@@ -413,6 +443,21 @@ func (d *Daemon) Handle(ctx context.Context, req Request, emit func(LinkEvent) e
 			return nil, err
 		}
 		return d.download(ctx, p.Chat, p.ID)
+	case "chats.reimport":
+		// The owner's: a chat asked of the phone again, so that its old
+		// media can be downloaded (reimport.go).
+		var p ReimportParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.reimport(ctx, p)
+	case "media.fetch":
+		// Every photo (or video, document…) of a chat, downloaded.
+		var p FetchParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.fetch(ctx, p)
 	case "transcribe.status":
 		var missing []string
 		if d.Transcriber == nil {
@@ -509,6 +554,15 @@ func (d *Daemon) Handle(ctx context.Context, req Request, emit func(LinkEvent) e
 			return nil, err
 		}
 		return struct{}{}, nil
+	case "avatars.get":
+		var p AvatarsParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		if a := d.avatarCache(); a != nil {
+			return a.get(p.Chats), nil
+		}
+		return AvatarsResult{Avatars: map[string]string{}}, nil
 	case "stop":
 		d.stopOnce.Do(func() { close(d.stopped) })
 		return struct{}{}, nil
@@ -679,7 +733,8 @@ func (d *Daemon) download(ctx context.Context, chat, id string) (MediaResult, er
 	if err != nil {
 		return MediaResult{}, err
 	}
-	if _, err := d.Store.Message(ctx, c.JID, id); err != nil {
+	msg, err := d.Store.Message(ctx, c.JID, id)
+	if err != nil {
 		return MediaResult{}, err
 	}
 	media, err := d.Store.MediaOf(ctx, c.JID, id)
@@ -689,15 +744,19 @@ func (d *Daemon) download(ctx context.Context, chat, id string) (MediaResult, er
 	if media.Length > maxMedia {
 		return MediaResult{}, fmt.Errorf("it is %d MB; tend downloads up to %d MB", media.Length>>20, maxMedia>>20)
 	}
-	r := MediaResult{Chat: c.JID, ID: id, Kind: media.Kind, Mimetype: media.Mimetype, FileName: media.FileName}
-	user, _, _ := strings.Cut(c.JID, "@")
-	dir := filepath.Join(d.MediaDir, safeName(user))
+	r := MediaResult{Chat: c.JID, ID: id, Kind: media.Kind, Mimetype: media.Mimetype, FileName: media.FileName, At: msg.At}
+	dir := d.chatMediaDir(c.JID)
 	r.Path = filepath.Join(dir, safeName(id)+mediaExt(media))
 	if info, err := os.Stat(r.Path); err == nil {
 		r.Size = info.Size()
 		return r, nil
 	}
 	data, err := d.Conn.DownloadMedia(ctx, media)
+	if errors.Is(err, ErrMediaExpired) {
+		// An old media: the phone is asked to send it again, as WhatsApp
+		// Web does when one is opened.
+		data, err = d.retryDownload(ctx, media, msg)
+	}
 	if err != nil {
 		return MediaResult{}, fmt.Errorf("downloading it: %w", err)
 	}
@@ -789,4 +848,10 @@ func (d *Daemon) groupInfo(ctx context.Context, jid string) (GroupInfo, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	return g.GroupInfo(ctx, jid)
+}
+
+// chatMediaDir is where a chat's downloaded media is kept.
+func (d *Daemon) chatMediaDir(jid string) string {
+	user, _, _ := strings.Cut(jid, "@")
+	return filepath.Join(d.MediaDir, safeName(user))
 }

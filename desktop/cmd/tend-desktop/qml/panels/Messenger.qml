@@ -323,7 +323,9 @@ Rectangle {
                     PrivateText {
                         width: parent.width
                         hidden: st.privacy === true && !!screen.open && !screen.open.group && screen.open.named
-                        text: !screen.open ? "" : screen.open.group ? "group" : screen.open.named && screen.open.number ? screen.open.number : "no name kept — rename it"
+                        text: !screen.open ? "" : screen.open.reimporting ? "asking the phone for the chat again — keep it on and online…"
+                              : screen.open.reimported ? screen.open.reimported
+                              : screen.open.group ? "group" : screen.open.named && screen.open.number ? screen.open.number : "no name kept — rename it"
                         color: theme.overlay0
                         font.pixelSize: 11
                         elide: Text.ElideRight
@@ -336,6 +338,13 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
                     Pill { visible: !!screen.open && !screen.open.group; label: renaming.visible ? "cancel" : "✎ rename"; onClicked: { renaming.visible = !renaming.visible; if (renaming.visible) { renameInput.text = screen.open.named && st.privacy !== true ? screen.open.name : ""; renameInput.forceActiveFocus() } } }
+                    // The chat asked of the phone again, so its old photos
+                    // and documents open (core/wareimport.go).
+                    Pill {
+                        visible: !!screen.open
+                        label: screen.open && screen.open.reimporting ? "reimporting…" : "⇣ reimport"
+                        onClicked: if (!screen.open.reimporting) screen.act({ do: "reimport", chat: screen.open.jid })
+                    }
                     Pill { label: "↻"; onClicked: screen.act({ do: "chat", chat: screen.open.jid }) }
                 }
                 Text {
@@ -615,13 +624,30 @@ Rectangle {
         id: face
         property var chat: ({})
         readonly property color tint: root.tintOf(chat.name || chat.jid || "")
+        // The chat's profile picture, kept by tend-whatsapp already cut to a
+        // circle (core.WAChatRow.Avatar); the initials until it has loaded,
+        // and for a chat with none. Hiding names hides the face too: a
+        // blurred picture spreads past its circle into a square smudge, so
+        // the blurred initials stand in for it instead.
+        readonly property bool photo: !!chat.avatar && picture.status === Image.Ready && st.privacy !== true
         width: 44
         height: 44
         radius: 22
-        color: Qt.rgba(tint.r, tint.g, tint.b, 0.22)
-        border.width: 1
+        color: photo ? "transparent" : Qt.rgba(tint.r, tint.g, tint.b, 0.22)
+        border.width: photo ? 0 : 1
         border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.4)
+        Image {
+            id: picture
+            anchors.fill: parent
+            source: face.chat.avatar || ""
+            sourceSize: Qt.size(96, 96)
+            asynchronous: true
+            smooth: true
+            mipmap: true
+            visible: face.photo
+        }
         PrivateText {
+            visible: !face.photo
             anchors.centerIn: parent
             hidden: st.privacy === true && !!face.chat.initials && !face.chat.group
             text: face.chat.group ? "👥" : (face.chat.initials || "👤")

@@ -817,8 +817,36 @@ func (s *Store) PutMedia(ctx context.Context, m Media) error {
 }
 
 // ErrNoMedia is a message whose media's download was not kept: it arrived
-// before tend kept them.
-var ErrNoMedia = errors.New("this arrived before tend kept media to download; only media that arrives from now on can be")
+// before tend kept them. Asking the phone for the chat's history again
+// (tend whatsapp reimport) brings what it takes to download it.
+var ErrNoMedia = errors.New("this arrived before tend kept media to download: `tend whatsapp reimport <chat>` asks the phone for the chat again, and brings it")
+
+// MediaCount is how many of a chat's messages have their media's download
+// kept, and how many have media at all (images, audios, videos, documents,
+// stickers): what a reimport is for is the difference.
+func (s *Store) MediaCount(ctx context.Context, chat string) (kept, all int, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM media WHERE chat = ?),
+		(SELECT count(*) FROM messages WHERE chat = ? AND kind IN ('image','audio','video','document','sticker'))`,
+		chat, chat).Scan(&kept, &all)
+	return kept, all, err
+}
+
+// MessagesOfKind are a chat's messages of one kind ("image", "video"…),
+// oldest first; every kind with media when kind is "".
+func (s *Store) MessagesOfKind(ctx context.Context, chat, kind string) ([]Message, error) {
+	where, args := "m.kind = ?", []any{chat, kind}
+	if kind == "" {
+		where, args = "m.kind IN ('image','audio','video','document','sticker')", []any{chat}
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT `+messageColumns+` FROM messages m
+		WHERE m.chat = ? AND `+where+` ORDER BY m.at, m.id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	return scanMessages(rows)
+}
 
 // MediaOf is an audio message's download.
 func (s *Store) MediaOf(ctx context.Context, chat, id string) (Media, error) {

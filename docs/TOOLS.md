@@ -259,6 +259,15 @@ over them all; the context panel opens with them, to look over and send on to
 the agent. Nothing to install; your own browser is left alone. More in
 [BROWSER.md](BROWSER.md).
 
+In tend-desktop, the browser tabs have the same picking (◎ on the tab's
+toolbar), and agents drive them through tend's MCP server: `browser_open`,
+`browser_snapshot` for the page's buttons and fields, `browser_click`,
+`browser_type`, `browser_read`, `browser_screenshot` (which the agent sees),
+`browser_eval` and the rest. The tabs are signed in as you, and agents act
+without asking: while one does, the page says so, and 🤖 on the toolbar
+stops them. From a shell: `tend browser do snapshot`, `tend browser do click
+'{"ref":"@e3"}'`.
+
 ## Issues and pull requests
 
 `ctrl+b I` lists the GitHub issues of the project you are in, through `gh`:
@@ -314,6 +323,11 @@ agents only, and a space you make goes into it. "all spaces" brings the rest
 back; a `!` beside the mark says an agent in a hidden space is waiting.
 Choosing one changes only what you see: every space keeps running. Going back
 to a company takes you to the space you were last in there, not to its first.
+
+In tend-desktop the companies panel opens with a search over it: type and the
+list keeps the companies whose name has every word typed, blind to case and
+accents; while a company's spaces are being ticked, it searches the spaces,
+by name and folder. Enter takes the only match, Esc clears the search.
 
 Spaces can be kept in named groups (**new group...** on a space's menu). A
 group stays until you delete it, can have a folder its new spaces start in,
@@ -576,6 +590,8 @@ tend whatsapp reject 3 [why]
 tend whatsapp unlink            # and erases what is kept here, always
 tend whatsapp transcribe-setup  # get voice transcription ready (see below)
 tend whatsapp transcribe <chat> <id>   # a voice message's words
+tend whatsapp reimport <chat>   # ask the phone for a chat again (see below)
+tend whatsapp download <chat> -to ~/Pictures/x   # a chat's photos (-kind video|audio|document|all)
 ```
 
 Voice messages are transcribed on this machine, and only when asked — by
@@ -588,8 +604,26 @@ hundred MB of memory while it runs), in Portuguese, at the lowest priority
 (nice 19), on two threads, one message at a time; ffmpeg turns WhatsApp's
 Opus into what whisper reads, and the sound is not left on the disk. The
 words are kept, read with the chat and found by search, so a message is
-transcribed once. Only voice messages that arrive after this was added can
-be: what it takes to download one again was not kept before.
+transcribed once.
+
+**Old photos, videos, audios and documents.** What it takes to download a
+message's media is kept as it arrives — for audios since 2026-11-28, for the
+rest since the same day — so a chat synced before shows its photos as
+`[image]` with nothing to open. `tend whatsapp reimport <chat>` — or
+"⇣ reimport" on the chat's header in tend-desktop, which says on the chat
+that it runs and then what it brought — asks the phone
+for that chat again, 50 messages at a time from the newest back, as WhatsApp
+Web does when a chat is scrolled up, until the phone has nothing older; the
+messages are kept as they were (never doubled) and their media can then be
+downloaded. The phone must be on and online. `tend whatsapp download <chat>`
+then downloads them (photos by default), and `-to <folder>` copies them out
+named by date. A media WhatsApp's servers no longer keep (after some weeks)
+is asked of the phone, which sends it again — when it still has the file. The
+first run, on a chat of the owner's: 3,126 messages in 65 requests (1 min 43
+s), all 1,118 media then downloadable; of its 208 photos, 8 came, 179 the
+phone no longer had (WhatsApp's answer: not available on the phone), and 21
+the phone sent again encrypted under a key that does not come with its
+answer, which nothing here can open yet.
 
 ```sh
 sudo apt install whisper.cpp ffmpeg
@@ -610,6 +644,16 @@ sends: a proposal waits, and the tend session is notified ("a reply to Maria
 waits for you"). `approve` asks at a terminal, which an agent's shell tool
 does not have; that is a bar, not a lock — anything running as you can reach
 the daemon's socket, as it can tend's.
+
+tend-desktop's WhatsApp tab and screen show each chat's **profile picture**
+where it had initials. tend-whatsapp asks WhatsApp for the small preview of
+the chats a list shows, one at a time with a pause between them (a burst of
+picture queries is not what WhatsApp Web does), keeps each cut to a circle in
+`~/.local/state/tend/whatsapp/avatars/` (yours alone, erased by `unlink`), and
+asks again only when one may have changed: every three days for a picture,
+with its id, so an unchanged one costs a few bytes; daily for a chat with none
+or one hidden from your number. While names are hidden for a recording, the
+pictures are too: the blurred initials stand in for them.
 
 An agent can also name the chats that are only a number — a customer your
 phone has no contact for — with `name_chat`, from what the chat says (they

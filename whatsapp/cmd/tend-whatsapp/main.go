@@ -59,6 +59,13 @@ usage: tend whatsapp <command> [options]
                     and downloads whisper's small model (about 60 MB)
   transcribe <chat> <id>  a voice message's words (only when asked: it runs
                     on this machine, at the lowest priority, one at a time)
+  reimport <chat> [-pages N]  ask the phone for a chat's messages again, so
+                    media kept before tend kept downloads (old photos) can
+                    be downloaded; the phone must be on and online
+  download <chat> [-kind image|video|audio|document|sticker|all] [-to dir]
+                    download a chat's media (photos by default); old ones
+                    are asked of the phone again; -to copies them to a
+                    folder, named by date
   daemon            the process holding the connection (started on demand)
   stop              stop the daemon
   version           print the version
@@ -97,6 +104,10 @@ func main() {
 		err = runTranscribeSetup(args)
 	case "transcribe":
 		err = runTranscribe(args)
+	case "reimport":
+		err = runReimport(args)
+	case "download":
+		err = runDownload(args)
 	case "version":
 		fmt.Printf("tend-whatsapp %s\n", version)
 	case "-h", "--help", "help":
@@ -155,12 +166,18 @@ func runDaemon(args []string) error {
 	// Media downloaded for the agents: beside the conversations, the
 	// owner's alone, and erased with them.
 	d.MediaDir = filepath.Join(dir, "media")
+	// Profile pictures for the window's chat lists: the owner's too, and
+	// erased with the rest.
+	d.AvatarDir = filepath.Join(dir, "avatars")
 	d.Notify = notifier(*session)
 	// whatsmeow's own copy of the contacts goes with the device's keys,
 	// which unlinking deletes; what is left is the daemon's log, which
 	// names chats in its errors.
 	d.Forget = func() error {
 		if err := os.RemoveAll(d.MediaDir); err != nil {
+			return err
+		}
+		if err := os.RemoveAll(d.AvatarDir); err != nil {
 			return err
 		}
 		err := os.Truncate(logPath(), 0)
@@ -181,6 +198,10 @@ func runDaemon(args []string) error {
 	if err := conn.Start(); err != nil {
 		fmt.Fprintf(os.Stderr, "tend-whatsapp: connecting: %v\n", err)
 	}
+
+	avatarCtx, stopAvatars := context.WithCancel(ctx)
+	defer stopAvatars()
+	go d.RunAvatars(avatarCtx)
 
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
@@ -593,4 +614,128 @@ func runTranscribe(args []string) error {
 	}
 	fmt.Println(r.Text)
 	return nil
+}
+
+// --- asking the phone again ---------------------------------------------------
+
+func runReimport(args []string) error {
+	fs := flag.NewFlagSet("reimport", flag.ExitOnError)
+	pages := fs.Int("pages", 0, "at most this many requests of 50 messages (default: until the phone has nothing older)")
+	if err := fs.Parse(hoist(args, "pages")); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return errors.New("usage: tend whatsapp reimport <chat> [-pages N]")
+	}
+	ctx := context.Background()
+	c, err := running(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Println("asking the phone for the chat again, 50 messages at a time (keep the phone on and online)…")
+	var r daemon.ReimportResult
+	if err := c.Call(ctx, "chats.reimport", daemon.ReimportParams{Chat: fs.Arg(0), Pages: *pages}, &r); err != nil {
+		return err
+	}
+	fmt.Printf("%s: %d messages received in %d requests\n", r.Chat.Name, r.Received, r.Requests)
+	fmt.Printf("media that can be downloaded: %d of %d (was %d)\n", r.MediaAfter, r.MediaAll, r.MediaBefore)
+	if r.Complete {
+		fmt.Println("the phone has nothing older: the whole chat was asked")
+	} else if r.Note != "" {
+		fmt.Println(r.Note)
+	}
+	if r.MediaAfter > r.MediaBefore {
+		fmt.Printf("to download its photos: tend whatsapp download %q -to <folder>\n", fs.Arg(0))
+	}
+	return nil
+}
+
+func runDownload(args []string) error {
+	fs := flag.NewFlagSet("download", flag.ExitOnError)
+	kind := fs.String("kind", "image", "image, video, audio, document, sticker, or all")
+	to := fs.String("to", "", "copy the files to this folder, named by date")
+	if err := fs.Parse(hoist(args, "kind", "to")); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return errors.New("usage: tend whatsapp download <chat> [-kind image] [-to folder]")
+	}
+	k := *kind
+	if k == "all" {
+		k = ""
+	}
+	ctx := context.Background()
+	c, err := running(ctx)
+	if err != nil {
+		return err
+	}
+	var r daemon.FetchResult
+	if err := c.Call(ctx, "media.fetch", daemon.FetchParams{Chat: fs.Arg(0), Kind: k}, &r); err != nil {
+		return err
+	}
+	fmt.Printf("%s: %d downloaded, in %s\n", r.Chat.Name, len(r.Files), r.Dir)
+	if *to != "" {
+		if err := os.MkdirAll(*to, 0o755); err != nil {
+			return err
+		}
+		for _, f := range r.Files {
+			dst := filepath.Join(*to, f.At.Local().Format("2006-01-02_15-04-05")+"_"+f.ID+filepath.Ext(f.Path))
+			if f.At.IsZero() {
+				dst = filepath.Join(*to, filepath.Base(f.Path))
+			}
+			if err := copyFile(f.Path, dst); err != nil {
+				return err
+			}
+		}
+		fmt.Printf("copied to %s\n", *to)
+	}
+	if len(r.Failed) > 0 {
+		fmt.Printf("%d could not be downloaded:\n", len(r.Failed))
+		for _, f := range r.Failed {
+			fmt.Printf("  %s  %s  %s\n", f.At.Local().Format("2006-01-02 15:04"), f.ID, f.Error)
+		}
+	}
+	return nil
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// hoist moves the named flags (and their values) before the arguments, so
+// "reimport Raduan -pages 3" reads as "-pages 3 Raduan": Go's flag package
+// stops at the first argument.
+func hoist(args []string, names ...string) []string {
+	want := map[string]bool{}
+	for _, n := range names {
+		want["-"+n], want["--"+n] = true, true
+	}
+	var flags, rest []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		name, _, hasValue := strings.Cut(a, "=")
+		if want[name] {
+			flags = append(flags, a)
+			if !hasValue && i+1 < len(args) {
+				flags = append(flags, args[i+1])
+				i++
+			}
+			continue
+		}
+		rest = append(rest, a)
+	}
+	return append(flags, rest...)
 }

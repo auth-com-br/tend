@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -199,8 +201,15 @@ type waTab struct {
 	// transcribeReady and transcribeMissing are whether it is set up
 	// (waaudio.go).
 	transcribing map[string]bool
+	// avatars are the chats' profile picture URLs, by JID, as of the last
+	// refresh (WAChatRow.Avatar).
+	avatars map[string]string
 	// opening are the media being downloaded to be opened, by message id.
-	opening           map[string]bool
+	opening map[string]bool
+	// reimporting are the chats being asked of the phone again, by JID,
+	// and reimported what the last one of each brought (wareimport.go).
+	reimporting       map[string]bool
+	reimported        map[string]string
 	transcribeReady   bool
 	transcribeMissing []string
 	settingUp         bool
@@ -258,6 +267,15 @@ type WAChatRow struct {
 	Preview  string `json:"preview,omitempty"`
 	Group    bool   `json:"group,omitempty"`
 	Initials string `json:"initials,omitempty"`
+	// Avatar is the chat's profile picture, a file:// URL of a PNG cut to a
+	// circle by tend-whatsapp (its avatars.get), or empty for the initials.
+	// The query is the file's time, so a picture that changed is not the
+	// one Qt cached under the same path.
+	Avatar string `json:"avatar,omitempty"`
+	// Reimporting is the chat being asked of the phone again now, and
+	// Reimported what the last time brought (wareimport.go).
+	Reimporting bool   `json:"reimporting,omitempty"`
+	Reimported  string `json:"reimported,omitempty"`
 }
 
 // WAMessageRow is a message as the tab shows it.
@@ -313,6 +331,38 @@ func waStamp(t time.Time) string {
 		return t.Format("15:04")
 	}
 	return t.Format("02 Jan 15:04")
+}
+
+// waAvatars asks tend-whatsapp for the listed chats' pictures. It answers
+// with those it has kept and fetches the rest slowly in the background, so a
+// picture shows on a later refresh (the tab polls). A daemon from before
+// pictures does not know the method: then there are none, as before.
+func waAvatars(ctx context.Context, chats []waChat) map[string]string {
+	jids := make([]string, 0, len(chats))
+	for _, c := range chats {
+		jids = append(jids, c.JID)
+	}
+	var res struct {
+		Avatars map[string]string `json:"avatars"`
+	}
+	if len(jids) == 0 || waCall(ctx, "avatars.get", map[string]any{"chats": jids}, &res) != nil {
+		return nil
+	}
+	out := make(map[string]string, len(res.Avatars))
+	for jid, path := range res.Avatars {
+		st, err := os.Stat(path)
+		if err != nil || !filepath.IsAbs(path) {
+			continue
+		}
+		out[jid] = (&url.URL{Scheme: "file", Path: path, RawQuery: strconv.FormatInt(st.ModTime().Unix(), 10)}).String()
+	}
+	return out
+}
+
+// withAvatar is a row with its chat's picture, when there is one kept.
+func (w *waTab) withAvatar(r WAChatRow) WAChatRow {
+	r.Avatar = w.avatars[r.JID]
+	return r
 }
 
 func waChatRow(c waChat) WAChatRow {
@@ -373,16 +423,17 @@ func (s *Session) whatsAppStateLocked() *WhatsAppState {
 		st.Kept = fmt.Sprintf("%d chats, %d messages kept on this machine", w.status.Chats, w.status.Messages)
 	}
 	for _, c := range w.chats {
-		st.Chats = append(st.Chats, waChatRow(c))
+		st.Chats = append(st.Chats, w.withAvatar(waChatRow(c)))
 	}
 	if w.find != "" {
 		st.Find, st.Contacts = w.find, []WAChatRow{}
 		for _, c := range w.found {
-			st.Contacts = append(st.Contacts, waChatRow(c))
+			st.Contacts = append(st.Contacts, w.withAvatar(waChatRow(c)))
 		}
 	}
 	if w.open != nil {
-		row := waChatRow(*w.open)
+		row := w.withAvatar(waChatRow(*w.open))
+		row.Reimporting, row.Reimported = w.reimporting[row.JID], w.reimported[row.JID]
 		st.Open = &row
 		st.Focus = w.focus
 		for i, m := range w.messages {
@@ -513,9 +564,11 @@ func (s *Session) loadWhatsApp() error {
 		// A daemon from before transcribing: it says nothing of it.
 		ts.Missing = []string{"a tend-whatsapp that transcribes: make whatsapp-install, then restart it"}
 	}
+	avatars := waAvatars(ctx, chats.Chats)
 	s.mu.Lock()
 	s.wa.transcribeReady, s.wa.transcribeMissing = ts.Ready, ts.Missing
 	s.wa.running, s.wa.status, s.wa.chats, s.wa.replies = true, st, chats.Chats, replies
+	s.wa.avatars = avatars
 	open := s.wa.open
 	s.mu.Unlock()
 	if open != nil {
@@ -676,6 +729,8 @@ func (s *Session) WhatsApp(a WhatsAppAction) error {
 		s.transcribeWhatsApp(a.Chat, a.Message)
 	case "open-media":
 		s.openWhatsAppMedia(a.Chat, a.Message)
+	case "reimport":
+		s.reimportWhatsApp(a.Chat)
 	case "transcribe-setup":
 		s.setupTranscribing()
 	case "write":

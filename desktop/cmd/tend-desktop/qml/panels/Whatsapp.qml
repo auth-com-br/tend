@@ -465,12 +465,17 @@ Item {
         Row {
             visible: wa.linked && (!!wa.s.open || !!wa.s.query)
             spacing: 8
+            // The chat's name gives way to its actions: a long one ("Raduan
+            // MM | Dínamo Branding & Growth") pushed "reimport" off the
+            // panel, so it is cut with "…" to what the line leaves it.
             Text {
                 text: "← " + root.priv(wa.s && wa.s.open ? wa.s.open.name : "")
                 visible: !!(wa.s && wa.s.open) && !naming.visible
+                width: Math.min(implicitWidth, head.width - renameAction.implicitWidth - reimportAction.implicitWidth - 2 * parent.spacing - 4)
+                elide: Text.ElideRight
                 textFormat: Text.PlainText
                 color: theme.accent
-                font.pixelSize: 13
+                font.pixelSize: 12
                 font.bold: true
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: wa.act({ do: "back" }) }
             }
@@ -478,6 +483,7 @@ Item {
             // contact for is a bare number otherwise. Kept by the daemon
             // over WhatsApp's names, and the agents find the chat by it.
             Text {
+                id: renameAction
                 visible: !!(wa.s && wa.s.open) && !naming.visible
                 anchors.verticalCenter: parent.verticalCenter
                 text: wa.s && wa.s.open && !wa.s.open.named ? "✎ give a name" : "✎ rename"
@@ -494,6 +500,24 @@ Item {
                         naming.visible = true
                         nameInput.forceActiveFocus()
                     }
+                }
+            }
+            // The chat asked of the phone again, so its old photos and
+            // documents open (core/wareimport.go).
+            Text {
+                id: reimportAction
+                visible: !!(wa.s && wa.s.open) && !naming.visible
+                anchors.verticalCenter: parent.verticalCenter
+                text: wa.s && wa.s.open && wa.s.open.reimporting ? "reimporting…" : "⇣ reimport"
+                color: reimportArea.containsMouse ? theme.text : theme.overlay0
+                font.pixelSize: 11
+                MouseArea {
+                    id: reimportArea
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: if (!wa.s.open.reimporting) wa.act({ do: "reimport", chat: wa.s.open.jid })
                 }
             }
             Rectangle {
@@ -600,14 +624,49 @@ Item {
     Component {
         id: chatRow
         Rectangle {
+            id: chatItem
             readonly property var c: parent.row
             height: 46
             radius: 6
             color: chatArea.containsMouse ? theme.surface0 : "transparent"
-            PrivateText {
+            // The chat's face: its profile picture (core.WAChatRow.Avatar, cut
+            // to a circle by tend-whatsapp), else its initials on its colour,
+            // as the WhatsApp screen's list shows it, a size smaller.
+            Rectangle {
+                id: miniFace
+                readonly property color tint: root.tintOf(chatItem.c.name || chatItem.c.jid || "")
+                // as on the WhatsApp screen: no face while names are hidden
+                readonly property bool photo: !!chatItem.c.avatar && miniPicture.status === Image.Ready && st.privacy !== true
                 x: 8
+                anchors.verticalCenter: parent.verticalCenter
+                width: 32
+                height: 32
+                radius: 16
+                color: photo ? "transparent" : Qt.rgba(tint.r, tint.g, tint.b, 0.22)
+                Image {
+                    id: miniPicture
+                    anchors.fill: parent
+                    source: chatItem.c.avatar || ""
+                    sourceSize: Qt.size(96, 96)
+                    asynchronous: true
+                    smooth: true
+                    mipmap: true
+                    visible: miniFace.photo
+                }
+                PrivateText {
+                    visible: !miniFace.photo
+                    anchors.centerIn: parent
+                    hidden: st.privacy === true && !!chatItem.c.initials && !chatItem.c.group
+                    text: chatItem.c.group ? "👥" : (chatItem.c.initials || "👤")
+                    color: miniFace.tint
+                    font.pixelSize: chatItem.c.initials && !chatItem.c.group ? 11 : 13
+                    font.bold: true
+                }
+            }
+            PrivateText {
+                x: 48
                 y: 6
-                width: parent.width - 70
+                width: parent.width - 110
                 // A chat with no name kept is its number, in italics: one
                 // to name, from the chat's header.
                 text: c.name
@@ -627,9 +686,9 @@ Item {
                 font.pixelSize: 11
             }
             Text {
-                x: 8
+                x: 48
                 y: 25
-                width: parent.width - 16
+                width: parent.width - 56
                 text: c.lastText || ""
                 textFormat: Text.PlainText
                 color: theme.subtext

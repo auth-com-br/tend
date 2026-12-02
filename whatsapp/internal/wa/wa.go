@@ -18,6 +18,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -52,6 +54,12 @@ type Conn struct {
 	// linking is set while a link is in progress: there is one connection,
 	// and a second link would replace the first one's websocket.
 	linking bool
+
+	// The requests waiting for the phone's answer (refetch.go): history by
+	// chat, a media's new path by message id.
+	waitMu       sync.Mutex
+	historyWaits map[string]chan daemon.HistoryBatch
+	retryWaits   map[string]chan *events.MediaRetry
 }
 
 var _ daemon.Conn = (*Conn)(nil)
@@ -322,6 +330,8 @@ func (c *Conn) handle(cli *whatsmeow.Client, evt any) {
 		}
 	case *events.HistorySync:
 		c.history(ctx, cli, e)
+	case *events.MediaRetry:
+		c.retryArrived(e)
 	case *events.Connected:
 		c.nameFromContacts(ctx, cli)
 	case *events.LoggedOut:
@@ -337,6 +347,9 @@ func (c *Conn) handle(cli *whatsmeow.Client, evt any) {
 // history keeps what the phone sends after linking: the recent chats and
 // their messages, in batches.
 func (c *Conn) history(ctx context.Context, cli *whatsmeow.Client, e *events.HistorySync) {
+	// What each chat got, for a request waiting on it (FetchOlder).
+	batches := map[string]daemon.HistoryBatch{}
+	defer func() { c.historyArrived(e, batches) }()
 	for _, conv := range e.Data.GetConversations() {
 		chat, err := types.ParseJID(conv.GetID())
 		if err != nil || chat.Server == types.BroadcastServer {
@@ -346,6 +359,7 @@ func (c *Conn) history(ctx context.Context, cli *whatsmeow.Client, e *events.His
 			_ = c.store.NameChat(ctx, chat.ToNonAD().String(), name, false)
 		}
 		var batch []store.Message
+		got := daemon.HistoryBatch{}
 		for _, hm := range conv.GetMessages() {
 			evt, err := cli.ParseWebMessage(chat, hm.GetMessage())
 			if err != nil {
@@ -353,14 +367,21 @@ func (c *Conn) history(ctx context.Context, cli *whatsmeow.Client, e *events.His
 			}
 			if m, ok := fromEvent(evt); ok {
 				batch = append(batch, m)
+				got.Messages++
+				if got.Oldest.ID == "" || m.At.Before(got.Oldest.At) {
+					got.Oldest = m
+				}
 				if media, ok := mediaOf(m.Chat, m.ID, evt.Message); ok {
-					_ = c.store.PutMedia(ctx, media)
+					if c.store.PutMedia(ctx, media) == nil {
+						got.Media++
+					}
 				}
 			}
 		}
 		if err := c.store.PutMessages(ctx, batch...); err != nil {
 			c.log.Errorf("keeping history of %s: %v", chat, err)
 		}
+		batches[chat.ToNonAD().String()] = got
 	}
 	c.nameFromContacts(ctx, cli)
 }
@@ -400,5 +421,67 @@ func (c *Conn) DownloadMedia(ctx context.Context, m store.Media) ([]byte, error)
 	if !ok {
 		return nil, fmt.Errorf("a %s cannot be downloaded", m.Kind)
 	}
-	return cli.DownloadMediaWithPath(ctx, m.DirectPath, m.EncSHA256, m.SHA256, m.MediaKey, kind, "", false)
+	data, err := cli.DownloadMediaWithPath(ctx, m.DirectPath, m.EncSHA256, m.SHA256, m.MediaKey, kind, "", false)
+	// WhatsApp's servers keep media for a while; past that they answer 404
+	// or 410 — or, for 21 of one chat's old photos, a file that is not the
+	// one asked for, whose hash does not match — and the phone has to send
+	// it again (RetryMedia).
+	if errors.Is(err, whatsmeow.ErrMediaDownloadFailedWith404) || errors.Is(err, whatsmeow.ErrMediaDownloadFailedWith410) ||
+		errors.Is(err, whatsmeow.ErrMediaDownloadFailedWith403) || errors.Is(err, whatsmeow.ErrInvalidMediaEncSHA256) {
+		return nil, fmt.Errorf("%w (%v)", daemon.ErrMediaExpired, err)
+	}
+	return data, err
+}
+
+// pictureHTTP downloads profile pictures from WhatsApp's CDN (pps.whatsapp.net),
+// the URL the picture query answers with. A small cap: previews are a few
+// kilobytes, and nothing larger is a picture this asks for.
+var pictureHTTP = &http.Client{Timeout: 20 * time.Second}
+
+const maxPicture = 512 << 10
+
+// ProfilePicture is a chat's profile picture as WhatsApp Web shows it in a
+// list: the small preview. knownID, the id kept from last time, lets WhatsApp
+// answer "unchanged" without the picture (daemon.ErrPictureUnchanged); a chat
+// with none, or one hidden from this number, is daemon.ErrNoPicture.
+func (c *Conn) ProfilePicture(ctx context.Context, jid, knownID string) (string, []byte, error) {
+	cli := c.current()
+	if cli.Store.ID == nil || !cli.IsConnected() {
+		return "", nil, errors.New("not connected")
+	}
+	to, err := types.ParseJID(jid)
+	if err != nil {
+		return "", nil, fmt.Errorf("whatsapp: %q is not a chat: %w", jid, err)
+	}
+	info, err := cli.GetProfilePictureInfo(ctx, to, &whatsmeow.GetProfilePictureParams{Preview: true, ExistingID: knownID})
+	switch {
+	case errors.Is(err, whatsmeow.ErrProfilePictureNotSet), errors.Is(err, whatsmeow.ErrProfilePictureUnauthorized):
+		return "", nil, daemon.ErrNoPicture
+	case err != nil:
+		return "", nil, err
+	case info == nil:
+		return knownID, nil, daemon.ErrPictureUnchanged
+	case !strings.HasPrefix(info.URL, "https://"):
+		return "", nil, fmt.Errorf("whatsapp: picture URL is not https")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, info.URL, nil)
+	if err != nil {
+		return "", nil, err
+	}
+	resp, err := pictureHTTP.Do(req)
+	if err != nil {
+		return "", nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", nil, fmt.Errorf("whatsapp: picture download: %s", resp.Status)
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxPicture+1))
+	if err != nil {
+		return "", nil, err
+	}
+	if len(raw) > maxPicture {
+		return "", nil, errors.New("whatsapp: picture larger than a preview")
+	}
+	return info.ID, raw, nil
 }

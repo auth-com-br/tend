@@ -37,7 +37,10 @@ var talksToTheNetwork = map[string]string{
 	"internal/agents/agents.go":        "whether a memory tool listens on 127.0.0.1: this machine only",
 	// tend-whatsapp, a program of its own (whatsapp/): whatsmeow's client
 	// is the connection, so importing it counts as dialing.
-	"whatsapp/internal/wa/wa.go": "tend-whatsapp, linked to the owner's number: WhatsApp's servers, from link to unlink",
+	"whatsapp/internal/wa/wa.go": "tend-whatsapp, linked to the owner's number: WhatsApp's servers, from link to unlink, and its picture server for the chats' profile pictures",
+	// Reimporting a chat: the same connection, asking the phone (through
+	// WhatsApp's servers) for older messages and for media to be sent again.
+	"whatsapp/internal/wa/refetch.go": "tend whatsapp reimport and an old media's download: the phone, through WhatsApp's servers, only when asked",
 	// The voice transcription's model, downloaded once when the owner sets
 	// it up; transcribing itself runs on this machine and sends nothing.
 	"whatsapp/internal/transcribe/transcribe.go": "tend whatsapp transcribe-setup: whisper's model, from Hugging Face (huggingface.co/ggerganov/whisper.cpp), once",
