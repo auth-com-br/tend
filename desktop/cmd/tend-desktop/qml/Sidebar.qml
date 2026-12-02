@@ -13,10 +13,10 @@ Rectangle {
     property real wanted: 280
     // The narrowest the sidebar is drawn: what its header needs to lay its
     // pieces side by side — the window's buttons when the desktop puts them
-    // on the left, the mark, a little of the name, the header's buttons.
+    // on the left, the mark, the header's buttons beside it.
     // Under it they were drawn over one another (the owner's report: the
     // window's buttons on the "t" and the agenda's, at 220 pixels).
-    readonly property real minWidth: Math.max(220, leftButtons.width + mark.anchors.leftMargin + mark.width + 10 + 48 + 8 + headerButtons.width + 10)
+    readonly property real minWidth: Math.max(220, leftButtons.width + mark.anchors.leftMargin + mark.width + 12 + headerButtons.width + 10)
 
     // ---- header: the session, a new space, the menu --------------------
     Item {
@@ -79,10 +79,12 @@ Rectangle {
                 onContainsMouseChanged: if (containsMouse) Bridge.call("status", { text: "session " + (st.machine ? st.machine + " · " : "") + (st.session || "tend") })
             }
         }
+        // Beside the mark, not at the header's far end: with the name gone
+        // from between them, a wide sidebar left a gap there (the owner's).
         Row {
             id: headerButtons
-            anchors.right: parent.right
-            anchors.rightMargin: 10
+            anchors.left: mark.right
+            anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             // The agenda, a click away (Ctrl+Shift+A); again, it closes.

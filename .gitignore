@@ -6,3 +6,8 @@
 
 # A build left in the root by `go build ./cmd/tend`; make builds into bin/.
 /tend
+
+# The window built by `go build` in desktop/ (make builds into desktop/bin/),
+# and aqt's log from installing Qt's WebEngine (docs/DESKTOP.md).
+/desktop/tend-desktop
+/desktop/aqtinstall.log
