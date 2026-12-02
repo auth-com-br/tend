@@ -702,6 +702,361 @@ LANGS = {
     },
 }
 
+# What is new and the plugins (2026-12). Kept apart from LANGS so the next
+# release's copy is one block to rewrite; main() merges it into each locale
+# and refuses a locale that is missing a key the others have.
+#
+# Plugins: the WhatsApp plugin is free. Others are announced only as "coming
+# soon" — no names, no prices — until the owner has decided them.
+NEWS = {
+    "en": {
+        "nav_new": "what's new",
+        "nav_plugins": "plugins",
+        "hero_pill_tag": "new",
+        "hero_pill": "Plugins are here — WhatsApp is free",
+        "new_eyebrow": "What's new",
+        "new_h": "What came in since the window",
+        "new_p": "tend-desktop keeps growing: agents use its browser, it hides your clients' names for a recording, and it does everything the terminal's prefix keys do.",
+        "tag_next": "next release",
+        "new1_t": "Agents drive the browser",
+        "new1_d": "An agent opens pages in the window's browser tabs and works them as a person would: reads the page, clicks, types, fills forms, waits, takes a screenshot — through tend's MCP server. Pick an element and it goes to the agent's context.",
+        "new2_t": "A mode for recordings",
+        "new2_d": "One key — prefix <kbd>V</kbd>, or <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd> in the window — shows spaces, agents, tabs and companies as “space 2”, “agent 3”, and blurs WhatsApp contacts. Record a video without showing who you work for.",
+        "new3_t": "Companies in the window",
+        "new3_d": "Make a company, tick its spaces, show it: the sidebar lists only its projects and agents, and a ! says one waits in a company you are not looking at. The terminal and the window share the choice.",
+        "new4_t": "The prefix keys, in the window",
+        "new4_d": "Move between panes and grow them, jump to the agent that has waited longest, type into every pane at once, find text in a pane's history — <kbd>ctrl</kbd><kbd>shift</kbd> and the key you already know.",
+        "new5_t": "Images in the panes",
+        "new5_d": "What a program draws with the kitty graphics protocol — chafa, timg, <code>kitten icat</code>, an agent's chart — is drawn in the window's pane.",
+        "new6_t": "Servers in the window",
+        "new6_d": "The machines you work on, in a screen of their own, each with what runs there: agents working, agents waiting for you. Choose one and it opens in a window of its own, over ssh.",
+        "new_foot": "“next release” is already in the source and ships with the next version. Every change is in the <a href=\"https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md\">changelog</a>.",
+        "plug_eyebrow": "Plugins",
+        "plug_h": "tend grows by plugins",
+        "plug_p": "The core stays lean, open source and free. What you add to it — your messages, your company's tools — comes as a plugin you turn on when you want it, and off when you don't.",
+        "plug_official": "official plugin",
+        "plug_free": "free",
+        "plug_soon": "coming soon",
+        "dsh_t": 'dsh — DeepSeek in the terminal',
+        "dsh_d": "A terminal chat with DeepSeek's models, on the DeepSeek Harness: tool calls folded into cells, thinking you can fold, a theme taken from your terminal. As a plugin it installs in your home folder, no sudo, and opens in a tend pane — and <code>dsh</code> works in any terminal.",
+        "dsh_link": 'Available today on its own: <a href="https://auth-com-br.github.io/dsh-tui/">the dsh page</a>.',
+        "wa_d": "Your WhatsApp beside your agents. They read, search and answer your customers' conversations — and nothing goes out until you approve the exact text.",
+        "wa_li1": "Links your number with a QR code, as WhatsApp Web does",
+        "wa_li2": "Agents read, search and propose replies; you approve each one",
+        "wa_li3": "Voice messages transcribed on your own machine",
+        "wa_li4": "Photos and PDFs handed to the agent to look at",
+        "wa_li5": "A message becomes a task in one click",
+        "wa_li6": "Reimport an old conversation, and ask the phone again for its photos (next release)",
+        "wa_dl": "Download tend-whatsapp · .deb",
+        "wa_fine": "It links your number as a companion device, as WhatsApp Web does — which is against WhatsApp's terms, and tend says so before linking. What it keeps stays on your machine, and disconnecting erases it.",
+        "host_t": "Install any plugin",
+        "host_d": "A plugin is a folder with a manifest: actions, hooks on what happens in the session, panes of its own, link handlers. Install one from GitHub in a line, and turn it off as fast.",
+        "sdk_t": "Write your own",
+        "sdk_d": "A public Go SDK — the session's socket, its API client, an MCP server for your plugin's tools — so your team's integration lives in a repository of its own.",
+        "soon_t": "More plugins on the way",
+        "soon_d": "New official plugins are being built for the way you already work in tend. Watch this space.",
+    },
+    "pt": {
+        "nav_new": "novidades",
+        "nav_plugins": "plugins",
+        "hero_pill_tag": "novo",
+        "hero_pill": "Chegaram os plugins — o do WhatsApp é grátis",
+        "new_eyebrow": "Novidades",
+        "new_h": "O que chegou desde a janela",
+        "new_p": "O tend-desktop continua crescendo: os agentes usam o navegador dele, ele esconde o nome dos seus clientes numa gravação e faz tudo o que as teclas de prefixo do terminal fazem.",
+        "tag_next": "próxima versão",
+        "new1_t": "Os agentes pilotam o navegador",
+        "new1_d": "Um agente abre páginas nas abas de navegador da janela e trabalha nelas como uma pessoa: lê a página, clica, digita, preenche formulários, espera, tira um print — pelo servidor MCP do tend. Escolha um elemento e ele vai para o contexto do agente.",
+        "new2_t": "Um modo para gravar",
+        "new2_d": "Uma tecla — prefixo <kbd>V</kbd>, ou <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd> na janela — mostra spaces, agentes, abas e empresas como “espaço 2”, “agente 3”, e borra os contatos do WhatsApp. Grave um vídeo sem mostrar para quem você trabalha.",
+        "new3_t": "Empresas na janela",
+        "new3_d": "Crie uma empresa, marque os spaces dela, mostre: a barra lateral lista só os projetos e agentes dela, e um ! avisa quando alguém espera numa empresa que você não está vendo. O terminal e a janela compartilham a escolha.",
+        "new4_t": "As teclas de prefixo, na janela",
+        "new4_d": "Ande entre os painéis e aumente-os, vá ao agente que espera há mais tempo, digite em todos os painéis de uma vez, busque texto no histórico de um painel — <kbd>ctrl</kbd><kbd>shift</kbd> e a tecla que você já conhece.",
+        "new5_t": "Imagens nos painéis",
+        "new5_d": "O que um programa desenha com o protocolo gráfico do kitty — chafa, timg, <code>kitten icat</code>, o gráfico de um agente — aparece no painel da janela.",
+        "new6_t": "Servidores na janela",
+        "new6_d": "As máquinas em que você trabalha, numa tela própria, cada uma com o que roda nela: agentes trabalhando, agentes esperando você. Escolha uma e ela abre numa janela só dela, por ssh.",
+        "new_foot": "O que está marcado “próxima versão” já está no código e sai na próxima versão. Todas as mudanças estão no <a href=\"https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md\">changelog</a>.",
+        "plug_eyebrow": "Plugins",
+        "plug_h": "O tend cresce por plugins",
+        "plug_p": "O núcleo continua enxuto, de código aberto e grátis. O que você acrescenta — suas mensagens, as ferramentas da sua empresa — vem como um plugin que você liga quando quer e desliga quando não precisa.",
+        "plug_official": "plugin oficial",
+        "plug_free": "grátis",
+        "plug_soon": "em breve",
+        "dsh_t": 'dsh — o DeepSeek no terminal',
+        "dsh_d": 'Um chat de terminal com os modelos da DeepSeek, sobre o DeepSeek Harness: chamadas de ferramentas dobradas em células, raciocínio que se dobra, o tema tirado do seu terminal. Como plugin, instala na sua pasta, sem sudo, e abre num painel do tend — e o <code>dsh</code> funciona em qualquer terminal.',
+        "dsh_link": 'Já disponível sozinho: <a href="https://auth-com-br.github.io/dsh-tui/">a página do dsh</a>.',
+        "wa_d": "O seu WhatsApp ao lado dos seus agentes. Eles leem, buscam e respondem às conversas dos seus clientes — e nada sai sem você aprovar o texto exato.",
+        "wa_li1": "Conecta o seu número com um QR code, como o WhatsApp Web",
+        "wa_li2": "Os agentes leem, buscam e propõem respostas; você aprova cada uma",
+        "wa_li3": "Áudios transcritos na sua própria máquina",
+        "wa_li4": "Fotos e PDFs entregues ao agente para ele olhar",
+        "wa_li5": "Uma mensagem vira tarefa com um clique",
+        "wa_li6": "Reimporte uma conversa antiga e peça de novo ao celular as fotos dela (próxima versão)",
+        "wa_dl": "Baixar tend-whatsapp · .deb",
+        "wa_fine": "Ele conecta o seu número como um aparelho vinculado, como o WhatsApp Web — o que vai contra os termos do WhatsApp, e o tend avisa antes de conectar. O que ele guarda fica na sua máquina, e desconectar apaga tudo.",
+        "host_t": "Instale qualquer plugin",
+        "host_d": "Um plugin é uma pasta com um manifesto: ações, ganchos no que acontece na sessão, painéis próprios, tratadores de links. Instale um do GitHub com uma linha, e desligue tão rápido quanto.",
+        "sdk_t": "Escreva o seu",
+        "sdk_d": "Um SDK público em Go — o socket da sessão, o cliente da API, um servidor MCP para as ferramentas do seu plugin — para a integração do seu time viver num repositório próprio.",
+        "soon_t": "Mais plugins a caminho",
+        "soon_d": "Novos plugins oficiais estão sendo feitos para o jeito que você já trabalha no tend. Fique de olho.",
+    },
+    "es": {
+        "nav_new": "novedades",
+        "nav_plugins": "plugins",
+        "hero_pill_tag": "nuevo",
+        "hero_pill": "Llegaron los plugins — el de WhatsApp es gratis",
+        "new_eyebrow": "Novedades",
+        "new_h": "Lo que llegó desde la ventana",
+        "new_p": "tend-desktop sigue creciendo: los agentes usan su navegador, oculta los nombres de tus clientes en una grabación y hace todo lo que hacen las teclas de prefijo del terminal.",
+        "tag_next": "próxima versión",
+        "new1_t": "Los agentes manejan el navegador",
+        "new1_d": "Un agente abre páginas en las pestañas de navegador de la ventana y trabaja en ellas como una persona: lee la página, hace clic, escribe, completa formularios, espera, toma una captura — mediante el servidor MCP de tend. Elige un elemento y va al contexto del agente.",
+        "new2_t": "Un modo para grabar",
+        "new2_d": "Una tecla — prefijo <kbd>V</kbd>, o <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd> en la ventana — muestra espacios, agentes, pestañas y empresas como “espacio 2”, “agente 3”, y difumina los contactos de WhatsApp. Graba un video sin mostrar para quién trabajas.",
+        "new3_t": "Empresas en la ventana",
+        "new3_d": "Crea una empresa, marca sus espacios, muéstrala: la barra lateral lista solo sus proyectos y agentes, y un ! avisa cuando alguien espera en una empresa que no estás viendo. El terminal y la ventana comparten la elección.",
+        "new4_t": "Las teclas de prefijo, en la ventana",
+        "new4_d": "Muévete entre paneles y agrándalos, ve al agente que lleva más tiempo esperando, escribe en todos los paneles a la vez, busca texto en el historial de un panel — <kbd>ctrl</kbd><kbd>shift</kbd> y la tecla que ya conoces.",
+        "new5_t": "Imágenes en los paneles",
+        "new5_d": "Lo que un programa dibuja con el protocolo gráfico de kitty — chafa, timg, <code>kitten icat</code>, el gráfico de un agente — aparece en el panel de la ventana.",
+        "new6_t": "Servidores en la ventana",
+        "new6_d": "Las máquinas en las que trabajas, en una pantalla propia, cada una con lo que corre en ella: agentes trabajando, agentes esperándote. Elige una y se abre en una ventana propia, por ssh.",
+        "new_foot": "Lo marcado “próxima versión” ya está en el código y sale con la próxima versión. Todos los cambios están en el <a href=\"https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md\">changelog</a>.",
+        "plug_eyebrow": "Plugins",
+        "plug_h": "tend crece con plugins",
+        "plug_p": "El núcleo sigue siendo ligero, de código abierto y gratis. Lo que le agregas — tus mensajes, las herramientas de tu empresa — llega como un plugin que activas cuando quieres y desactivas cuando no lo necesitas.",
+        "plug_official": "plugin oficial",
+        "plug_free": "gratis",
+        "plug_soon": "próximamente",
+        "dsh_t": 'dsh — DeepSeek en el terminal',
+        "dsh_d": 'Un chat de terminal con los modelos de DeepSeek, sobre el DeepSeek Harness: llamadas a herramientas plegadas en celdas, razonamiento plegable, el tema tomado de tu terminal. Como plugin se instala en tu carpeta, sin sudo, y se abre en un panel de tend — y <code>dsh</code> funciona en cualquier terminal.',
+        "dsh_link": 'Ya disponible por sí solo: <a href="https://auth-com-br.github.io/dsh-tui/">la página de dsh</a>.',
+        "wa_d": "Tu WhatsApp junto a tus agentes. Leen, buscan y responden las conversaciones de tus clientes — y nada sale sin que apruebes el texto exacto.",
+        "wa_li1": "Vincula tu número con un código QR, como WhatsApp Web",
+        "wa_li2": "Los agentes leen, buscan y proponen respuestas; tú apruebas cada una",
+        "wa_li3": "Audios transcritos en tu propia máquina",
+        "wa_li4": "Fotos y PDF entregados al agente para que los mire",
+        "wa_li5": "Un mensaje se vuelve tarea con un clic",
+        "wa_li6": "Reimporta una conversación antigua y pide de nuevo al teléfono sus fotos (próxima versión)",
+        "wa_dl": "Descargar tend-whatsapp · .deb",
+        "wa_fine": "Vincula tu número como dispositivo acompañante, como WhatsApp Web — lo que va contra los términos de WhatsApp, y tend lo avisa antes de vincular. Lo que guarda queda en tu máquina, y desconectar lo borra todo.",
+        "host_t": "Instala cualquier plugin",
+        "host_d": "Un plugin es una carpeta con un manifiesto: acciones, ganchos sobre lo que pasa en la sesión, paneles propios, manejadores de enlaces. Instala uno desde GitHub con una línea, y desactívalo igual de rápido.",
+        "sdk_t": "Escribe el tuyo",
+        "sdk_d": "Un SDK público en Go — el socket de la sesión, el cliente de la API, un servidor MCP para las herramientas de tu plugin — para que la integración de tu equipo viva en su propio repositorio.",
+        "soon_t": "Más plugins en camino",
+        "soon_d": "Se están construyendo nuevos plugins oficiales para la forma en que ya trabajas en tend. Atento a este espacio.",
+    },
+    "ja": {
+        "nav_new": "新機能",
+        "nav_plugins": "プラグイン",
+        "hero_pill_tag": "new",
+        "hero_pill": "プラグインが登場 — WhatsAppプラグインは無料",
+        "new_eyebrow": "新機能",
+        "new_h": "デスクトップ版以降に加わったもの",
+        "new_p": "tend-desktopは進化を続けています。エージェントがブラウザを操作し、録画中は顧客名を隠し、ターミナルのプレフィックスキーでできることがすべてウィンドウでもできます。",
+        "tag_next": "次のリリース",
+        "new1_t": "エージェントがブラウザを操作",
+        "new1_d": "エージェントがウィンドウのブラウザタブでページを開き、人と同じように操作します。ページを読み、クリックし、入力し、フォームを埋め、待ち、スクリーンショットを撮る — tendのMCPサーバー経由で。要素を選ぶと、それがエージェントのコンテキストに入ります。",
+        "new2_t": "録画用モード",
+        "new2_d": "キーひとつ — プレフィックス <kbd>V</kbd>、ウィンドウでは <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd> — でスペース・エージェント・タブ・会社を「space 2」「agent 3」のように表示し、WhatsAppの連絡先をぼかします。取引先を見せずに動画を録れます。",
+        "new3_t": "ウィンドウで会社ごとに",
+        "new3_d": "会社を作り、スペースを選んで表示すると、サイドバーにはその会社のプロジェクトとエージェントだけが並びます。見ていない会社で誰かが待っていれば ! で知らせます。ターミナルとウィンドウで選択を共有します。",
+        "new4_t": "プレフィックスキーをウィンドウで",
+        "new4_d": "ペインの移動とサイズ変更、最も長く待っているエージェントへのジャンプ、全ペインへの同時入力、ペイン履歴の検索 — <kbd>ctrl</kbd><kbd>shift</kbd> といつものキーで。",
+        "new5_t": "ペインに画像を",
+        "new5_d": "kittyグラフィックスプロトコルで描かれたもの — chafa、timg、<code>kitten icat</code>、エージェントのグラフ — がウィンドウのペインに表示されます。",
+        "new6_t": "ウィンドウでサーバーを",
+        "new6_d": "作業するマシンを専用の画面で一覧し、それぞれで動いているもの — 作業中のエージェント、あなたを待つエージェント — を表示。選ぶとssh経由で専用ウィンドウが開きます。",
+        "new_foot": "「次のリリース」の項目はすでにソースにあり、次のバージョンで出荷されます。すべての変更は<a href=\"https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md\">changelog</a>にあります。",
+        "plug_eyebrow": "プラグイン",
+        "plug_h": "tendはプラグインで広がる",
+        "plug_p": "コアは軽量で、オープンソースで、無料のまま。メッセージや会社のツールなど、追加するものはプラグインとして届き、必要なときに有効にし、不要なら無効にできます。",
+        "plug_official": "公式プラグイン",
+        "plug_free": "無料",
+        "plug_soon": "近日公開",
+        "dsh_t": 'dsh — ターミナルでDeepSeek',
+        "dsh_d": 'DeepSeek Harness上で動く、DeepSeekモデルとのターミナルチャット。ツール呼び出しはセルに折りたたまれ、思考も折りたためて、テーマはターミナルから取得します。プラグインとしてsudo不要でホームフォルダーにインストールされ、tendのペインで開きます。<code>dsh</code>はどのターミナルでも使えます。',
+        "dsh_link": '単体では現在利用可能：<a href="https://auth-com-br.github.io/dsh-tui/">dshのページ</a>。',
+        "wa_d": "エージェントの隣にあなたのWhatsAppを。顧客との会話を読み、検索し、返信します — 正確な文面をあなたが承認するまで何も送信されません。",
+        "wa_li1": "WhatsApp Webと同じく、QRコードで番号をリンク",
+        "wa_li2": "エージェントが読み、検索し、返信を提案。送信は一件ずつ承認",
+        "wa_li3": "音声メッセージは手元のマシンで文字起こし",
+        "wa_li4": "写真やPDFをエージェントに渡して確認させる",
+        "wa_li5": "メッセージをワンクリックでタスクに",
+        "wa_li6": "古い会話を再インポートし、写真を電話にもう一度要求（次のリリース）",
+        "wa_dl": "tend-whatsapp · .deb をダウンロード",
+        "wa_fine": "WhatsApp Webと同じくコンパニオンデバイスとして番号をリンクします。これはWhatsAppの規約に反しており、tendはリンク前にそう伝えます。保存したデータは手元のマシンに残り、切断するとすべて消去されます。",
+        "host_t": "どんなプラグインも",
+        "host_d": "プラグインはマニフェストを持つフォルダです。アクション、セッションの出来事へのフック、専用ペイン、リンクハンドラー。GitHubから一行でインストールし、同じくすぐに無効化できます。",
+        "sdk_t": "自分で書く",
+        "sdk_d": "公開Go SDK — セッションのソケット、APIクライアント、プラグインのツール用MCPサーバー — で、チームの連携を独自のリポジトリで管理できます。",
+        "soon_t": "さらにプラグインが登場予定",
+        "soon_d": "tendでのいつもの働き方に合わせた新しい公式プラグインを開発中です。お楽しみに。",
+    },
+    "zh": {
+        "nav_new": "新功能",
+        "nav_plugins": "插件",
+        "hero_pill_tag": "新",
+        "hero_pill": "插件来了 —— WhatsApp 插件免费",
+        "new_eyebrow": "新功能",
+        "new_h": "桌面版之后的新内容",
+        "new_p": "tend-desktop 持续成长：代理可以操作它的浏览器，录屏时它会隐藏你客户的名字，终端前缀键能做的事它也都能做。",
+        "tag_next": "下一版本",
+        "new1_t": "代理驾驭浏览器",
+        "new1_d": "代理在窗口的浏览器标签页中打开网页，像人一样操作：阅读页面、点击、输入、填写表单、等待、截图 —— 通过 tend 的 MCP 服务器。选中一个元素，它就进入代理的上下文。",
+        "new2_t": "录屏模式",
+        "new2_d": "一个键 —— 前缀 <kbd>V</kbd>，窗口中为 <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd> —— 把空间、代理、标签页和公司显示为“空间 2”“代理 3”，并模糊 WhatsApp 联系人。录视频时不暴露你为谁工作。",
+        "new3_t": "窗口中的公司",
+        "new3_d": "创建公司、勾选它的空间并显示：侧边栏只列出它的项目和代理；当你没在看的公司里有代理在等待时，会用 ! 提示。终端和窗口共享这一选择。",
+        "new4_t": "窗口里的前缀键",
+        "new4_d": "在窗格间移动并调整大小、跳到等待最久的代理、同时向所有窗格输入、在窗格历史中查找文字 —— <kbd>ctrl</kbd><kbd>shift</kbd> 加上你熟悉的键。",
+        "new5_t": "窗格中的图像",
+        "new5_d": "程序用 kitty 图形协议绘制的内容 —— chafa、timg、<code>kitten icat</code>、代理生成的图表 —— 会显示在窗口的窗格里。",
+        "new6_t": "窗口中的服务器",
+        "new6_d": "你工作的机器集中在一个界面里，每台显示正在运行的内容：工作中的代理、等你的代理。选中一台，它会通过 ssh 在独立窗口中打开。",
+        "new_foot": "标为“下一版本”的内容已在源码中，将随下一版本发布。所有变更见 <a href=\"https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md\">changelog</a>。",
+        "plug_eyebrow": "插件",
+        "plug_h": "tend 通过插件扩展",
+        "plug_p": "核心保持精简、开源、免费。你添加的东西 —— 你的消息、你公司的工具 —— 以插件形式提供，需要时启用，不需要时关闭。",
+        "plug_official": "官方插件",
+        "plug_free": "免费",
+        "plug_soon": "即将推出",
+        "dsh_t": 'dsh —— 终端里的 DeepSeek',
+        "dsh_d": '基于 DeepSeek Harness、与 DeepSeek 模型对话的终端聊天：工具调用折叠成单元，思考过程可折叠，主题取自你的终端。作为插件，它无需 sudo 安装到你的主目录，并在 tend 窗格中打开 —— <code>dsh</code> 也可在任何终端中使用。',
+        "dsh_link": '现已可单独使用：<a href="https://auth-com-br.github.io/dsh-tui/">dsh 页面</a>。',
+        "wa_d": "让你的 WhatsApp 待在代理旁边。它们阅读、搜索并回复客户的对话 —— 在你批准确切文本之前，什么都不会发出。",
+        "wa_li1": "像 WhatsApp Web 一样，用二维码关联你的号码",
+        "wa_li2": "代理阅读、搜索并拟定回复；每一条由你批准",
+        "wa_li3": "语音消息在你自己的机器上转写",
+        "wa_li4": "照片和 PDF 交给代理查看",
+        "wa_li5": "一键把消息变成任务",
+        "wa_li6": "重新导入旧对话，并再次向手机请求其中的照片（下一版本）",
+        "wa_dl": "下载 tend-whatsapp · .deb",
+        "wa_fine": "它像 WhatsApp Web 一样把你的号码关联为配套设备 —— 这违反 WhatsApp 的条款，tend 会在关联前告知。保存的内容留在你的机器上，断开连接即全部删除。",
+        "host_t": "安装任何插件",
+        "host_d": "插件就是带有清单的文件夹：动作、对会话事件的钩子、自己的窗格、链接处理器。一行命令从 GitHub 安装，关闭也一样快。",
+        "sdk_t": "编写你自己的插件",
+        "sdk_d": "公开的 Go SDK —— 会话的套接字、API 客户端、为插件工具提供的 MCP 服务器 —— 让团队的集成放在自己的仓库里。",
+        "soon_t": "更多插件即将到来",
+        "soon_d": "我们正在为你在 tend 中的工作方式打造新的官方插件。敬请关注。",
+    },
+}
+
+
+# The hero's three numbers and the questions at the end of the page. Every
+# number is a fact a visitor can check: the agents tend marks by name (more
+# run in it), what it collects, how it is shipped. "Is it free?" says what is
+# free and nothing about what may not be: prices are not decided (2026-12).
+PRIVACY_URL = "https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md"
+
+FAQ = {
+    "en": {
+        "stat_agents": "agents recognised",
+        "stat_data": "data collected",
+        "stat_binary": "binary, no runtime",
+        "nav_faq": "questions",
+        "faq_eyebrow": "Questions",
+        "faq_h": "What people ask first",
+        "faq1_q": "What is tend?",
+        "faq1_a": "A terminal made for coding agents. It runs Claude Code, Codex and the rest in panes, shows which one is working, which needs you and which is done, and takes an issue or an error to a worktree with an agent on it. A server keeps everything running; the terminal, the window and your phone are views of it.",
+        "faq2_q": "Which agents does it work with?",
+        "faq2_a": "Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode, Qwen, DeepSeek and Kimi are known by name and drawn by their marks — and any program that runs in a terminal runs in tend. Their state is read from what their screen shows, not guessed from a process name.",
+        "faq3_q": "What happens when I close it, update or reboot?",
+        "faq3_a": "Closing the terminal or the window leaves the agents working: opening tend again brings back the same panes. An update moves the running session onto the new version without stopping its programs. After a reboot the layout, each pane's folder and its history come back, and each agent resumes its conversation when you go to it.",
+        "faq4_q": "Which systems does it run on?",
+        "faq4_a": "Linux and macOS, and Windows through WSL. The window, tend-desktop, is Linux only for now.",
+        "faq5_q": "Does tend collect anything?",
+        "faq5_a": f"No: no telemetry, no analytics, no account. On its own it only asks GitHub whether there is a new release, and a setting turns that off. <a href=\"{PRIVACY_URL}\">Every connection it makes is listed.</a>",
+        "faq6_q": "Is it free?",
+        "faq6_a": "Yes. tend is open source under Apache-2.0, and the WhatsApp plugin is free too.",
+    },
+    "pt": {
+        "stat_agents": "agentes reconhecidos",
+        "stat_data": "dados coletados",
+        "stat_binary": "binário, nada a instalar junto",
+        "nav_faq": "perguntas",
+        "faq_eyebrow": "Perguntas",
+        "faq_h": "O que perguntam primeiro",
+        "faq1_q": "O que é o tend?",
+        "faq1_a": "Um terminal feito para agentes que programam. Ele roda o Claude Code, o Codex e os outros em painéis, mostra quem está trabalhando, quem precisa de você e quem terminou, e leva uma issue ou um erro a um worktree com um agente nele. Um servidor mantém tudo rodando; o terminal, a janela e o seu celular são maneiras de ver o mesmo.",
+        "faq2_q": "Com quais agentes funciona?",
+        "faq2_a": "Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode, Qwen, DeepSeek e Kimi são reconhecidos pelo nome e aparecem com a marca de cada um — e qualquer programa que roda num terminal roda no tend. O estado de cada um é lido do que a tela dele mostra, não adivinhado pelo nome do processo.",
+        "faq3_q": "O que acontece quando eu fecho, atualizo ou reinicio?",
+        "faq3_a": "Fechar o terminal ou a janela deixa os agentes trabalhando: abrir o tend de novo traz os mesmos painéis. Uma atualização passa a sessão para a versão nova sem parar os programas. Depois de reiniciar a máquina, o layout, a pasta de cada painel e o histórico voltam, e cada agente retoma a conversa quando você vai até ele.",
+        "faq4_q": "Em quais sistemas roda?",
+        "faq4_a": "Linux e macOS, e Windows pelo WSL. A janela, o tend-desktop, por enquanto é só para Linux.",
+        "faq5_q": "O tend coleta alguma coisa?",
+        "faq5_a": f"Não: sem telemetria, sem analytics, sem conta. Por conta própria ele só pergunta ao GitHub se há uma versão nova, e uma configuração desliga isso. <a href=\"{PRIVACY_URL}\">Todas as conexões que ele faz estão listadas.</a>",
+        "faq6_q": "É grátis?",
+        "faq6_a": "Sim. O tend é de código aberto, sob a licença Apache-2.0, e o plugin do WhatsApp também é grátis.",
+    },
+    "es": {
+        "stat_agents": "agentes reconocidos",
+        "stat_data": "datos recopilados",
+        "stat_binary": "binario, nada más que instalar",
+        "nav_faq": "preguntas",
+        "faq_eyebrow": "Preguntas",
+        "faq_h": "Lo que se pregunta primero",
+        "faq1_q": "¿Qué es tend?",
+        "faq1_a": "Un terminal hecho para agentes que programan. Ejecuta Claude Code, Codex y los demás en paneles, muestra quién está trabajando, quién te necesita y quién terminó, y lleva una issue o un error a un worktree con un agente en él. Un servidor mantiene todo en marcha; el terminal, la ventana y tu teléfono son formas de verlo.",
+        "faq2_q": "¿Con qué agentes funciona?",
+        "faq2_a": "Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode, Qwen, DeepSeek y Kimi se reconocen por su nombre y aparecen con su marca — y cualquier programa que corre en un terminal corre en tend. Su estado se lee de lo que muestra su pantalla, no se adivina por el nombre del proceso.",
+        "faq3_q": "¿Qué pasa si lo cierro, lo actualizo o reinicio?",
+        "faq3_a": "Cerrar el terminal o la ventana deja a los agentes trabajando: abrir tend otra vez trae los mismos paneles. Una actualización pasa la sesión a la versión nueva sin detener sus programas. Tras reiniciar, vuelven el layout, la carpeta de cada panel y su historial, y cada agente retoma su conversación cuando vas a él.",
+        "faq4_q": "¿En qué sistemas funciona?",
+        "faq4_a": "Linux y macOS, y Windows mediante WSL. La ventana, tend-desktop, por ahora es solo para Linux.",
+        "faq5_q": "¿tend recopila algo?",
+        "faq5_a": f"No: sin telemetría, sin analytics, sin cuenta. Por su cuenta solo pregunta a GitHub si hay una versión nueva, y una opción lo desactiva. <a href=\"{PRIVACY_URL}\">Todas sus conexiones están listadas.</a>",
+        "faq6_q": "¿Es gratis?",
+        "faq6_a": "Sí. tend es de código abierto bajo Apache-2.0, y el plugin de WhatsApp también es gratis.",
+    },
+    "ja": {
+        "stat_agents": "認識できるエージェント",
+        "stat_data": "収集するデータ",
+        "stat_binary": "バイナリ、ランタイム不要",
+        "nav_faq": "よくある質問",
+        "faq_eyebrow": "よくある質問",
+        "faq_h": "最初によく聞かれること",
+        "faq1_q": "tendとは？",
+        "faq1_a": "コーディングエージェントのためのターミナルです。Claude CodeやCodexなどをペインで動かし、作業中・あなた待ち・完了を表示し、issueやエラーをエージェント付きのworktreeに渡します。サーバーがすべてを動かし続け、ターミナル・ウィンドウ・スマートフォンはその見え方の違いです。",
+        "faq2_q": "どのエージェントに対応していますか？",
+        "faq2_a": "Claude Code、Codex、Gemini CLI、Copilot、Cursor、OpenCode、Qwen、DeepSeek、Kimiは名前で認識され、それぞれのマークで表示されます。ターミナルで動くプログラムならtendでも動きます。状態はプロセス名からの推測ではなく、画面の表示から読み取ります。",
+        "faq3_q": "閉じたり、更新したり、再起動したら？",
+        "faq3_a": "ターミナルやウィンドウを閉じてもエージェントは作業を続け、tendを開き直すと同じペインに戻ります。更新は実行中のセッションをプログラムを止めずに新バージョンへ移します。再起動後はレイアウト、各ペインのフォルダーと履歴が戻り、各エージェントはそのペインに行くと会話を再開します。",
+        "faq4_q": "対応OSは？",
+        "faq4_a": "LinuxとmacOS、WindowsはWSL経由です。ウィンドウ版のtend-desktopは現在Linuxのみです。",
+        "faq5_q": "tendは何か収集しますか？",
+        "faq5_a": f"いいえ。テレメトリーもアナリティクスもアカウントもありません。自発的に行うのはGitHubへの新リリースの確認だけで、設定でオフにできます。<a href=\"{PRIVACY_URL}\">すべての接続を一覧にしています。</a>",
+        "faq6_q": "無料ですか？",
+        "faq6_a": "はい。tendはApache-2.0のオープンソースで、WhatsAppプラグインも無料です。",
+    },
+    "zh": {
+        "stat_agents": "可识别的代理",
+        "stat_data": "收集的数据",
+        "stat_binary": "个二进制文件，无需运行环境",
+        "nav_faq": "常见问题",
+        "faq_eyebrow": "常见问题",
+        "faq_h": "大家最先问的",
+        "faq1_q": "tend 是什么？",
+        "faq1_a": "一个为编程代理打造的终端。它在窗格中运行 Claude Code、Codex 等代理，显示谁在工作、谁在等你、谁已完成，并把 issue 或错误交给一个带代理的 worktree。一个服务器让一切持续运行；终端、窗口和手机都是查看它的方式。",
+        "faq2_q": "支持哪些代理？",
+        "faq2_a": "Claude Code、Codex、Gemini CLI、Copilot、Cursor、OpenCode、Qwen、DeepSeek 和 Kimi 会被按名称识别并显示各自的标志 —— 任何能在终端中运行的程序都能在 tend 中运行。它们的状态读取自屏幕显示的内容，而不是根据进程名猜测。",
+        "faq3_q": "关闭、更新或重启会怎样？",
+        "faq3_a": "关闭终端或窗口，代理会继续工作；再次打开 tend 会回到相同的窗格。更新会把正在运行的会话迁移到新版本，而不停止其中的程序。重启后，布局、每个窗格的目录和历史都会恢复，每个代理在你回到它时继续之前的对话。",
+        "faq4_q": "支持哪些系统？",
+        "faq4_a": "Linux 和 macOS，Windows 可通过 WSL 使用。窗口版 tend-desktop 目前仅支持 Linux。",
+        "faq5_q": "tend 会收集数据吗？",
+        "faq5_a": f"不会：没有遥测、没有分析、没有账户。它自己只会向 GitHub 查询是否有新版本，可在设置中关闭。<a href=\"{PRIVACY_URL}\">它的所有连接都已列出。</a>",
+        "faq6_q": "免费吗？",
+        "faq6_a": "是的。tend 以 Apache-2.0 开源，WhatsApp 插件也免费。",
+    },
+}
+
+
 # Staged session: the chrome is what tend draws (toolbar, two-line sidebar
 # entries, tabs, files panel, status). The pane text is invented so the
 # public site does not leak a live session. English on purpose — it is what
@@ -839,6 +1194,8 @@ DESKTOP_FILES = (
     ("tend_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "tend · .deb"),
     ("tend-whatsapp_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "tend-whatsapp · .deb"),
 )
+# The WhatsApp plugin's package, offered again in the plugins section.
+WHATSAPP_DEB = DESKTOP_FILES[2][0]
 
 # Keep the customer list shared across locales so a new company cannot appear
 # in one language and disappear when the visitor switches to another.
@@ -887,6 +1244,18 @@ def menu_icon(name: str) -> str:
         "github": '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/>',
         "star": '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/>',
         "window": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
+        "spark": '<path d="M12 3v4m0 10v4M3 12h4m10 0h4M6.3 6.3l2.8 2.8m5.8 5.8 2.8 2.8m0-11.4-2.8 2.8m-5.8 5.8-2.8 2.8"/>',
+        "plug": '<path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0Zm6 10v5"/>',
+        "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+        "eye": '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/>',
+        "building": '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01M10 21v-3h4v3"/>',
+        "image": '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+        "server": '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+        "chat": '<path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12Z"/><path d="M9 10.5c.5 1.6 1.9 3 3.5 3.5l1.2-1 1.8.8"/>',
+        "box": '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',
+        "code": '<path d="m8 8-4 4 4 4m8-8 4 4-4 4M14 5l-4 14"/>',
+        "help": '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>',
+        "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     }
     return (
         '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" '
@@ -987,6 +1356,59 @@ def page(code: str, t: dict) -> str:
         for i, (name, label) in enumerate(DESKTOP_FILES)
     )
 
+    def news_item(n: int, icon_name: str, tag: str) -> str:
+        """One thing that is new: its icon, its name, what it does, and when."""
+        cls = "news-tag next" if tag == "next" else "news-tag"
+        label = t["tag_next"] if tag == "next" else tag
+        return (
+            f'        <article class="news-item reveal"><span class="news-ico">{menu_icon(icon_name)}</span>'
+            f'<span class="{cls}">{label}</span>'
+            f'<h3>{t[f"new{n}_t"]}</h3><p>{t[f"new{n}_d"]}</p></article>'
+        )
+
+    news_items = "\n".join(
+        [
+            '      <div class="news-grid">',
+            news_item(1, "globe", "next"),
+            news_item(2, "eye", "next"),
+            news_item(3, "building", "next"),
+            news_item(4, "keys", "next"),
+            news_item(5, "image", "next"),
+            news_item(6, "server", "v0.20"),
+            "      </div>",
+        ]
+    )
+    wa_checks = "\n".join(f'            <li>{t[f"wa_li{i}"]}</li>' for i in range(1, 7))
+
+    # The headline in two tones, as two thoughts: what tend does, then how.
+    # Every locale's has one comma (",", "、", "，") between them; without one
+    # it is drawn in one tone.
+    head = t["hero_h"]
+    cut = max(head.rfind(","), head.rfind("、"), head.rfind("，"))
+    if cut > 0:
+        hero_title = f'{head[: cut + 1]} <span class="h-dim">{head[cut + 1 :].strip()}</span>'
+    else:
+        hero_title = head
+
+    # A wall of the real program beside the headline: screenshots of the
+    # terminal and the window, tilted, fading into the page. Decorative —
+    # every one of them is shown again, captioned, further down.
+    wall_shots = (
+        "desktop", "card-files", "desktop-whatsapp",
+        "card-agents", "session", "card-mcp",
+        "desktop-agenda", "card-companies", "card-sleep",
+    )
+    hero_wall = "\n".join(
+        ['      <div class="hero-wall" aria-hidden="true"><div class="wall-grid">']
+        + [f'        <img src="{img}{name}.png" alt="" decoding="async">' for name in wall_shots]
+        + ["      </div></div>"]
+    )
+
+    faq_items = "\n".join(
+        f'        <details class="faq-item"><summary>{t[f"faq{i}_q"]}</summary><div class="faq-a">{t[f"faq{i}_a"]}</div></details>'
+        for i in range(1, 7)
+    )
+
     langs = " · ".join(
         [
             lang_link("pt", "pt"),
@@ -1019,35 +1441,43 @@ def page(code: str, t: dict) -> str:
   <link rel="stylesheet" href="{css}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <script>{LANG_JS}</script>
 </head>
 <body>
   <header class="bar">
-    <a class="mark" href="#top">tend</a>
+    <a class="mark" href="#top"><img src="{icon}" alt="" width="24" height="24">tend</a>
     <nav>
-      <a href="#install">{menu_icon("download")}{t["nav_install"]}</a>
-      <a href="#session">{menu_icon("terminal")}{t["nav_session"]}</a>
+      <a href="#new">{menu_icon("spark")}{t["nav_new"]}</a>
+      <a class="nav-hot" href="#plugins">{menu_icon("plug")}{t["nav_plugins"]}</a>
       <a href="#desktop">{menu_icon("window")}{t["nav_desktop"]}</a>
       <a href="#tools">{menu_icon("tools")}{t["nav_tools"]}</a>
       <a href="#phone">{menu_icon("phone")}{t["nav_phone"]}</a>
-      <a href="#keys">{menu_icon("keys")}{t["nav_keys"]}</a>
+      <a href="#faq">{menu_icon("help")}{t["nav_faq"]}</a>
       <a href="https://github.com/auth-com-br/tend">{menu_icon("github")}GitHub{star_count("nav-star-count", with_icon=True)}</a>
       <span class="langs">{langs}</span>
+      <a class="nav-cta" href="#install">{t["btn_install"]}</a>
     </nav>
   </header>
 
   <main id="top">
     <section class="hero">
-      <p class="hero-mark">tend</p>
-      <h1>{t["hero_h"]}</h1>
-      <p class="deck">{t["hero_sub"]}</p>
-      <p class="hero-actions">
-        <a class="btn primary" href="#install">{menu_icon("download")}{t["btn_install"]}</a>
-        <a class="btn github-star" href="https://github.com/auth-com-br/tend" target="_blank" rel="noopener noreferrer">{menu_icon("github")}{star_action}{star_count("star-count")}</a>
-      </p>
-      <p class="star-note">{star_note}</p>
-      <p class="hero-os">{t["hero_os"]}</p>
+      <div class="hero-text">
+        <a class="hero-pill" href="#plugins"><b>{t["hero_pill_tag"]}</b>{t["hero_pill"]}<span class="arrow" aria-hidden="true">→</span></a>
+        <h1>{hero_title}</h1>
+        <p class="deck">{t["hero_sub"]}</p>
+        <p class="hero-actions">
+          <a class="btn primary" href="#install">{menu_icon("download")}{t["btn_install"]}</a>
+          <a class="btn github-star" href="https://github.com/auth-com-br/tend" target="_blank" rel="noopener noreferrer">{menu_icon("github")}{star_action}{star_count("star-count")}</a>
+        </p>
+        <p class="hero-os">{t["hero_os"]}</p>
+        <dl class="hero-stats">
+          <div><dt>9+</dt><dd>{t["stat_agents"]}</dd></div>
+          <div><dt>0</dt><dd>{t["stat_data"]}</dd></div>
+          <div><dt>1</dt><dd>{t["stat_binary"]}</dd></div>
+        </dl>
+      </div>
+{hero_wall}
     </section>
 
     <section class="pillars">
@@ -1121,6 +1551,63 @@ def page(code: str, t: dict) -> str:
       <p>{t["install_p3"]}</p>
     </section>
 
+    <section id="new" class="news">
+      <p class="eyebrow">{t["new_eyebrow"]}</p>
+      <h2>{t["new_h"]}</h2>
+      <p class="deck">{t["new_p"]}</p>
+{news_items}
+      <p class="news-foot">{t["new_foot"]}</p>
+    </section>
+
+    <section id="plugins" class="plugins">
+      <p class="eyebrow">{t["plug_eyebrow"]}</p>
+      <h2>{t["plug_h"]}</h2>
+      <p class="deck">{t["plug_p"]}</p>
+      <article class="plugin-feature reveal">
+        <div class="plugin-body">
+          <div class="plugin-head">
+            <span class="plugin-logo">{menu_icon("chat")}</span>
+            <span class="plugin-name"><strong>WhatsApp</strong><span>{t["plug_official"]}</span></span>
+            <span class="price free">{t["plug_free"]}</span>
+          </div>
+          <p>{t["wa_d"]}</p>
+          <ul class="checks">
+{wa_checks}
+          </ul>
+          <p class="plugin-actions">
+            <a class="btn primary" href="{DESKTOP_DL}{WHATSAPP_DEB}">{menu_icon("download")}{t["wa_dl"]}</a>
+            <code>make whatsapp-install</code>
+          </p>
+          <p class="plugin-fine">{t["wa_fine"]}</p>
+        </div>
+        <a class="plugin-shot" href="{img}desktop-whatsapp.png"><img src="{img}desktop-whatsapp.png" width="1280" height="800" loading="lazy" alt=""></a>
+      </article>
+      <div class="plugin-grid two">
+        <article class="plugin-card reveal">
+          <h3>{menu_icon("terminal")}{t["dsh_t"]}<span class="price soon">{t["plug_soon"]}</span></h3>
+          <p class="plugin-by">{t["plug_official"]}</p>
+          <p>{t["dsh_d"]}</p>
+          <p class="plugin-link">{t["dsh_link"]}</p>
+        </article>
+        <article class="plugin-card soon reveal">
+          <h3>{menu_icon("clock")}{t["soon_t"]}<span class="price soon">{t["plug_soon"]}</span></h3>
+          <p>{t["soon_d"]}</p>
+        </article>
+      </div>
+      <div class="plugin-grid two">
+        <article class="plugin-card reveal">
+          <h3>{menu_icon("box")}{t["host_t"]}</h3>
+          <p>{t["host_d"]}</p>
+          <pre class="cmd">tend plugin install owner/repo</pre>
+        </article>
+        <article class="plugin-card reveal">
+          <h3>{menu_icon("code")}{t["sdk_t"]}</h3>
+          <p>{t["sdk_d"]}</p>
+          <pre class="cmd go">import "github.com/auth-com-br/tend/sdk/api"</pre>
+        </article>
+      </div>
+    </section>
+
     <section id="desktop">
       <p class="badge-new">{t["desktop_badge"]}</p>
       <h2>{t["desktop_h"]}</h2>
@@ -1141,13 +1628,15 @@ def page(code: str, t: dict) -> str:
       <h2>{t["tools_h"]}</h2>
       <p class="note">{t["tools_note"]}</p>
 {cards}
-      <div class="stage">
+      <div class="mocks">
+        <div class="stage">
 {ISSUES_MOCK}
-        <p class="stage-cap">{t["issues_cap"]}</p>
-      </div>
-      <div class="stage">
+          <p class="stage-cap">{t["issues_cap"]}</p>
+        </div>
+        <div class="stage">
 {SESSIONS_MOCK}
-        <p class="stage-cap">{t["sessions_cap"]}</p>
+          <p class="stage-cap">{t["sessions_cap"]}</p>
+        </div>
       </div>
     </section>
 
@@ -1182,6 +1671,15 @@ def page(code: str, t: dict) -> str:
       <ul class="client-logos">
 {client_logos}
       </ul>
+      <p class="star-note">{star_note}</p>
+    </section>
+
+    <section id="faq" class="faq">
+      <p class="eyebrow">{t["faq_eyebrow"]}</p>
+      <h2>{t["faq_h"]}</h2>
+      <div class="faq-list">
+{faq_items}
+      </div>
     </section>
 
     <section id="keys">
@@ -1217,7 +1715,16 @@ def page(code: str, t: dict) -> str:
 
 
 def main() -> None:
-    for code, t in LANGS.items():
+    # A key one locale has and another lacks would raise in the middle of a
+    # build or, worse, print English on the Japanese page: refuse it whole.
+    for name, table in (("NEWS", NEWS), ("FAQ", FAQ)):
+        keys = set(table["en"])
+        for code in LANGS:
+            if set(table.get(code, {})) != keys:
+                missing = keys ^ set(table.get(code, {}))
+                raise SystemExit(f"{name}[{code!r}] differs from English in: {sorted(missing)}")
+    for code, base in LANGS.items():
+        t = {**base, **NEWS[code], **FAQ[code]}
         html = page(code, t)
         if html.index('id="install"') > html.index('id="session"'):
             raise SystemExit("install section must sit above the session mock")
