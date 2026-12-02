@@ -152,6 +152,35 @@ func TestGoingToASpaceTheCompanyHidesShowsIt(t *testing.T) {
 	}
 }
 
+// TestACompanyWithNoSpacesStaysChosen: a company just made, or one whose
+// spaces are not ticked yet, is chosen like any other — the sidebar lists
+// nothing and the heading names it — and stays chosen while the person is on
+// the space they chose it from. If it regresses, choosing it bounces straight
+// back to every space: the owner's report (2026-12-02), "I search, I choose
+// a company and it does not change" — on a company with 0 spaces.
+func TestACompanyWithNoSpacesStaysChosen(t *testing.T) {
+	s := openTest(t)
+	first := s.State().Workspace
+	empty := newCompany(t, s, "edimar")
+	if err := s.Companies(CompaniesAction{Do: "back"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Companies(CompaniesAction{Do: "choose", ID: empty}); err != nil {
+		t.Fatal(err)
+	}
+	// Another snapshot, as any change in the session brings.
+	if err := s.refreshWith(nil); err != nil {
+		t.Fatal(err)
+	}
+	st := s.State()
+	if st.Company != "edimar" || len(spaceIDs(st)) != 0 {
+		t.Errorf("chose edimar: company %q, lists %v; want edimar and no space", st.Company, spaceIDs(st))
+	}
+	if st.Workspace != first {
+		t.Errorf("the pane moved to space %d, want it left on %d", st.Workspace, first)
+	}
+}
+
 // TestDeletingACompanyAsksFirstAndKeepsItsSpaces: a delete is a question,
 // and its answer leaves every space where it was. If it regresses, a
 // misclick deletes a company, or deleting one looks like losing work.

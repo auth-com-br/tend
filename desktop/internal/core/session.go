@@ -68,6 +68,11 @@ type Session struct {
 	company uint64
 	// companySpace is the space last shown in each company (companies.go).
 	companySpace map[uint64]uint64
+	// companyChosenOn is the space shown when the company was chosen. While
+	// it is still the one shown, the company stays chosen even when it does
+	// not hold it — one with no spaces yet has nowhere else to go
+	// (settleCompanyLocked).
+	companyChosenOn uint64
 	// lastFocus is the pane focused before the one in focus, and seenFocus
 	// the one in focus when it was last noted (panekeys.go); synced the tabs
 	// whose panes all get what is typed.

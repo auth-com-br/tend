@@ -178,6 +178,14 @@ func (s *Session) settleCompanyLocked(opening bool) {
 	if s.workspace == 0 || s.shownLocked(s.workspace) {
 		return
 	}
+	// A company chosen while on a space it does not hold — one with no
+	// spaces, whose landing is nowhere — stays chosen until the person goes
+	// to another space, as the TUI's does: there the company follows a space
+	// only when one is gone to (revealCompanyLocked), never on a snapshot.
+	// Doing it here on every snapshot undid the choice at once (2026-12-02).
+	if !opening && s.workspace == s.companyChosenOn {
+		return
+	}
 	if opening {
 		if ws := s.landingSpaceLocked(); ws != 0 {
 			s.workspace, s.tab, s.focus = ws, 0, 0
@@ -214,6 +222,7 @@ func (s *Session) chooseCompany(id uint64) error {
 		if ws := s.landingSpaceLocked(); ws != 0 {
 			s.workspace, s.tab, s.focus = ws, 0, 0
 		}
+		s.companyChosenOn = s.workspace
 	})
 }
 

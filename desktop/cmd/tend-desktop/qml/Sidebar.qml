@@ -11,6 +11,12 @@ Rectangle {
     id: bar
     color: theme.mantle
     property real wanted: 280
+    // The narrowest the sidebar is drawn: what its header needs to lay its
+    // pieces side by side — the window's buttons when the desktop puts them
+    // on the left, the mark, a little of the name, the header's buttons.
+    // Under it they were drawn over one another (the owner's report: the
+    // window's buttons on the "t" and the agenda's, at 220 pixels).
+    readonly property real minWidth: Math.max(220, leftButtons.width + mark.anchors.leftMargin + mark.width + 10 + 48 + 8 + headerButtons.width + 10)
 
     // ---- header: the session, a new space, the menu --------------------
     Item {
@@ -63,18 +69,15 @@ Rectangle {
                 font.pixelSize: 14
                 font.bold: true
             }
-        }
-        Text {
-            anchors.left: mark.right
-            anchors.leftMargin: 10
-            anchors.right: headerButtons.left
-            anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            text: st.machine || st.session || "tend"
-            color: theme.text
-            font.pixelSize: 14
-            font.weight: Font.DemiBold
-            elide: Text.ElideRight
+            // The session's name is not written beside the mark (the
+            // owner's: the header is icons only); it is in the window's
+            // title and the status line, and said here on hover.
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.NoButton
+                onContainsMouseChanged: if (containsMouse) Bridge.call("status", { text: "session " + (st.machine ? st.machine + " · " : "") + (st.session || "tend") })
+            }
         }
         Row {
             id: headerButtons
@@ -358,7 +361,7 @@ Rectangle {
             if (!pressed) return
             var x = mapToItem(root.contentItem, m.x, 0).x
             var moved = st.sidebarRight ? startX - x : x - startX
-            bar.wanted = Math.max(220, Math.min(460, startWidth + moved))
+            bar.wanted = Math.max(bar.minWidth, Math.min(Math.max(460, bar.minWidth), startWidth + moved))
         }
     }
 

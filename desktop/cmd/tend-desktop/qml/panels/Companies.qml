@@ -27,15 +27,97 @@ ToolFrame {
 
     function plural(n, one, many) { return n + " " + (n === 1 ? one : many) }
 
+    // ---- search ----------------------------------------------------------
+    // What this window is looking for, among the companies or, while one's
+    // spaces are being ticked, among the spaces. It is this person's view,
+    // not a fact of the session, so it stays here and is never sent. Blind
+    // to case and accents: "sao" finds "São Paulo".
+    property string query: ""
+    onTickingChanged: { query = ""; search.text = "" }
+    function fold(t) {
+        var s = String(t || "").toLowerCase()
+        try { s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "") } catch (e) {}
+        return s
+    }
+    // matches: every word of the query is somewhere in the texts.
+    function matches(texts) {
+        var words = fold(query).split(/\s+/).filter(function (w) { return w !== "" })
+        if (!words.length) return true
+        var hay = fold(texts.join(" "))
+        return words.every(function (w) { return hay.indexOf(w) >= 0 })
+    }
+    // "All spaces" is not a company: it goes while a search is typed.
+    readonly property var shownEntries: s.entries.filter(function (e) {
+        return query.trim() === "" || (e.id !== 0 && matches([e.name]))
+    })
+    readonly property var shownSpaces: s.spaces.filter(function (sp) { return matches([sp.name, sp.detail]) })
+
+    // ---- the keyboard ----------------------------------------------------
+    // The row Enter takes, moved with the arrows while typing in the search
+    // (the owner's ask: type part of a name, ↓ to the one meant, Enter, and
+    // the sidebar shows that company's agents). A search puts it on the
+    // first match; with nothing typed it is on no row until an arrow is
+    // pressed, so Enter on an empty box does nothing by surprise. Like the
+    // search, it is this window's view and never sent.
+    property int cursor: -1
+    readonly property int shownCount: ticking ? shownSpaces.length : shownEntries.length
+    onQueryChanged: cursor = query.trim() !== "" && shownCount > 0 ? 0 : -1
+    // The list behind it changes as the server answers (a tick, a rename):
+    // the cursor stays on a row that exists.
+    onShownCountChanged: if (cursor >= shownCount) cursor = shownCount - 1
+    onCursorChanged: if (cursor >= 0) (ticking ? spaceList : list).positionViewAtIndex(cursor, ListView.Contain)
+    function move(by) {
+        if (shownCount === 0) return
+        cursor = cursor < 0 ? (by > 0 ? 0 : shownCount - 1)
+                            : Math.max(0, Math.min(shownCount - 1, cursor + by))
+    }
+
+    ToolField {
+        id: search
+        width: parent.width
+        hintFocused: true
+        hint: screen.ticking ? "search the spaces: a name, a folder · ↓↑ choose, Enter ticks"
+                             : "search the companies · ↓↑ choose, Enter shows it"
+        onEdited: screen.query = text
+        onAccepted: {
+            // Enter takes the row the cursor is on — or the only match —
+            // and shows that company, or ticks that space.
+            var i = screen.cursor >= 0 ? screen.cursor : (screen.shownCount === 1 ? 0 : -1)
+            if (i < 0 || i >= screen.shownCount) return
+            if (!screen.ticking)
+                Bridge.call("companies", { do: "choose", id: screen.shownEntries[i].id })
+            else
+                Bridge.call("companies", { do: "tick", id: screen.s.choosing, space: screen.shownSpaces[i].id })
+        }
+        takesArrows: true
+        onArrow: (by) => screen.move(by)
+        Keys.onEscapePressed: (event) => {
+            if (text !== "") { text = ""; screen.query = ""; event.accepted = true }
+            else event.accepted = false
+        }
+        Text {
+            visible: screen.query.trim() !== ""
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            text: screen.ticking ? screen.plural(screen.shownSpaces.length, "space", "spaces")
+                                 : screen.plural(screen.shownEntries.length, "company", "companies")
+            color: theme.overlay0
+            font.pixelSize: 11
+        }
+    }
+    Component.onCompleted: search.focusIt()
+
     // ---- the companies --------------------------------------------------
     ListView {
         id: list
         visible: !screen.ticking
+        y: search.height + 10
         width: parent.width
-        height: parent.height - addBox.height - 12
+        height: parent.height - y - addBox.height - 12
         clip: true
         spacing: 6
-        model: screen.s.entries
+        model: screen.shownEntries
         boundsBehavior: Flickable.StopAtBounds
         delegate: Rectangle {
             id: card
@@ -43,11 +125,16 @@ ToolFrame {
             readonly property var e: modelData
             readonly property bool all: e.id === 0
             readonly property bool chosen: e.id === screen.s.active
+            required property int index
+            readonly property bool atCursor: index === screen.cursor
             width: list.width
             height: 56
             radius: 8
-            color: cardArea.containsMouse ? theme.surface0 : theme.mantle
-            border.color: chosen ? theme.accent : "transparent"
+            color: atCursor || cardArea.containsMouse ? theme.surface0 : theme.mantle
+            // The cursor's row is outlined in full, the one shown faintly,
+            // so the two read apart when they are different rows.
+            border.width: atCursor ? 2 : 1
+            border.color: atCursor ? theme.accent : chosen ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45) : "transparent"
             MouseArea {
                 id: cardArea
                 anchors.fill: parent
@@ -132,6 +219,16 @@ ToolFrame {
         }
     }
 
+    Text {
+        visible: screen.query.trim() !== "" && (screen.ticking ? screen.shownSpaces.length === 0 : screen.shownEntries.length === 0)
+        y: search.height + 30
+        width: parent.width
+        horizontalAlignment: Text.AlignHCenter
+        text: screen.ticking ? "No space matches the search." : "No company matches the search."
+        color: theme.subtext
+        font.pixelSize: 13
+    }
+
     // A company to make: its name; its spaces are offered to tick next.
     Rectangle {
         id: addBox
@@ -179,20 +276,25 @@ ToolFrame {
     ListView {
         id: spaceList
         visible: screen.ticking
+        y: search.height + 10
         width: parent.width
-        height: parent.height - doneBar.height - 12
+        height: parent.height - y - doneBar.height - 12
         clip: true
         spacing: 4
-        model: screen.s.spaces
+        model: screen.shownSpaces
         boundsBehavior: Flickable.StopAtBounds
         delegate: Rectangle {
             id: row
             required property var modelData
             readonly property var sp: modelData
+            required property int index
+            readonly property bool atCursor: index === screen.cursor
             width: spaceList.width
             height: 44
             radius: 6
-            color: rowArea.containsMouse ? theme.surface0 : theme.mantle
+            color: atCursor || rowArea.containsMouse ? theme.surface0 : theme.mantle
+            border.width: atCursor ? 2 : 0
+            border.color: theme.accent
             MouseArea {
                 id: rowArea
                 anchors.fill: parent
