@@ -220,8 +220,8 @@ state changes to stderr, each with the rule that decided it:
 
 `tend serve` runs a session's server in the foreground, which is for watching
 it rather than for using it. `make dist` cross-compiles the release binaries
-for Linux and macOS; `make deb` packages tend and tend-desktop (which carries tend)
-as .deb files, and `make appimage` makes tend-desktop an AppImage (see
+for Linux and macOS; `make deb` packages tend and tend-desktop (which
+carries tend) as .deb files, and `make appimage` makes tend-desktop an AppImage (see
 [docs/DESKTOP.md](docs/DESKTOP.md#packages)).
 
 Requires Go 1.27+.
