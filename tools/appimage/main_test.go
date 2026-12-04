@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -55,13 +56,20 @@ func fakeQt(t *testing.T, withWebEngine bool) func(string) (string, error) {
 		"qml/QtQml/qmldir", "qml/QtQml/Models/qmldir", "qml/QtQml/WorkerScript/qmldir",
 		"qml/QtQuick/qmldir", "qml/QtQuick/Window/qmldir",
 		"qml/QtWebChannel/qmldir", "qml/QtPositioning/qmldir",
+		"qml/QtQuick/Dialogs/qmldir", "qml/QtQuick/Dialogs/libqtquickdialogsplugin.so",
+		"qml/QtQuick/Dialogs/quickimpl/qmldir", "qml/Qt/labs/folderlistmodel/qmldir",
+		"qml/QtQuick/Controls/qmldir", "qml/QtQuick/Controls/impl/qmldir",
+		"qml/QtQuick/Controls/Basic/qmldir", "qml/QtQuick/Controls/Basic/impl/qmldir",
+		"qml/QtQuick/Controls/Fusion/qmldir", "qml/QtQuick/Controls/Fusion/impl/qmldir",
+		"qml/QtQuick/Templates/qmldir", "qml/QtQuick/Layouts/qmldir",
 	}
 	if withWebEngine {
 		files = append(files,
 			"libexec/QtWebEngineProcess",
 			"resources/qtwebengine_resources.pak", "resources/icudtl.dat", "resources/locales/en-US.pak",
 			"translations/qtwebengine_locales/en-US.pak",
-			"qml/QtWebEngine/qmldir", "qml/QtWebEngine/libqtwebenginequickplugin.so")
+			"qml/QtWebEngine/qmldir", "qml/QtWebEngine/libqtwebenginequickplugin.so",
+			"qml/QtWebEngine/ControlsDelegates/qmldir")
 	}
 	for _, f := range files {
 		p := filepath.Join(root, f)
@@ -279,5 +287,45 @@ func TestALibraryTheBuilderLacksStopsTheBuild(t *testing.T) {
 	_, err = closure([]string{prog}, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "libtendgone.so") {
 		t.Fatalf("a library the builder lacks was skipped: %v", err)
+	}
+}
+
+// TestTheAppImageCarriesTheDialogsTheWindowAndItsPagesOpen: the QML modules
+// loaded only when a dialog opens — found with QML_IMPORT_TRACE=1 on the
+// AppDir, opening the folder prompt's chooser and a page's alert() — are in
+// the AppDir. They are nested in modules copied without their nested ones
+// (QtQuick, QtWebEngine), so each is listed. If it regresses, the window
+// starts and looks whole, and then "Choose…" on a folder prompt opens
+// nothing, and a page's alert, confirm, file picker or sign-in dialog never
+// shows, its page waiting for an answer: only in the AppImage, never where
+// the system's Qt has every module.
+func TestTheAppImageCarriesTheDialogsTheWindowAndItsPagesOpen(t *testing.T) {
+	qt, err := qtPaths(fakeQt(t, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := t.TempDir()
+	binary := filepath.Join(src, "tend-desktop")
+	if err := os.WriteFile(binary, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	appDir := filepath.Join(t.TempDir(), "AppDir")
+	elves, err := assemble(appDir, binary, binary, qt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, module := range []string{
+		"QtQuick/Dialogs", "QtQuick/Dialogs/quickimpl", "Qt/labs/folderlistmodel",
+		"QtQuick/Controls", "QtQuick/Controls/impl", "QtQuick/Controls/Basic", "QtQuick/Controls/Basic/impl",
+		"QtQuick/Controls/Fusion", "QtQuick/Controls/Fusion/impl", "QtQuick/Templates", "QtQuick/Layouts",
+		"QtWebEngine/ControlsDelegates",
+	} {
+		if _, err := os.Stat(filepath.Join(appDir, "usr/qml", module, "qmldir")); err != nil {
+			t.Errorf("the AppDir has no QML module %s: %v", module, err)
+		}
+	}
+	plugin := filepath.Join(appDir, "usr/qml/QtQuick/Dialogs/libqtquickdialogsplugin.so")
+	if !slices.Contains(elves, plugin) {
+		t.Errorf("the dialogs' plugin is not walked for its libraries: %v", elves)
 	}
 }
