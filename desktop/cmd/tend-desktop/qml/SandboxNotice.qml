@@ -56,6 +56,14 @@ Rectangle {
         }
         Text {
             width: parent.width
+            visible: !!notice.sandbox.update
+            text: "The AppImage was updated since: the browser's copy is updated the same way."
+            color: theme.subtext
+            font.pixelSize: 14
+            wrapMode: Text.WordWrap
+        }
+        Text {
+            width: parent.width
             visible: notice.sandbox.error !== undefined && notice.sandbox.error !== ""
             text: notice.sandbox.error || ""
             color: theme.red
@@ -66,10 +74,12 @@ Rectangle {
             spacing: 10
             NoticeButton {
                 objectName: "sandboxAllow"
-                label: notice.sandbox.busy ? "Waiting for the password…" : "Allow the browser"
+                label: notice.sandbox.busy ? "Waiting for the password…" : (notice.sandbox.update ? "Update the browser's copy" : "Allow the browser")
                 primary: true
                 enabled: !notice.sandbox.busy
-                onClicked: Bridge.call("sandbox.allow", {})
+                // The address goes along: the AppImage's window becomes
+                // its copy in /opt once allowed, and the copy opens it.
+                onClicked: Bridge.call("sandbox.allow", { text: notice.url })
             }
             NoticeButton {
                 label: "Cancel"

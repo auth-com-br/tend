@@ -100,6 +100,13 @@ func main() {
 	flag.Visit(func(f *flag.Flag) { placeSaid = placeSaid || f.Name == "s" })
 	debug = os.Getenv("TEND_DESKTOP_DEBUG") != ""
 	core.Version = version
+	// On a system that restricts namespaces, the AppImage's window becomes
+	// its copy in /opt, the one the browser's profile names, before it
+	// does anything else (core/sandbox.go). It returns only when the
+	// window stays where it is; a failed exec is said in the browser tab.
+	if err := core.RunFromSandboxCopy(os.Args); err != nil {
+		logf("running the browser's copy: %v", err)
+	}
 
 	tendPath, tendNote, err := core.FindTendNoted(*tendBin)
 	if err != nil {
@@ -291,6 +298,9 @@ func main() {
 		// Once per start, after the window is up to show it.
 		setStatus(tendNote)
 	}
+	if note := core.TakeServerNote(); note != "" {
+		setStatus(note)
+	}
 	if settingsErr != nil {
 		// Said, as the TUI says it: the window opened with what could be
 		// read, and the rest is the file's to fix.
@@ -477,7 +487,9 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 	case "server.restart":
 		return sess.RestartServer()
 	case "sandbox.allow":
-		if err := sess.AllowSandbox(); err != nil {
+		// text is the address the browser tab was opened at, for the copy
+		// in /opt the window becomes to open it.
+		if err := sess.AllowSandbox(a.Text); err != nil {
 			return err
 		}
 		setStatus("the browser is allowed")

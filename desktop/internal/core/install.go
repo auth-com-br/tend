@@ -57,10 +57,35 @@ func InAppImage(self string) bool {
 	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
+// optDir is where "Allow the browser" copies the AppImage on systems that
+// restrict namespaces (sandbox.go); a variable for the tests.
+var optDir = "/opt/tend-desktop"
+
+// InSandboxCopy is whether the window at self is the AppImage's copy in
+// optDir, which an AppImage window re-executes on a system that restricts
+// namespaces (sandbox.go). The copy is the AppImage's still: it runs with
+// the environment the AppImage's runtime set ($APPIMAGE, $APPDIR), the
+// mount alive for as long as the window runs, since the runtime waits on
+// the process the window became.
+func InSandboxCopy(self string) bool {
+	real, err := filepath.EvalSymlinks(self)
+	if err != nil {
+		return false
+	}
+	copied, err := filepath.EvalSymlinks(filepath.Join(optDir, "usr", "bin", "tend-desktop"))
+	if err != nil {
+		return false
+	}
+	return real == copied
+}
+
 // DetectInstall says how the window at self was installed. An AppImage is
-// checked first: a window inside its mount is in no dpkg list anyway.
+// checked first: a window inside its mount is in no dpkg list anyway. The
+// AppImage's copy in optDir, started by the AppImage ($APPIMAGE set), is
+// the AppImage too: updating means replacing that file, after which the
+// copy is offered again.
 func DetectInstall(self string) InstallKind {
-	if InAppImage(self) {
+	if InAppImage(self) || (InSandboxCopy(self) && os.Getenv("APPIMAGE") != "") {
 		return KindAppImage
 	}
 	f, err := os.Open(filepath.Join(dpkgInfo, "tend-desktop.list"))
@@ -192,8 +217,9 @@ func LinkUserTend(target, home string) (linked bool, err error) {
 // in the data directory, refreshed from the mount, and the user's
 // ~/.local/bin/tend linked to it. userTend is the user's own tend when it is
 // not that link, for the window to say once that the agents use it.
-func appImageTend() (path, userTend string, err error) {
-	mount := os.Getenv("APPDIR")
+//
+// mount is the AppImage's tree: its mount, or the copy in optDir.
+func appImageTend(mount string) (path, userTend string, err error) {
 	if mount == "" {
 		return "", "", errors.New("APPIMAGE is set but APPDIR is not: the AppImage's runtime did not say where it is mounted")
 	}

@@ -227,13 +227,13 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 		return nil, err
 	}
 	s.serverExited = started
-	if self, xerr := os.Executable(); place.Host == "" && xerr == nil && InAppImage(self) {
+	if self, xerr := os.Executable(); place.Host == "" && xerr == nil && (InAppImage(self) || InSandboxCopy(self)) {
 		if v, ok := ToolVersion(tendPath); ok {
 			s.bundled = &v
 		}
 	}
-	if self, xerr := os.Executable(); xerr == nil && SandboxBlocked(DetectInstall(self)) {
-		s.sandbox = &SandboxState{Blocked: true}
+	if self, xerr := os.Executable(); xerr == nil {
+		s.sandbox = sandboxOffer(self)
 	}
 	s.mu.Lock()
 	s.client = c
