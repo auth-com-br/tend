@@ -153,6 +153,26 @@ least as new as the one that built it: CI builds it on Ubuntu 22.04. Its
 size is an estimate until CI makes the file: about 250–300 MB packed (the
 AppDir is 478 MB unpacked with Qt 6.8.3), most of it Chromium.
 
+On Ubuntu 24.04 and newer the browser's sandbox is blocked: Chromium's
+sandbox needs unprivileged user namespaces, which Ubuntu grants only to
+programs an AppArmor profile names
+(`/proc/sys/kernel/apparmor_restrict_unprivileged_userns` = 1), and nothing
+names a program in an AppImage's mount. There, a browser tab shows why and
+"Allow the browser" (the palette offers it too); that runs `pkexec` once,
+which installs `/etc/apparmor.d/tend-desktop-webengine` and loads it with
+`apparmor_parser -r` (`core/sandbox.go`). The profile grants `userns` and
+nothing else to two programs in the mount: `usr/bin/tend-desktop`, which is
+Chromium's browser process and makes the zygote's namespace, and
+`usr/libexec/QtWebEngineProcess` — Ubuntu's own profiles for QtWebEngine
+programs (plasmashell, digikam) name the program, not only the helper. It
+matches the mount by `$TMPDIR/.mount_*`, not by the file's name, which the
+runtime puts in the mount's and which changes when the file is renamed. The
+sandbox stays on; turning it off was rejected, the tabs being signed in as
+the person. Until it is allowed no QtWebEngine object is made, so the window
+does not crash. To undo it: `sudo apparmor_parser -R
+/etc/apparmor.d/tend-desktop-webengine`, then remove the file. Checked with
+its files pointed elsewhere; not yet on a 24.04 system.
+
 CI (`.github/workflows/ci.yml`) runs `make check`, and in an Ubuntu 26.04
 container with Qt from apt, `make desktop-check` offscreen and `make deb`,
 keeping the packages as the run's artifact; and in an Ubuntu 22.04 container

@@ -44,6 +44,11 @@ type Session struct {
 	// this window is an AppImage's and the session is on this machine: a
 	// server older than it is one the window can offer to replace.
 	bundled *update.Version
+	// sandbox is the offer to allow the browser's sandbox, while Ubuntu
+	// blocks it (sandbox.go); nil where nothing blocks it. It is about
+	// this machine, where the window's browser runs, whichever machine
+	// the session is on.
+	sandbox *SandboxState
 	// drops is how many disconnections are expected, and so not reported as
 	// the session ending: one for each handoff this window asked for.
 	drops atomic.Int32
@@ -226,6 +231,9 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 		if v, ok := ToolVersion(tendPath); ok {
 			s.bundled = &v
 		}
+	}
+	if self, xerr := os.Executable(); xerr == nil && SandboxBlocked(DetectInstall(self)) {
+		s.sandbox = &SandboxState{Blocked: true}
 	}
 	s.mu.Lock()
 	s.client = c

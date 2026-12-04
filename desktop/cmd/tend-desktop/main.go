@@ -476,6 +476,12 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return nil
 	case "server.restart":
 		return sess.RestartServer()
+	case "sandbox.allow":
+		if err := sess.AllowSandbox(); err != nil {
+			return err
+		}
+		setStatus("the browser is allowed")
+		return nil
 	case "settings.reload":
 		if err := sess.ReloadSettings(); err != nil {
 			return err
