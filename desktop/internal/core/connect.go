@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/auth-com-br/tend/internal/client"
 	"github.com/auth-com-br/tend/internal/transport"
@@ -238,11 +239,27 @@ func detachedServerArgs(tendPath, name, log string, env []string) []string {
 		// name with a dot), and a refused systemd-run would put the
 		// server, and every pane, back under the window's profile. Such
 		// a name is left out: a program reads none of them by name.
-		if name, _, _ := strings.Cut(kv, "="); systemdEnvName(name) {
+		if name, value, _ := strings.Cut(kv, "="); systemdEnvName(name) && systemdEnvValue(value) {
 			args = append(args, "--setenv="+kv)
 		}
 	}
 	return append(args, "--", tendPath, "serve", "-s", name)
+}
+
+// systemdEnvValue is whether systemd accepts value as an environment
+// variable's, conservatively: valid UTF-8, no control character but a tab
+// or a newline (its env_value_is_valid), and not over 32 KiB, well under
+// the limit it puts on a whole assignment.
+func systemdEnvValue(value string) bool {
+	if len(value) > 32<<10 || !utf8.ValidString(value) {
+		return false
+	}
+	for _, r := range value {
+		if (r < 0x20 && r != '\t' && r != '\n') || r == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 // systemdEnvName is whether systemd accepts name as an environment

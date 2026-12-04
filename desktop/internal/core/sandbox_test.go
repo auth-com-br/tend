@@ -554,12 +554,15 @@ func TestARefusalIsReadFromTheExitStatusPkexecGives(t *testing.T) {
 
 // TestSystemdIsGivenOnlyNamesItAccepts: systemd refuses a whole command
 // line whose environment holds a name outside [A-Za-z0-9_] (an exported
-// bash function, BASH_FUNC_x%%, or a name with a dot); systemd-run then
-// fails, the server falls back to the window's child, and every pane gets
-// namespaces. Such names are left out of the systemd path instead.
+// bash function, BASH_FUNC_x%%, or a name with a dot), or a value that is
+// not UTF-8 or holds a control character; systemd-run then fails, the
+// server falls back to the window's child, and every pane gets
+// namespaces. Such variables are left out of the systemd path instead.
 func TestSystemdIsGivenOnlyNamesItAccepts(t *testing.T) {
 	args := detachedServerArgs("/t", "work", "/l", []string{
 		"HOME=/home/me", "BASH_FUNC_x%%=() {  echo hi\n}", "a.b=1", "a-b=2", "1A=3", "=4", "_OK9=5", "EMPTY=",
+		"LATIN1=caf\xe9", "BELL=a\x07b", "ESC=\x1b[0m", "DEL=a\x7fb", "TABS=a\tb\nc", "ACCENT=café",
+		"HUGE=" + strings.Repeat("x", 40000),
 	})
 	var set []string
 	for _, a := range args {
@@ -567,7 +570,7 @@ func TestSystemdIsGivenOnlyNamesItAccepts(t *testing.T) {
 			set = append(set, v)
 		}
 	}
-	want := []string{"HOME=/home/me", "_OK9=5", "EMPTY="}
+	want := []string{"HOME=/home/me", "_OK9=5", "EMPTY=", "TABS=a\tb\nc", "ACCENT=café"}
 	if strings.Join(set, "|") != strings.Join(want, "|") {
 		t.Fatalf("--setenv %q, want %q", set, want)
 	}
@@ -601,11 +604,14 @@ func TestTheCopyBecomesItselfAgainAfterAllowing(t *testing.T) {
 	}
 }
 
-// TestTheScriptUnpacksWhereNoOneElseCanReach: root's tar fills the new
-// directory before its contents are checked; were it traversable, another
-// process of the user's could reach what tar made there (a device node,
-// from a stream it substituted) before the check removes it. It is 0700
-// while tar runs and 0755 only once the tree has passed.
+// TestTheScriptUnpacksWhereNoOneElseCanReach: root's tar fills a directory
+// before its contents are checked; were it reachable, another process of
+// the user's could get at what tar made there (a device node, from a
+// stream it substituted) before the check removes it. Closing the
+// directory tar unpacks into is not enough: a stream with a "./" member
+// sets that directory's mode as tar finishes. So tar unpacks one level
+// down, inside a 0700 directory no member can name, which must stay 0700
+// before and after tar, a "./" member and a fifo in the stream.
 func TestTheScriptUnpacksWhereNoOneElseCanReach(t *testing.T) {
 	w := sandboxSeams(t, "1")
 	bin := t.TempDir()
@@ -614,21 +620,96 @@ func TestTheScriptUnpacksWhereNoOneElseCanReach(t *testing.T) {
 	if err != nil {
 		t.Skip("no tar")
 	}
+	// The stand-in says, before and after the real tar, the mode of the
+	// directory above the one tar unpacks into, then of that one.
 	mustWrite(t, filepath.Join(bin, "tar"), fmt.Sprintf(`#!/bin/sh
-prev=
-for a; do [ "$prev" = -C ] && stat -c %%a "$a" >> %s; prev=$a; done
-exec %s "$@"
+d=; prev=
+for a; do [ "$prev" = -C ] && d=$a; prev=$a; done
+echo "before $(stat -c %%a "$(dirname "$d")")" >> %[1]s
+%[2]s "$@"; st=$?
+echo "after $(stat -c %%a "$(dirname "$d")") $(stat -c %%a "$d")" >> %[1]s
+exit $st
 `, modes, realTar), 0o755)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	opt, _, err := runScript(t, treeOf(t, w.appDir), 0)
+
+	hostile := handTar(t,
+		&tar.Header{Name: "./", Typeflag: tar.TypeDir, Mode: 0o755},
+		&tar.Header{Name: "./pipe", Typeflag: tar.TypeFifo, Mode: 0o644})
+	opt, _, err := runScript(t, hostile, 0)
+	if err == nil {
+		t.Fatal("a stream with a fifo was installed")
+	}
+	b, _ := os.ReadFile(modes)
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != 2 || lines[0] != "before 700" || !strings.HasPrefix(lines[1], "after 700 ") {
+		t.Fatalf("the directory around tar's: %q; want 700 before and after", lines)
+	}
+	if left := besides(opt); len(left) != 0 {
+		t.Fatalf("left after a refused stream: %q", left)
+	}
+
+	os.Remove(modes)
+	opt, _, err = runScript(t, treeOf(t, w.appDir), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(modes); strings.TrimSpace(string(b)) != "700" {
-		t.Fatalf("the directory tar unpacked into was %q, want 700", b)
-	}
 	if info, _ := os.Stat(opt); info.Mode().Perm() != 0o755 {
 		t.Fatalf("the copy is %v, want 0755", info.Mode().Perm())
+	}
+	if left := besides(opt); len(left) != 1 {
+		t.Fatalf("beside the copy: %q", left)
+	}
+}
+
+// TestTheLockIsRootsAndNotWaitedOnForever: a lock file anyone can open is
+// one anyone can hold (flock works on a read-only descriptor), and a
+// script that waited on it forever would leave the window asking for the
+// password and then showing "Waiting" for good. The lock is 0600, an
+// existing one made so, and the script waits a while, then says why.
+func TestTheLockIsRootsAndNotWaitedOnForever(t *testing.T) {
+	w := sandboxSeams(t, "1")
+	old := sandboxLockWait
+	sandboxLockWait = 1
+	t.Cleanup(func() { sandboxLockWait = old })
+	tree := treeOf(t, w.appDir)
+	bin := t.TempDir()
+	mustWrite(t, filepath.Join(bin, "chown"), "#!/bin/sh\nexit 0\n", 0o755)
+	mustWrite(t, filepath.Join(bin, "apparmor_parser"), "#!/bin/sh\nexit 0\n", 0o755)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dir := t.TempDir()
+	opt, profile := filepath.Join(dir, "opt", "tend-desktop"), filepath.Join(dir, "etc", "p")
+	os.MkdirAll(filepath.Dir(opt), 0o755)
+	os.MkdirAll(filepath.Dir(profile), 0o755)
+
+	// One left readable by all, as an older script made it, and held.
+	lock, err := os.OpenFile(opt+".lock", os.O_CREATE|os.O_RDONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	os.Chmod(opt+".lock", 0o644)
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	began := time.Now()
+	err = runWith(bytes.NewReader(tree), "/bin/sh", "-c", sandboxScript(), "sh", opt, "v0.23.0", profile)
+	if err == nil || !strings.Contains(err.Error(), "another") {
+		t.Fatalf("with the lock held: %v; want a failure that says so", err)
+	}
+	if took := time.Since(began); took > 10*time.Second {
+		t.Fatalf("waited %v on a held lock", took)
+	}
+	if info, _ := os.Stat(opt + ".lock"); info.Mode().Perm() != 0o600 {
+		t.Fatalf("the lock is %v, want 0600", info.Mode().Perm())
+	}
+	syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+
+	os.Remove(opt + ".lock")
+	if err := runWith(bytes.NewReader(tree), "/bin/sh", "-c", sandboxScript(), "sh", opt, "v0.23.0", profile); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := os.Stat(opt + ".lock"); info.Mode().Perm() != 0o600 {
+		t.Fatalf("a new lock is %v, want 0600", info.Mode().Perm())
 	}
 }
 
