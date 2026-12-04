@@ -128,11 +128,21 @@ Rectangle {
             }
         }
 
+        // The plugin store is not a setting but is found here too.
+        ToolButton {
+            objectName: "pluginsButton"
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 10
+            label: "Plugins…"
+            onClicked: Bridge.call("store", { do: "open" })
+        }
         Text {
             x: 20
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 14
-            width: parent.width - 40
+            width: parent.width - 150
             text: "written to " + screen.s.path
             color: theme.overlay0
             font.pixelSize: 11

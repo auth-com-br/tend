@@ -629,6 +629,12 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 			return err
 		}
 		return sess.MCP(m)
+	case "store":
+		var v core.StoreAction
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return err
+		}
+		return sess.Store(v)
 	case "perm":
 		var p core.PermAction
 		if err := json.Unmarshal(raw, &p); err != nil {
