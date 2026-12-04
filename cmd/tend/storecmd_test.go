@@ -1,0 +1,126 @@
+//go:build unix
+
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/auth-com-br/tend/internal/update"
+)
+
+// TestThePluginsAreListedInstalledAndRemovedFromTheTerminal: `tend plugin
+// store` lists the release's plugins, install shows the WhatsApp warning and
+// refuses without -yes, -yes puts the binary in place and into the agent's
+// file, and remove undoes both. If it regresses, the terminal cannot add or
+// take out a plugin, or installs one whose cost the person never saw. The
+// child runs with every directory it could write to pointed at temp ones, so
+// the owner's own ~/.claude.json is never touched.
+func TestThePluginsAreListedInstalledAndRemovedFromTheTerminal(t *testing.T) {
+	binary := []byte("#!/bin/sh\nexit 0\n")
+	sum := sha256.Sum256(binary)
+	var base string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/latest.json"):
+			_ = json.NewEncoder(w).Encode(update.Manifest{
+				Version: "9.9.9",
+				Plugins: []update.Plugin{{ID: "whatsapp", Assets: map[string]update.Asset{
+					update.Platform(): {URL: base + "/files/tend-whatsapp", SHA256: hex.EncodeToString(sum[:])},
+				}}},
+			})
+		case strings.HasSuffix(r.URL.Path, "/files/tend-whatsapp"):
+			_, _ = w.Write(binary)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	base = srv.URL
+
+	bin := filepath.Join(t.TempDir(), "tend")
+	build := exec.Command("go", "build", "-ldflags", "-X main.version=v9.9.9", "-o", bin, ".")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("building: %v\n%s", err, out)
+	}
+
+	home := t.TempDir()
+	claude := filepath.Join(home, ".claude.json")
+	if err := os.WriteFile(claude, []byte(`{"mcpServers": {}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Join(home, "data")
+	run := func(args ...string) (string, error) {
+		cmd := exec.Command(bin, args...)
+		cmd.Env = append(os.Environ(),
+			"HOME="+home,
+			"XDG_CONFIG_HOME="+filepath.Join(home, "config"),
+			"XDG_DATA_HOME="+filepath.Join(home, "xdgdata"),
+			"XDG_STATE_HOME="+filepath.Join(home, "state"),
+			"XDG_RUNTIME_DIR="+filepath.Join(home, "run"),
+			"TEND_DATA_DIR="+data,
+			"TEND_RELEASE_BASE="+srv.URL+"/rel",
+			"CLAUDE_CONFIG_DIR=", "CODEX_HOME="+filepath.Join(home, ".codex"),
+			"CURSOR_CONFIG_DIR="+filepath.Join(home, ".cursor"),
+			"GEMINI_CLI_HOME="+home, "DSH_HOME="+filepath.Join(home, ".dsh"),
+		)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	claudeHas := func() bool {
+		b, _ := os.ReadFile(claude)
+		return strings.Contains(string(b), "whatsapp")
+	}
+
+	out, err := run("plugin", "store")
+	if err != nil || !strings.Contains(out, "whatsapp  WhatsApp  not installed") {
+		t.Fatalf("store list = %q, %v", out, err)
+	}
+
+	out, err = run("plugin", "store", "install", "whatsapp")
+	if err == nil || !strings.Contains(out, "re-run with -yes to accept") || !strings.Contains(out, update.KnownPlugins["whatsapp"].Warning) {
+		t.Fatalf("install without -yes = %q, %v; want the warning and a refusal", out, err)
+	}
+	if claudeHas() {
+		t.Fatal("a refused install registered the plugin")
+	}
+
+	out, err = run("plugin", "store", "install", "whatsapp", "-yes")
+	if err != nil || !strings.Contains(out, "installed WhatsApp") {
+		t.Fatalf("install -yes = %q, %v", out, err)
+	}
+	if !claudeHas() {
+		t.Errorf("claude's file does not list whatsapp after the install:\n%s", mustRead(claude))
+	}
+	if _, err := os.Stat(filepath.Join(data, "plugins", "whatsapp", "tend-whatsapp")); err != nil {
+		t.Errorf("the binary is not in place: %v", err)
+	}
+	if out, _ := run("plugin", "store"); !strings.Contains(out, fmt.Sprintf("whatsapp  WhatsApp  %s", "installed")) {
+		t.Errorf("store list after install = %q", out)
+	}
+
+	out, err = run("plugin", "store", "remove", "whatsapp")
+	if err != nil {
+		t.Fatalf("remove = %q, %v", out, err)
+	}
+	if claudeHas() {
+		t.Errorf("claude's file still lists whatsapp after the remove:\n%s", mustRead(claude))
+	}
+	if _, err := os.Stat(filepath.Join(data, "plugins", "whatsapp")); !os.IsNotExist(err) {
+		t.Errorf("the plugin's directory is still there: %v", err)
+	}
+}
+
+func mustRead(path string) string {
+	b, _ := os.ReadFile(path)
+	return string(b)
+}

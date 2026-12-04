@@ -31,7 +31,7 @@ var commands = []struct{ name, help string }{
 	{"layout", "save or rebuild a tab's arrangement"},
 	{"events", "follow a session's events"},
 	{"api", "call the automation socket directly"},
-	{"plugin", "install and run plugins"},
+	{"plugin", "install and run plugins, and tend's own store of them"},
 	{"worktree", "give an agent a checkout of its own"},
 	{"files", "the file explorer, for its panel"},
 	{"machine", "save other machines to keep an eye on"},
