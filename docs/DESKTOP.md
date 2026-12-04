@@ -169,7 +169,9 @@ matches the mount by `$TMPDIR/.mount_*`, not by the file's name, which the
 runtime puts in the mount's and which changes when the file is renamed. The
 sandbox stays on; turning it off was rejected, the tabs being signed in as
 the person. Until it is allowed no QtWebEngine object is made, so the window
-does not crash. To undo it: `sudo apparmor_parser -R
+does not crash. The profile reaches pkexec on stdin, never as a file of the
+user's; one the parser refuses is removed; and the installed file is
+compared with the one the mount needs, so a stale one is offered again. To undo it: `sudo apparmor_parser -R
 /etc/apparmor.d/tend-desktop-webengine`, then remove the file. Checked with
 its files pointed elsewhere; not yet on a 24.04 system.
 
