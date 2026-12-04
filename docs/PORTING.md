@@ -923,6 +923,10 @@ Publishing a release, which each one needs for the check to see it:
    from dist/, whose hashes are not the published files' once it has been
    rebuilt. The formula goes into the tap (`auth-com-br/homebrew-tend`,
    `Formula/tend.rb`); `gh release upload v0.4.0 dist/tend.nix`.
+   When the release carries the one-file .deb and the AppImage, set
+   `ONE_INSTALL_RELEASED = True` in `site/build.py` in the same commit that
+   moves `DESKTOP_RELEASE` to it, and regenerate the site: until then the
+   page keeps saying what the last release was.
 6. Put the notes in CHANGELOG.md under `## v0.4.0 — date`, the headings one
    level down and without the install and platforms boilerplate, moving
    what was under "Unreleased" into them.

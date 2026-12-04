@@ -199,7 +199,7 @@ are not yet verified.
 
 The window updates itself: at start and every 6 hours it reads the update
 channel's manifest (the palette's "Check for updates" asks at once), and a
-newer version shows in the status bar and as "Update" in the palette, with
+newer version shows in the status bar and as "Update tend" in the palette, with
 the release's notes. One click downloads the asset for how this window was
 installed (the AppImage is replaced in place; a .deb goes through `pkexec
 apt-get install`, one password), brings the installed plugins to the new

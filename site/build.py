@@ -138,6 +138,7 @@ LANGS = {
         "dl_h": "Download the window",
         "dl_note": "Built against Qt 6.10 on Ubuntu 26.04 and packaged for it: one file, with tend inside, installed with <code>sudo apt install ./tend-desktop_VER_amd64.deb</code>. Once installed, the window updates itself, tend and its plugins. For another Linux, build it from the source (make desktop). WhatsApp is a plugin, installed from the window's Plugins; it links your number as WhatsApp Web does, which is against WhatsApp's terms. No macOS or Windows window yet.",
         "dl_note_ai": " For any Linux, the AppImage carries Qt, the browser and tend, and updates itself too.",
+        "dl_note_old": "Built against Qt 6.10 on Ubuntu 26.04, and packaged for it; for another Linux, build it from the source (make desktop). The window's package needs tend's, of the same version: download both and <code>sudo apt install ./tend_0.22.0_amd64.deb ./tend-desktop_0.22.0_amd64.deb</code>. WhatsApp is its own package and links your number as WhatsApp Web does, which is against WhatsApp's terms. No macOS or Windows window yet.",
         "dl_all": "every file of the release",
         "install_h": "Install",
         "copy": "copy",
@@ -277,6 +278,7 @@ LANGS = {
         "dl_h": "Baixe a janela",
         "dl_note": "Compilado com o Qt 6.10 no Ubuntu 26.04 e empacotado para ele: um arquivo só, com o tend dentro, instalado com <code>sudo apt install ./tend-desktop_VER_amd64.deb</code>. Depois de instalada, a janela atualiza a si mesma, o tend e os plugins. Para outro Linux, compile a partir do código (make desktop). O WhatsApp é um plugin, instalado pelos Plugins da janela; ele conecta o seu número como o WhatsApp Web, o que vai contra os termos do WhatsApp. Ainda não há janela para macOS nem Windows.",
         "dl_note_ai": " Para qualquer Linux, o AppImage leva o Qt, o navegador e o tend, e também se atualiza sozinho.",
+        "dl_note_old": "Compilado com o Qt 6.10 no Ubuntu 26.04 e empacotado para ele; para outro Linux, compile a partir do código (make desktop). O pacote da janela precisa do pacote do tend na mesma versão: baixe os dois e rode <code>sudo apt install ./tend_0.22.0_amd64.deb ./tend-desktop_0.22.0_amd64.deb</code>. O WhatsApp é um pacote à parte e conecta o seu número como o WhatsApp Web, o que vai contra os termos do WhatsApp. Ainda não há janela para macOS nem Windows.",
         "dl_all": "todos os arquivos da versão",
         "install_h": "Instalar",
         "copy": "copiar",
@@ -416,6 +418,7 @@ LANGS = {
         "dl_h": "Descarga la ventana",
         "dl_note": "Compilado con Qt 6.10 en Ubuntu 26.04 y empaquetado para él: un solo archivo, con tend dentro, que se instala con <code>sudo apt install ./tend-desktop_VER_amd64.deb</code>. Una vez instalada, la ventana se actualiza a sí misma, a tend y a los plugins. Para otro Linux, compílalo desde el código (make desktop). WhatsApp es un plugin, que se instala desde los Plugins de la ventana; vincula tu número como WhatsApp Web, lo que va contra los términos de WhatsApp. Aún no hay ventana para macOS ni Windows.",
         "dl_note_ai": " Para cualquier Linux, el AppImage lleva Qt, el navegador y tend, y también se actualiza solo.",
+        "dl_note_old": "Compilado con Qt 6.10 en Ubuntu 26.04 y empaquetado para él; para otro Linux, compílalo desde el código (make desktop). El paquete de la ventana necesita el de tend de la misma versión: descarga los dos y ejecuta <code>sudo apt install ./tend_0.22.0_amd64.deb ./tend-desktop_0.22.0_amd64.deb</code>. WhatsApp es un paquete aparte y vincula tu número como WhatsApp Web, lo que va contra los términos de WhatsApp. Aún no hay ventana para macOS ni Windows.",
         "dl_all": "todos los archivos de la versión",
         "install_h": "Instalar",
         "copy": "copiar",
@@ -555,6 +558,7 @@ LANGS = {
         "dl_h": "ウィンドウをダウンロード",
         "dl_note": "Ubuntu 26.04 上の Qt 6.10 でビルドし、そのためにパッケージ化しています。tend を含む 1 つのファイルで、<code>sudo apt install ./tend-desktop_VER_amd64.deb</code> でインストールします。インストール後は、ウィンドウが自分自身と tend とプラグインを更新します。ほかの Linux ではソースからビルドしてください（make desktop）。WhatsApp はプラグインで、ウィンドウのプラグイン画面からインストールします。WhatsApp Web と同じ方法で番号を連携します（WhatsApp の規約に反します）。macOS と Windows のウィンドウはまだありません。",
         "dl_note_ai": "　どの Linux でも、AppImage には Qt、ブラウザ、tend が入っていて、自分で更新します。",
+        "dl_note_old": "Ubuntu 26.04 上の Qt 6.10 でビルドし、そのためにパッケージ化しています。ほかの Linux ではソースからビルドしてください（make desktop）。ウィンドウのパッケージには同じバージョンの tend のパッケージが必要です。両方をダウンロードして <code>sudo apt install ./tend_0.22.0_amd64.deb ./tend-desktop_0.22.0_amd64.deb</code> を実行してください。WhatsApp は別パッケージで、WhatsApp Web と同じ方法で番号を連携します（WhatsApp の規約に反します）。macOS と Windows のウィンドウはまだありません。",
         "dl_all": "リリースのすべてのファイル",
         "install_h": "インストール",
         "copy": "コピー",
@@ -694,6 +698,7 @@ LANGS = {
         "dl_h": "下载窗口版",
         "dl_note": "在 Ubuntu 26.04 上用 Qt 6.10 构建并为其打包：只有一个文件，tend 已包含在内，用 <code>sudo apt install ./tend-desktop_VER_amd64.deb</code> 安装。安装后，窗口会自行更新，并更新 tend 和插件。其他 Linux 请从源码构建（make desktop）。WhatsApp 是插件，在窗口的“插件”中安装；它以 WhatsApp Web 的方式关联你的号码，这违反 WhatsApp 的条款。暂无 macOS 和 Windows 窗口版。",
         "dl_note_ai": " 任何 Linux 都可以用 AppImage，它自带 Qt、浏览器和 tend，也会自行更新。",
+        "dl_note_old": "在 Ubuntu 26.04 上用 Qt 6.10 构建并为其打包；其他 Linux 请从源码构建（make desktop）。窗口的软件包需要同版本的 tend 软件包：下载两者后运行 <code>sudo apt install ./tend_0.22.0_amd64.deb ./tend-desktop_0.22.0_amd64.deb</code>。WhatsApp 是单独的软件包，以 WhatsApp Web 的方式关联你的号码，这违反 WhatsApp 的条款。暂无 macOS 和 Windows 窗口版。",
         "dl_all": "该版本的全部文件",
         "install_h": "安装",
         "copy": "复制",
@@ -753,6 +758,7 @@ NEWS = {
         "wa_li5": "A message becomes a task in one click",
         "wa_li6": "Reimport an old conversation, and ask the phone again for its photos (next release)",
         "wa_dl": "Install it from the window's Plugins",
+        "wa_dl_old": "Download tend-whatsapp · .deb",
         "wa_fine": "It links your number as a companion device, as WhatsApp Web does — which is against WhatsApp's terms, and tend says so before linking. What it keeps stays on your machine, and disconnecting erases it.",
         "host_t": "Install any plugin",
         "host_d": "A plugin is a folder with a manifest: actions, hooks on what happens in the session, panes of its own, link handlers. Install one from GitHub in a line, and turn it off as fast.",
@@ -800,6 +806,7 @@ NEWS = {
         "wa_li5": "Uma mensagem vira tarefa com um clique",
         "wa_li6": "Reimporte uma conversa antiga e peça de novo ao celular as fotos dela (próxima versão)",
         "wa_dl": "Instale pelos Plugins da janela",
+        "wa_dl_old": "Baixar tend-whatsapp · .deb",
         "wa_fine": "Ele conecta o seu número como um aparelho vinculado, como o WhatsApp Web — o que vai contra os termos do WhatsApp, e o tend avisa antes de conectar. O que ele guarda fica na sua máquina, e desconectar apaga tudo.",
         "host_t": "Instale qualquer plugin",
         "host_d": "Um plugin é uma pasta com um manifesto: ações, ganchos no que acontece na sessão, painéis próprios, tratadores de links. Instale um do GitHub com uma linha, e desligue tão rápido quanto.",
@@ -847,6 +854,7 @@ NEWS = {
         "wa_li5": "Un mensaje se vuelve tarea con un clic",
         "wa_li6": "Reimporta una conversación antigua y pide de nuevo al teléfono sus fotos (próxima versión)",
         "wa_dl": "Instálalo desde los Plugins de la ventana",
+        "wa_dl_old": "Descargar tend-whatsapp · .deb",
         "wa_fine": "Vincula tu número como dispositivo acompañante, como WhatsApp Web — lo que va contra los términos de WhatsApp, y tend lo avisa antes de vincular. Lo que guarda queda en tu máquina, y desconectar lo borra todo.",
         "host_t": "Instala cualquier plugin",
         "host_d": "Un plugin es una carpeta con un manifiesto: acciones, ganchos sobre lo que pasa en la sesión, paneles propios, manejadores de enlaces. Instala uno desde GitHub con una línea, y desactívalo igual de rápido.",
@@ -894,6 +902,7 @@ NEWS = {
         "wa_li5": "メッセージをワンクリックでタスクに",
         "wa_li6": "古い会話を再インポートし、写真を電話にもう一度要求（次のリリース）",
         "wa_dl": "ウィンドウのプラグイン画面からインストール",
+        "wa_dl_old": "tend-whatsapp · .deb をダウンロード",
         "wa_fine": "WhatsApp Webと同じくコンパニオンデバイスとして番号をリンクします。これはWhatsAppの規約に反しており、tendはリンク前にそう伝えます。保存したデータは手元のマシンに残り、切断するとすべて消去されます。",
         "host_t": "どんなプラグインも",
         "host_d": "プラグインはマニフェストを持つフォルダです。アクション、セッションの出来事へのフック、専用ペイン、リンクハンドラー。GitHubから一行でインストールし、同じくすぐに無効化できます。",
@@ -941,6 +950,7 @@ NEWS = {
         "wa_li5": "一键把消息变成任务",
         "wa_li6": "重新导入旧对话，并再次向手机请求其中的照片（下一版本）",
         "wa_dl": "在窗口的“插件”中安装",
+        "wa_dl_old": "下载 tend-whatsapp · .deb",
         "wa_fine": "它像 WhatsApp Web 一样把你的号码关联为配套设备 —— 这违反 WhatsApp 的条款，tend 会在关联前告知。保存的内容留在你的机器上，断开连接即全部删除。",
         "host_t": "安装任何插件",
         "host_d": "插件就是带有清单的文件夹：动作、对会话事件的钩子、自己的窗格、链接处理器。一行命令从 GitHub 安装，关闭也一样快。",
@@ -1194,18 +1204,26 @@ RELEASES = "https://github.com/auth-com-br/tend/releases/latest"
 # links name the release they were published with.
 DESKTOP_RELEASE = "v0.22.0"
 DESKTOP_DL = f"https://github.com/auth-com-br/tend/releases/download/{DESKTOP_RELEASE}/"
-# Whether DESKTOP_RELEASE carries the AppImage. It is built by CI and attached
-# by hand, and no release has carried one yet, so its button would be a 404:
-# it stays out of the page, and so does the sentence about it, until the
-# release that has the file sets this to True (with DESKTOP_RELEASE).
-APPIMAGE_RELEASED = False
-DESKTOP_FILES = (
-    ("tend-desktop_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "Ubuntu 26.04 (.deb)"),
-)
-if APPIMAGE_RELEASED:
-    DESKTOP_FILES += (
+# Whether DESKTOP_RELEASE is the one-install release: its tend-desktop .deb
+# carries tend, it has the AppImage and the window's Plugins screen, and
+# WhatsApp has no .deb of its own. The AppImage and the one-file .deb ship
+# together, so one flag covers both (the AppImage is built by CI and attached
+# by hand; before it exists its button would be a 404). Off, the page says
+# what v0.22.0 was: three .debs, WhatsApp's own. Set it True in the same
+# commit that moves DESKTOP_RELEASE to the release that has the files.
+ONE_INSTALL_RELEASED = False
+if ONE_INSTALL_RELEASED:
+    DESKTOP_FILES = (
+        ("tend-desktop_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "Ubuntu 26.04 (.deb)"),
         ("tend-desktop-" + DESKTOP_RELEASE[1:] + "-x86_64.AppImage", "Any Linux (AppImage)"),
     )
+else:
+    DESKTOP_FILES = (
+        ("tend-desktop_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "Ubuntu 26.04 · .deb"),
+        ("tend_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "tend · .deb"),
+        ("tend-whatsapp_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "tend-whatsapp · .deb"),
+    )
+WHATSAPP_DEB = "tend-whatsapp_" + DESKTOP_RELEASE[1:] + "_amd64.deb"
 
 # Keep the customer list shared across locales so a new company cannot appear
 # in one language and disappear when the visitor switches to another.
@@ -1363,9 +1381,20 @@ def page(code: str, t: dict) -> str:
     )
     # The version in the file name is the release's, so the note's install
     # line follows DESKTOP_RELEASE as the buttons do.
-    dl_note = t["dl_note"].replace("VER", DESKTOP_RELEASE[1:])
-    if APPIMAGE_RELEASED:
-        dl_note += t["dl_note_ai"]
+    if ONE_INSTALL_RELEASED:
+        dl_note = t["dl_note"].replace("VER", DESKTOP_RELEASE[1:]) + t["dl_note_ai"]
+    else:
+        dl_note = t["dl_note_old"]
+    if ONE_INSTALL_RELEASED:
+        wa_actions = (
+            f'<span class="plugin-how">{menu_icon("download")}{t["wa_dl"]}</span>\n'
+            '            <code>tend plugin store install whatsapp</code>'
+        )
+    else:
+        wa_actions = (
+            f'<a class="btn primary" href="{DESKTOP_DL}{WHATSAPP_DEB}">{menu_icon("download")}{t["wa_dl_old"]}</a>\n'
+            '            <code>make whatsapp-install</code>'
+        )
     desktop_links = "\n".join(
         f'        <a class="btn{" primary" if i == 0 else ""}" href="{DESKTOP_DL}{name}">{menu_icon("download")}{label}</a>'
         for i, (name, label) in enumerate(DESKTOP_FILES)
@@ -1590,8 +1619,7 @@ def page(code: str, t: dict) -> str:
 {wa_checks}
           </ul>
           <p class="plugin-actions">
-            <span class="plugin-how">{menu_icon("download")}{t["wa_dl"]}</span>
-            <code>tend plugin store install whatsapp</code>
+            {wa_actions}
           </p>
           <p class="plugin-fine">{t["wa_fine"]}</p>
         </div>

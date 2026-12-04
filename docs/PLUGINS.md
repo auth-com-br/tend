@@ -10,8 +10,8 @@ Status: **phase 0 done** (see below); phases 1–5 not started. Decided by the o
 - Official plugins live in **their own repositories** and are installed with
   `tend plugin install owner/repo`, as herdr's are. The `tend-whatsapp` .deb
   is gone: WhatsApp is installed from the window's Plugins screen (or
-  `tend plugin store install whatsapp`), see PORTING.md, "Different from herdr
-  on purpose".
+  `tend plugin store install whatsapp`); see PORTING.md, "Different from
+  herdr on purpose".
 
 ## Where this starts from
 
