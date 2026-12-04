@@ -41,8 +41,16 @@ var (
 // SandboxBlocked is whether a window installed as kind would find its
 // browser's sandbox refused: it is an AppImage (the .deb uses Ubuntu's own
 // QtWebEngine, which Ubuntu's profiles cover), the kernel restricts
-// namespaces, and the profile is not installed yet. AppArmor loads the
-// profiles in /etc/apparmor.d at boot, so a profile there is in force.
+// namespaces, and the profile for this mount is not installed. AppArmor
+// loads the profiles in /etc/apparmor.d at boot, so one there is in force.
+//
+// The installed file is compared with the one this mount needs, not only
+// found: a profile written for another mount — TMPDIR changed since, or an
+// extract-and-run directory, whose name changes with each release — exists
+// and matches nothing, and taking it for installed would start Chromium to
+// crash with no offer to fix it. A file that cannot be read (AppArmor's are
+// 0644, so it is unusual) is taken for installed: the window cannot tell,
+// and asking for root to rewrite it would be asking blind.
 func SandboxBlocked(kind InstallKind) bool {
 	if kind != KindAppImage {
 		return false
@@ -51,8 +59,20 @@ func SandboxBlocked(kind InstallKind) bool {
 	if err != nil || strings.TrimSpace(string(b)) != "1" {
 		return false
 	}
-	_, err = os.Stat(profilePath)
-	return errors.Is(err, os.ErrNotExist)
+	have, err := os.ReadFile(profilePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return true
+	}
+	if err != nil {
+		return false
+	}
+	mount, err := mountGlob(os.Getenv("APPDIR"))
+	if err != nil {
+		// No profile can name this mount: blocked, so the tab says why
+		// (AllowSandbox's error) instead of crashing.
+		return true
+	}
+	return string(have) != SandboxProfile(mount)
 }
 
 // SandboxProfile is the profile's text for an AppImage mounted at mount, an
@@ -122,11 +142,16 @@ func mountGlob(appDir string) (string, error) {
 	return parent + "/" + base, nil
 }
 
-// sandboxScript is what pkexec runs as root: copy the profile the window
-// wrote ($1) to its place ($2), readable by all as AppArmor's are, and load
-// it. It is a constant and the paths are its arguments, never part of its
-// text, so nothing in a path can become a command.
-const sandboxScript = `install -m 0644 -o root -g root -- "$1" "$2" && apparmor_parser -r "$2"`
+// sandboxScript is what pkexec runs as root: write the profile, read from
+// stdin, beside its place ($1) and rename it there, readable by all as
+// AppArmor's are, then load it. A profile the parser refuses is removed:
+// left, it would be taken for installed at the next start (SandboxBlocked)
+// and the browser would crash with nothing offered. It is a constant and
+// the path is its argument, never part of its text, so nothing in a path
+// can become a command; and the profile comes on stdin, not as a file of
+// the user's that root reads, which another process of theirs could swap
+// for a link while the password dialog is open.
+const sandboxScript = `umask 022; cat > "$1.new" && mv -f "$1.new" "$1" || { rm -f "$1.new"; exit 1; }; apparmor_parser -r "$1" || { rm -f "$1"; exit 1; }`
 
 // errSandboxRefused is AllowSandbox's error when the password was not
 // given; the status line says it, as the tab does.
@@ -176,23 +201,12 @@ func (s *Session) AllowSandbox() error {
 	return err
 }
 
-// installSandboxProfile writes the profile for this AppImage's mount to a
-// private temp directory and has pkexec copy it into place and load it.
+// installSandboxProfile has pkexec write the profile for this AppImage's
+// mount to its place and load it, the profile on its stdin.
 func installSandboxProfile() error {
 	mount, err := mountGlob(os.Getenv("APPDIR"))
 	if err != nil {
 		return err
 	}
-	// A directory of its own, 0700, so no other user can swap the file
-	// between this write and root's read of it.
-	dir, err := os.MkdirTemp("", "tend-sandbox-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(dir)
-	tmp := filepath.Join(dir, "tend-desktop-webengine")
-	if err := os.WriteFile(tmp, []byte(SandboxProfile(mount)), 0o644); err != nil {
-		return err
-	}
-	return runCommand("pkexec", "/bin/sh", "-c", sandboxScript, "sh", tmp, profilePath)
+	return runCommandInput([]byte(SandboxProfile(mount)), "pkexec", "/bin/sh", "-c", sandboxScript, "sh", profilePath)
 }

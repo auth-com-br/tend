@@ -16,7 +16,21 @@ func sandboxSeams(t *testing.T, restrict string) (profile string) {
 	t.Helper()
 	dir := t.TempDir()
 	oldRestrict, oldProfile := restrictFile, profilePath
-	t.Cleanup(func() { restrictFile, profilePath = oldRestrict, oldProfile })
+	oldRun, oldInput := runCommand, runCommandInput
+	t.Cleanup(func() {
+		restrictFile, profilePath = oldRestrict, oldProfile
+		runCommand, runCommandInput = oldRun, oldInput
+	})
+	// Nothing real runs from a test that touches the sandbox: a slip here
+	// once started the real pkexec, a password dialog on the desktop.
+	runCommand = func(name string, args ...string) error {
+		t.Errorf("a real command was about to run: %s %q", name, args)
+		return errors.New("not in a test")
+	}
+	runCommandInput = func(_ []byte, name string, args ...string) error {
+		t.Errorf("a real command was about to run: %s %q", name, args)
+		return errors.New("not in a test")
+	}
 	restrictFile = filepath.Join(dir, "apparmor_restrict_unprivileged_userns")
 	profilePath = filepath.Join(dir, "tend-desktop-webengine")
 	if restrict != "" {
@@ -27,20 +41,23 @@ func sandboxSeams(t *testing.T, restrict string) (profile string) {
 	return profilePath
 }
 
-// fakeRunner replaces runCommand for one test. run is what the fake does
-// when called; every call is recorded.
+// fakeRunner replaces runCommandInput, the seam pkexec goes through, for
+// one test. run is what the fake does when called; every call is recorded,
+// with what it was given on stdin.
 type fakeRunner struct {
-	calls [][]string
-	run   func(name string, args ...string) error
+	calls  [][]string
+	stdins []string
+	run    func(name string, args ...string) error
 }
 
 func useFakeRunner(t *testing.T, run func(name string, args ...string) error) *fakeRunner {
 	t.Helper()
 	f := &fakeRunner{run: run}
-	old := runCommand
-	t.Cleanup(func() { runCommand = old })
-	runCommand = func(name string, args ...string) error {
+	old := runCommandInput
+	t.Cleanup(func() { runCommandInput = old })
+	runCommandInput = func(stdin []byte, name string, args ...string) error {
 		f.calls = append(f.calls, append([]string{name}, args...))
+		f.stdins = append(f.stdins, string(stdin))
 		if f.run != nil {
 			return f.run(name, args...)
 		}
@@ -62,6 +79,7 @@ func (e exitStatus) ExitCode() int { return int(e) }
 // would be asking for root for nothing.
 func TestTheBrowserIsOfferedTheSandboxWhereUbuntuBlocksIt(t *testing.T) {
 	profile := sandboxSeams(t, "1")
+	t.Setenv("APPDIR", "/tmp/.mount_tend-dAb12Cd")
 	if !SandboxBlocked(KindAppImage) {
 		t.Fatal("an AppImage, restricted namespaces, no profile: not called blocked")
 	}
@@ -142,22 +160,13 @@ func TestTheMountIsNamedWhateverTheFileIsCalled(t *testing.T) {
 
 // TestAllowingTheBrowserAsksForThePasswordOnce: one pkexec, which writes
 // the profile to exactly its place and loads it; two would ask the password
-// twice, and a script built from paths would let a path run as root.
+// twice, a script built from paths would let a path run as root, and a file
+// of the user's handed to root could be swapped for a link to another while
+// the password dialog is open, so the profile goes on pkexec's stdin.
 func TestAllowingTheBrowserAsksForThePasswordOnce(t *testing.T) {
 	profile := sandboxSeams(t, "1")
 	t.Setenv("APPDIR", "/tmp/.mount_tend-dAb12Cd")
-	var written string
-	f := useFakeRunner(t, func(name string, args ...string) error {
-		// The file the script copies from, read while it exists.
-		if len(args) == 6 {
-			b, err := os.ReadFile(args[4])
-			if err != nil {
-				t.Errorf("the profile to copy is not there when pkexec runs: %v", err)
-			}
-			written = string(b)
-		}
-		return nil
-	})
+	f := useFakeRunner(t, nil)
 	s := &Session{sandbox: &SandboxState{Blocked: true}}
 	if err := s.AllowSandbox(); err != nil {
 		t.Fatal(err)
@@ -166,20 +175,82 @@ func TestAllowingTheBrowserAsksForThePasswordOnce(t *testing.T) {
 		t.Fatalf("ran %d commands, want one pkexec: %q", len(f.calls), f.calls)
 	}
 	c := f.calls[0]
-	if c[0] != "pkexec" || len(c) != 7 || c[1] != "/bin/sh" || c[2] != "-c" || c[3] != sandboxScript || c[4] != "sh" || c[6] != profile {
-		t.Fatalf("ran %q, want pkexec /bin/sh -c <script> sh <temp> %s", c, profile)
+	want := []string{"pkexec", "/bin/sh", "-c", sandboxScript, "sh", profile}
+	if strings.Join(c, "\x00") != strings.Join(want, "\x00") {
+		t.Fatalf("ran %q, want %q", c, want)
 	}
-	if strings.Contains(sandboxScript, profile) || !strings.Contains(sandboxScript, `apparmor_parser -r "$2"`) || !strings.Contains(sandboxScript, `"$1" "$2"`) {
-		t.Fatalf("the script must take its paths as arguments and load the profile:\n%s", sandboxScript)
+	if strings.Contains(sandboxScript, profile) || !strings.Contains(sandboxScript, `apparmor_parser -r "$1"`) {
+		t.Fatalf("the script must take the path as an argument and load the profile:\n%s", sandboxScript)
 	}
-	if written != SandboxProfile("/tmp/.mount_*") {
-		t.Fatalf("the profile given to pkexec:\n%s\nwant:\n%s", written, SandboxProfile("/tmp/.mount_*"))
-	}
-	if _, err := os.Stat(c[5]); !os.IsNotExist(err) {
-		t.Fatalf("the temp profile %s was left behind: %v", c[5], err)
+	if f.stdins[0] != SandboxProfile("/tmp/.mount_*") {
+		t.Fatalf("the profile given to pkexec on stdin:\n%s\nwant:\n%s", f.stdins[0], SandboxProfile("/tmp/.mount_*"))
 	}
 	if st := s.sandboxStateLocked(); st != nil {
 		t.Fatalf("still offered after the profile was loaded: %+v", st)
+	}
+}
+
+// TestAStaleProfileStillCountsAsBlocked: a profile written for another
+// mount (TMPDIR changed, or an extract-and-run directory, whose name
+// changes with each release) is a file that exists and matches nothing; if
+// its presence were enough, the window would start Chromium and crash with
+// no offer to fix it.
+func TestAStaleProfileStillCountsAsBlocked(t *testing.T) {
+	profile := sandboxSeams(t, "1")
+	t.Setenv("APPDIR", "/tmp/.mount_tend-dAb12Cd")
+	if err := os.WriteFile(profile, []byte(SandboxProfile("/var/tmp/.mount_*")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !SandboxBlocked(KindAppImage) {
+		t.Fatal("a profile for another mount was taken for this one's")
+	}
+	if err := os.WriteFile(profile, []byte(SandboxProfile("/tmp/.mount_*")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if SandboxBlocked(KindAppImage) {
+		t.Fatal("blocked with this mount's profile installed")
+	}
+}
+
+// TestTheScriptLeavesNoProfileTheParserRefused runs the script pkexec runs,
+// as this user on a temp path, with apparmor_parser stood in for: a profile
+// the parser refuses must not stay in /etc/apparmor.d, where it would be
+// taken for installed (and loaded at every boot); one it accepts must be
+// there whole, readable by all, with nothing left beside it.
+func TestTheScriptLeavesNoProfileTheParserRefused(t *testing.T) {
+	bin := t.TempDir()
+	parser := filepath.Join(bin, "apparmor_parser")
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dir := t.TempDir()
+	target := filepath.Join(dir, "tend-desktop-webengine")
+	text := SandboxProfile("/tmp/.mount_*")
+
+	if err := os.WriteFile(parser, []byte("#!/bin/sh\necho refused >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	err := runCommandInput([]byte(text), "/bin/sh", "-c", sandboxScript, "sh", target)
+	if err == nil || pkexecRefused(err) {
+		t.Fatalf("a refused profile: error %v, want a failure that is not a refused password", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) != 0 {
+		t.Fatalf("a profile the parser refused was left: %q", left)
+	}
+
+	if err := os.WriteFile(parser, []byte("#!/bin/sh\n[ \"$1\" = -r ] && [ -f \"$2\" ] || exit 2\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := runCommandInput([]byte(text), "/bin/sh", "-c", sandboxScript, "sh", target); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(target)
+	if err != nil || string(b) != text {
+		t.Fatalf("the installed profile: %q, %v", b, err)
+	}
+	if info, _ := os.Stat(target); info.Mode().Perm() != 0o644 {
+		t.Fatalf("the profile is %v, want 0644", info.Mode().Perm())
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) != 1 {
+		t.Fatalf("files left beside the profile: %q", left)
 	}
 }
 
