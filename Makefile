@@ -253,9 +253,11 @@ deb: build $(if $(NO_DESKTOP),,desktop)
 	$(GO) run ./tools/deb -version $(VERSION) -out dist -tend bin/tend \
 		$(if $(NO_DESKTOP),,-desktop desktop/bin/tend-desktop)
 
-## appimage: dist/tend-desktop-<v>-<arch>.AppImage, tend-desktop with its Qt
-## inside (tools/appimage). Needs appimagetool on PATH (or APPIMAGETOOL=...),
-## which is a download; without it the AppDir is built and left in
+## appimage: dist/tend-desktop-<v>-<arch>.AppImage, tend-desktop with its Qt,
+## QtWebEngine and tend inside (tools/appimage). Needs a Qt 6 with QtWebEngine
+## whose qtpaths6 is on PATH (CI's appimage job: Qt's own binaries on Ubuntu
+## 22.04), and appimagetool on PATH (or APPIMAGETOOL=...), which is a
+## download; without it the AppDir is built and left in
 ## dist/tend-desktop.AppDir, which runs as it is.
 # Linked again with an rpath, not run under LD_LIBRARY_PATH: every program
 # the window starts — the tend server, and the shells and agents it starts —
@@ -265,12 +267,12 @@ deb: build $(if $(NO_DESKTOP),,desktop)
 # DT_RPATH, which unlike DT_RUNPATH also serves the bundled libraries' own
 # dependencies and the plugins Qt opens.
 APPIMAGETOOL ?= appimagetool
-appimage: toolchain
+appimage: toolchain build
 	cd desktop && $(GO) generate ./internal/qtterm
 	cd desktop && $(GO) build -ldflags "$(LDFLAGS) -extldflags '-Wl,-rpath,\$$ORIGIN/../lib -Wl,--disable-new-dtags'" \
 		-o bin/tend-desktop-appimage ./cmd/tend-desktop
 	$(GO) run ./tools/appimage -version $(VERSION) -binary desktop/bin/tend-desktop-appimage \
-		-out dist -appimagetool "$(APPIMAGETOOL)"
+		-tend bin/tend -out dist -appimagetool "$(APPIMAGETOOL)"
 
 clean:
 	rm -rf bin dist desktop/bin whatsapp/bin

@@ -127,20 +127,35 @@ not with `tend update`, which says so.
 
 `make appimage` (`tools/appimage`) links tend-desktop again with an rpath to
 its own `lib/`, and assembles an AppDir with the Qt libraries, platform
-plugins and QML modules it loads, the launcher entry and the icon; then
-`appimagetool` — the AppImage project's packer, a download, set with
-`APPIMAGETOOL=/path` — makes the file. Without appimagetool the target
-stops after the AppDir, which runs as it is: `dist/tend-desktop.AppDir/AppRun`.
-On purpose, the AppImage does **not** contain tend (a server would run from
-a mount that is gone when the window closes; it uses the tend on PATH), does
-not set `LD_LIBRARY_PATH` (the shells and agents in the panes would inherit
-it), and does not contain QtWebEngine (the browser tab works only where the
-system has it). It leaves glibc, the C++ runtime and the graphics stack to
-the host, so it runs on systems at least as new as the one that built it.
+plugins and QML modules it loads, QtWebEngine whole (its QML modules with
+QtWebChannel and QtPositioning, the `QtWebEngineProcess` helper, its
+resources and locales, pointed at by a `qt.conf` beside the window and
+beside the helper), tend at `usr/bin/tend`, the launcher entry and the icon;
+then `appimagetool` — the AppImage project's packer, a download, set with
+`APPIMAGETOOL=/path` — makes the file. It needs a Qt with QtWebEngine whose
+`qtpaths6` is on PATH (Qt's own binaries, from aqtinstall: apt's Qt is
+refused when it has no QtWebEngine), and stops naming any library the
+machine lacks. Without appimagetool the target stops after the AppDir, which
+runs as it is: `dist/tend-desktop.AppDir/AppRun`.
+
+The AppImage is one download: the window, the browser tab and the agents'
+`browser_*` tools work on a system without Qt, and tend comes with it. The
+server must not run from the AppImage's mount, which is gone when the window
+closes: the window copies its tend out to `<data>/bin/tend` on start and runs
+that one. On purpose, it does not set `LD_LIBRARY_PATH` (the shells and
+agents in the panes would inherit it): the window has a DT_RPATH to its
+`lib/`, and so does the helper (Qt ships it with a DT_RUNPATH, which serves
+only its own libraries; `tools/appimage` changes the tag). It leaves glibc,
+the C++ runtime and the graphics stack to the host, so it runs on systems at
+least as new as the one that built it: CI builds it on Ubuntu 22.04. It is
+about 250–300 MB packed, most of it Chromium.
 
 CI (`.github/workflows/ci.yml`) runs `make check`, and in an Ubuntu 26.04
 container with Qt from apt, `make desktop-check` offscreen and `make deb`,
-keeping the packages as the run's artifact.
+keeping the packages as the run's artifact; and in an Ubuntu 22.04 container
+with Qt 6.10 from aqtinstall, `make appimage`, starts the AppImage offscreen
+with Qt moved away, checks no library it loads is missing, and keeps it as
+the `appimage` artifact.
 
 ## How it is built
 
