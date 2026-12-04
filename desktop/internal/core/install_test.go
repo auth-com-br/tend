@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/auth-com-br/tend/internal/update"
@@ -213,5 +214,51 @@ func TestTheServerDoesNotInheritTheAppImagesRuntime(t *testing.T) {
 	want := []string{"HOME=/h", "LD_LIBRARY_PATH=/opt/lib", "PATH=/usr/bin"}
 	if got := serverEnv(in); !slices.Equal(got, want) {
 		t.Errorf("serverEnv = %v, want %v", got, want)
+	}
+}
+
+// TestTwoStartsCopyingTendAtOnceLeaveAWholeOne: every window start may copy
+// the AppImage's tend out, and two windows starting together each wrote the
+// same file beside it, truncating what the other had written, and renamed
+// it into place: a tend cut short, which every server after then failed to
+// run from. Each copy must go by a file of its own, and leave none behind.
+func TestTwoStartsCopyingTendAtOnceLeaveAWholeOne(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "mount", "tend")
+	body := []byte(strings.Repeat("a whole tend\n", 1<<18))
+	if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(src, body, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(dir, "data", "bin", "tend")
+	for round := 0; round < 5; round++ {
+		var wg sync.WaitGroup
+		errs := make(chan error, 8)
+		for i := 0; i < 8; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				errs <- copyExecutable(src, dst)
+			}()
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Fatalf("round %d: %v", round, err)
+			}
+		}
+		got, err := os.ReadFile(dst)
+		if err != nil || len(got) != len(body) {
+			t.Fatalf("round %d: tend holds %d bytes (%v), want %d", round, len(got), err, len(body))
+		}
+	}
+	if info, err := os.Stat(dst); err != nil || info.Mode().Perm() != 0o755 {
+		t.Errorf("tend: %v, %v; want mode 0755", info, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(dst), ".tend*")); len(left) > 0 {
+		t.Errorf("files left beside tend: %q", left)
 	}
 }
