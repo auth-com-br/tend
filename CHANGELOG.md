@@ -5,6 +5,8 @@ release's notes on GitHub and what "what's new" shows inside tend.
 
 ## Unreleased
 
+## v0.22.0 — 2026-12-03
+
 #### Changed
 - **A picked element is stacked or sent at once.** The note that opens on an element picked in the browser has Stack (Enter), which keeps it with the others and picks on, and Send to tend (Ctrl+Enter), which sends that one now — without opening the panel.
 - **The picker's panel closes.** It has a × and closes with Esc or a click anywhere outside it, instead of staying over the page; the floating button opens it again with all it held.
