@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -179,10 +180,13 @@ func copyArgs(path string, args []string) []string {
 // the user's for root to read by path, which another process of the user
 // could swap for a link while the password dialog is open (the first
 // version's temp file). What the stream may hold is checked before it is
-// used: tar unpacks into a fresh directory beside the copy, 0700 while it
-// is unchecked (no one else can reach what tar makes there, a device node
-// from a stream another process of the user's substituted through
-// /proc/<pid>/fd), owned by no one it names (--no-same-owner) and with the
+// used: tar unpacks one level down in a fresh directory beside the copy,
+// $N/t inside $N, and $N is 0700 throughout, so no one else can reach what
+// tar makes there (a device node, from a stream another process of the
+// user's substituted through /proc/<pid>/fd) before the check removes it.
+// One level down because a "./" member sets the mode of the directory tar
+// unpacks into as tar finishes, and no member can name the one above it
+// (GNU tar refuses ".."). The tree is owned by no one it names (--no-same-owner) and with the
 // umask's permissions; GNU tar has no switch to refuse special files, so
 // they are refused after it, in that closed directory: anything
 // that is not a file, a directory or a link is refused (a device node, a
@@ -195,7 +199,11 @@ func copyArgs(path string, args []string) []string {
 // copy, so a running copy keeps its files and a failure leaves the old
 // one whole. The whole run holds a lock beside the copy (flock): a second
 // run's removal and unpacking of the new directory, between this one's
-// check and its rename, would put an unchecked tree in /opt.
+// check and its rename, would put an unchecked tree in /opt. The lock is
+// 0600 (an older one is made so), since flock works on a read-only
+// descriptor and anyone who could open it could hold it forever; and it is
+// waited on for sandboxLockWait seconds, then the script says why, rather
+// than leave the window waiting after the password.
 //
 // The profile is this script's own text, a quoted here-document: it is a
 // constant of the build, not anything read. It is written beside its place
@@ -210,22 +218,27 @@ func sandboxScript() string {
 umask 022
 O=$1 V=$2 P=$3
 N=$O.new
+T=$N/t
 mkdir -p -- "$(dirname -- "$O")" || exit 1
-exec 9>>"$O.lock" && flock 9 || exit 1
+umask 077
+exec 9>>"$O.lock" || exit 1
+umask 022
+chmod 0600 -- "$O.lock" || exit 1
+flock -w ` + strconv.Itoa(sandboxLockWait) + ` 9 || { echo "another installation of the browser's copy holds $O.lock; try again later" >&2; exit 1; }
 fail() { rm -rf -- "$N"; exit 1; }
-rm -rf -- "$N" && mkdir -m 0700 -- "$N" || fail
-tar -x --no-same-owner --no-same-permissions -C "$N" -f - || fail
-if [ -n "$(find "$N" ! -type f ! -type d ! -type l -print -quit)" ]; then
+rm -rf -- "$N" && mkdir -m 0700 -- "$N" && mkdir -m 0700 -- "$T" || fail
+tar -x --no-same-owner --no-same-permissions -C "$T" -f - || fail
+if [ -n "$(find "$T" ! -type f ! -type d ! -type l -print -quit)" ]; then
   echo "the copy holds something that is not a file, a directory or a link" >&2; fail
 fi
-R=$(readlink -f -- "$N") || fail
-find "$N" -type l -exec sh -c 'r=$1; shift; for l; do t=$(readlink -f -- "$l") || exit 1; case "$t" in "$r"/*) ;; *) echo "a link leaves the copy: $l" >&2; exit 1;; esac; done' sh "$R" {} + || fail
-chown -R -h 0:0 -- "$N" && chmod -R u-s,g-s,go-w -- "$N" && chmod 0755 -- "$N" || fail
-printf '%s\n' "$V" > "$N/VERSION" || fail
+R=$(readlink -f -- "$T") || fail
+find "$T" -type l -exec sh -c 'r=$1; shift; for l; do t=$(readlink -f -- "$l") || exit 1; case "$t" in "$r"/*) ;; *) echo "a link leaves the copy: $l" >&2; exit 1;; esac; done' sh "$R" {} + || fail
+chown -R -h 0:0 -- "$T" && chmod -R u-s,g-s,go-w -- "$T" && chmod 0755 -- "$T" || fail
+printf '%s\n' "$V" > "$T/VERSION" || fail
 rm -rf -- "$O.old"
 if [ -e "$O" ]; then mv -- "$O" "$O.old" || fail; fi
-mv -- "$N" "$O" || fail
-rm -rf -- "$O.old"
+mv -- "$T" "$O" || fail
+rm -rf -- "$O.old" "$N"
 cat > "$P.new" <<'TEND_PROFILE_END' || { rm -f -- "$P.new"; exit 1; }
 ` + SandboxProfile() + `TEND_PROFILE_END
 mv -f -- "$P.new" "$P" || { rm -f -- "$P.new"; exit 1; }
@@ -375,3 +388,7 @@ func installSandboxCopy() error {
 	r.Close()
 	return err
 }
+
+// sandboxLockWait is how many seconds the script waits for another run's
+// lock before it gives up and says so; a variable for the tests.
+var sandboxLockWait = 60
