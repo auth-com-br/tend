@@ -94,10 +94,15 @@ longer built or published.
 *Builder's call:* a `tend-whatsapp` `.deb` already installed depends on
 `tend (= 0.22.0)`, which the new package breaks, so apt would remove it. The
 new `tend-desktop` declares `Conflicts: tend-whatsapp` and `Replaces:
-tend-whatsapp`, and the Update (§3) installs the store's WhatsApp *before*
-the apt step when that package is installed, so the agents' `tend whatsapp
-serve` resolves to the store copy (§4's lookup order) the moment apt takes
-the old one away.
+tend-whatsapp`. *(Revised in the final review:)* the Update (§3) was to
+install the store's WhatsApp *before* the apt step when that package is
+installed, but no window that has the Update can have it — its own package
+replaced tend-whatsapp when it went in — so that step was dead and is
+gone. The one upgrade that removes tend-whatsapp is the manual one from
+v0.22.0: CHANGELOG says to install WhatsApp from the store after it (its
+link and chats, in the state directory, are kept), `tend whatsapp` says
+where to install it, and the window says once that WhatsApp is set up but
+not installed.
 
 **AppImage (`tools/appimage`).** The AppDir gains `usr/bin/tend`. On start,
 when `$APPIMAGE` is set, the window copies it to `<data>/bin/tend` (data =

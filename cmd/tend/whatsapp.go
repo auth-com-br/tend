@@ -16,8 +16,11 @@ import (
 // module (whatsapp/) and is found here when installed. Beside tend first, as
 // tend-desktop finds tend: the two installed together are one version.
 
-// errNoWhatsApp is tend-whatsapp not being installed.
-var errNoWhatsApp = errors.New("tend-whatsapp is not installed: build it from the repository with `make whatsapp-install` (see docs/TOOLS.md, WhatsApp)")
+// errNoWhatsApp is tend-whatsapp not being installed. It names the store,
+// where WhatsApp comes from since the tend-whatsapp package was retired:
+// an upgrade from v0.22.0 removes that package, and the agents' WhatsApp
+// server, still configured, lands here.
+var errNoWhatsApp = errors.New("WhatsApp is not installed: install it from the window's Plugins screen, or with `tend plugin store install whatsapp -yes` (its link and chats are kept)")
 
 // findWhatsApp is the tend-whatsapp to run: the one the store installed, else
 // beside this tend, else on PATH. The store's comes first because it is the

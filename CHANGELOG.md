@@ -16,6 +16,9 @@ release's notes on GitHub and what "what's new" shows inside tend.
 - **`tend update`, on a tend the window's .deb installed,** names the window's Update as the way.
 - A tab's window keeps running the old binary after an update until it is closed and opened again.
 
+#### Upgrading from v0.22.0
+- **WhatsApp is removed with the old package, and comes back from the store.** Installing this version's tend-desktop .deb removes the tend-whatsapp package, which it replaces. Install WhatsApp again from the window's Plugins screen, or with `tend plugin store install whatsapp -yes`. Its link and its chats are kept: they are in your state directory (`~/.local/state/tend/whatsapp`), which no package touches, so nothing needs linking again. Until then `tend whatsapp` and the agents' WhatsApp server say how to install it, and the window says once that WhatsApp is set up but not installed.
+
 ## v0.22.0 — 2026-12-03
 
 #### Changed
