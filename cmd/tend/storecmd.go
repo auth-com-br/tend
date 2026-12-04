@@ -177,7 +177,9 @@ func storeRemove(id string) error {
 	}
 	if err := addons.Remove(id, agents); err != nil {
 		if errors.Is(err, addons.ErrCorruptRecord) {
-			fmt.Printf("removed %s's files; the agents' entries were left, as the record that says which are tend's is unreadable\n", id)
+			// The error already says the files went and the agents' entries
+			// were left; it is printed once, by the caller.
+			return fmt.Errorf("removed %s's directory, but: %w", id, err)
 		}
 		return storeError(err)
 	}
