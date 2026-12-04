@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // sandboxWorld is one test's machine, as far as the sandbox sees it: the
@@ -352,6 +355,18 @@ func runScript(t *testing.T, tree []byte, parserExit int) (opt, profile string, 
 	return opt, profile, err
 }
 
+// besides is what is in the copy's directory, the script's lock left out.
+func besides(opt string) []string {
+	all, _ := filepath.Glob(filepath.Join(filepath.Dir(opt), "*"))
+	var out []string
+	for _, p := range all {
+		if p != opt+".lock" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // treeOf is sandboxTree's stream of the tree at root.
 func treeOf(t *testing.T, root string) []byte {
 	t.Helper()
@@ -389,7 +404,8 @@ func TestTheScriptInstallsTheCopyAndTheProfile(t *testing.T) {
 	if b, _ := os.ReadFile(profile); string(b) != SandboxProfile() {
 		t.Fatalf("the profile: %q", b)
 	}
-	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(opt), "*")); len(left) != 1 {
+	// The lock stays: it is the script's, beside the copy, for the next run.
+	if left := besides(opt); len(left) != 1 {
 		t.Fatalf("beside the copy: %q", left)
 	}
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(profile), "*")); len(left) != 1 {
@@ -448,7 +464,7 @@ func TestTheScriptRefusesATreeThatReachesOutsideIt(t *testing.T) {
 			t.Errorf("%s: installed", name)
 			continue
 		}
-		if left, _ := filepath.Glob(filepath.Join(filepath.Dir(opt), "*")); len(left) != 0 {
+		if left := besides(opt); len(left) != 0 {
 			t.Errorf("%s: left %q", name, left)
 		}
 		if _, err := os.Stat(profile); !os.IsNotExist(err) {
@@ -533,5 +549,130 @@ func TestARefusalIsReadFromTheExitStatusPkexecGives(t *testing.T) {
 	}
 	if err := runCommand("/bin/sh", "-c", "exit 0"); err != nil {
 		t.Errorf("a command that succeeded: %v", err)
+	}
+}
+
+// TestSystemdIsGivenOnlyNamesItAccepts: systemd refuses a whole command
+// line whose environment holds a name outside [A-Za-z0-9_] (an exported
+// bash function, BASH_FUNC_x%%, or a name with a dot); systemd-run then
+// fails, the server falls back to the window's child, and every pane gets
+// namespaces. Such names are left out of the systemd path instead.
+func TestSystemdIsGivenOnlyNamesItAccepts(t *testing.T) {
+	args := detachedServerArgs("/t", "work", "/l", []string{
+		"HOME=/home/me", "BASH_FUNC_x%%=() {  echo hi\n}", "a.b=1", "a-b=2", "1A=3", "=4", "_OK9=5", "EMPTY=",
+	})
+	var set []string
+	for _, a := range args {
+		if v, ok := strings.CutPrefix(a, "--setenv="); ok {
+			set = append(set, v)
+		}
+	}
+	want := []string{"HOME=/home/me", "_OK9=5", "EMPTY="}
+	if strings.Join(set, "|") != strings.Join(want, "|") {
+		t.Fatalf("--setenv %q, want %q", set, want)
+	}
+}
+
+// TestTheCopyBecomesItselfAgainAfterAllowing: AppArmor labels a process at
+// exec, so a copy that started while no profile named it stays unconfined
+// after the profile is loaded; clearing the offer there would let the tab
+// make a WebEngineView whose Chromium crashes. The copy re-executes itself.
+func TestTheCopyBecomesItselfAgainAfterAllowing(t *testing.T) {
+	w := sandboxSeams(t, "1")
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	farm := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(farm, "usr", "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(self, filepath.Join(farm, "usr", "bin", "tend-desktop")); err != nil {
+		t.Fatal(err)
+	}
+	optDir = farm
+	useFakeRunner(t, nil)
+	s := &Session{sandbox: &SandboxState{Blocked: true}}
+	if err := s.AllowSandbox("https://example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.executed) != 1 || w.executed[0][0] != filepath.Join(farm, "usr", "bin", "tend-desktop") {
+		t.Fatalf("the copy did not re-execute itself after allowing: %q", w.executed)
+	}
+}
+
+// TestTheScriptUnpacksWhereNoOneElseCanReach: root's tar fills the new
+// directory before its contents are checked; were it traversable, another
+// process of the user's could reach what tar made there (a device node,
+// from a stream it substituted) before the check removes it. It is 0700
+// while tar runs and 0755 only once the tree has passed.
+func TestTheScriptUnpacksWhereNoOneElseCanReach(t *testing.T) {
+	w := sandboxSeams(t, "1")
+	bin := t.TempDir()
+	modes := filepath.Join(t.TempDir(), "modes")
+	realTar, err := exec.LookPath("tar")
+	if err != nil {
+		t.Skip("no tar")
+	}
+	mustWrite(t, filepath.Join(bin, "tar"), fmt.Sprintf(`#!/bin/sh
+prev=
+for a; do [ "$prev" = -C ] && stat -c %%a "$a" >> %s; prev=$a; done
+exec %s "$@"
+`, modes, realTar), 0o755)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	opt, _, err := runScript(t, treeOf(t, w.appDir), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(modes); strings.TrimSpace(string(b)) != "700" {
+		t.Fatalf("the directory tar unpacked into was %q, want 700", b)
+	}
+	if info, _ := os.Stat(opt); info.Mode().Perm() != 0o755 {
+		t.Fatalf("the copy is %v, want 0755", info.Mode().Perm())
+	}
+}
+
+// TestTwoAllowsDoNotInterleave: a second run's rm -rf and re-extract of the
+// new directory, between the first run's check and its rename, would put an
+// unchecked tree in /opt. The script holds a lock beside the copy for its
+// whole run.
+func TestTwoAllowsDoNotInterleave(t *testing.T) {
+	w := sandboxSeams(t, "1")
+	tree := treeOf(t, w.appDir)
+	bin := t.TempDir()
+	mustWrite(t, filepath.Join(bin, "chown"), "#!/bin/sh\nexit 0\n", 0o755)
+	mustWrite(t, filepath.Join(bin, "apparmor_parser"), "#!/bin/sh\nexit 0\n", 0o755)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dir := t.TempDir()
+	opt, profile := filepath.Join(dir, "opt", "tend-desktop"), filepath.Join(dir, "etc", "p")
+	os.MkdirAll(filepath.Dir(opt), 0o755)
+	os.MkdirAll(filepath.Dir(profile), 0o755)
+
+	lock, err := os.OpenFile(opt+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		done <- runWith(bytes.NewReader(tree), "/bin/sh", "-c", sandboxScript(), "sh", opt, "v0.23.0", profile)
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("the script ran while another held the lock: %v", err)
+	case <-time.After(500 * time.Millisecond):
+	}
+	if _, err := os.Stat(opt + ".new"); !os.IsNotExist(err) {
+		t.Fatalf("the script touched the new directory while another held the lock: %v", err)
+	}
+	syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(opt, "VERSION")); err != nil {
+		t.Fatalf("after the lock was released: %v", err)
 	}
 }
