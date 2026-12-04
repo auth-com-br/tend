@@ -9,7 +9,9 @@ Status: **phase 0 done** (see below); phases 1–5 not started. Decided by the o
   tend-desktop from the plugin's directory.
 - Official plugins live in **their own repositories** and are installed with
   `tend plugin install owner/repo`, as herdr's are. The `tend-whatsapp` .deb
-  goes away.
+  is gone: WhatsApp is installed from the window's Plugins screen (or
+  `tend plugin store install whatsapp`), see PORTING.md, "Different from herdr
+  on purpose".
 
 ## Where this starts from
 
@@ -159,8 +161,7 @@ open_ref = "messenger"          # the panel that opens one of this plugin's refs
   `tend-plugin.toml` (`[[build]]` = `go build`, `[[commands]]`, `[[mcp]]`,
   `[service]`, `[[desktop.panels]]`).
 - Removed from tend: `cmd/tend/whatsapp.go`, the Makefile's `whatsapp*`
-  targets and its place in `make check`, the `tend-whatsapp` package in
-  `tools/deb`, CI, the site's download card, the `whatsapp_*` arguments of
+  targets and its place in `make check`, CI, the site's download card, the `whatsapp_*` arguments of
   `add_task`.
 - The linked device and its SQLite store move with a one-time copy from
   `$STATE/tend/whatsapp/` to the plugin's state directory, so the owner does

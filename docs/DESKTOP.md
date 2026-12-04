@@ -195,6 +195,32 @@ directories and the root script run as the user; the real AppArmor
 behaviour, the label's inheritance and `systemd-run --user` on a 24.04 system
 are not yet verified.
 
+### Updating, and the Plugins screen
+
+The window updates itself: at start and every 6 hours it reads the update
+channel's manifest (the palette's "Check for updates" asks at once), and a
+newer version shows in the status bar and as "Update" in the palette, with
+the release's notes. One click downloads the asset for how this window was
+installed (the AppImage is replaced in place; a .deb goes through `pkexec
+apt-get install`, one password), brings the installed plugins to the new
+release's, hands the server over to the new tend so the programs in the
+panes keep running, and restarts the window. A window built from a checkout
+says so and offers no button. `TEND_RELEASE_BASE` points the check (and the
+store's catalog) at a mirror laid out as GitHub lays out releases, described
+beside `addons.ReleaseBase` in `internal/addons/addons.go`.
+
+Two things to know: a tab's window (`tend-desktop -tab N`) keeps running the
+old binary until it is closed and opened again; and the window, like the
+TUI, reconnects after any loss of its server and starts one if none answers,
+so `tend kill -server` with a window open brings the session back (a new
+shell in each pane).
+
+The Plugins screen (palette "Plugins") is the store's face: a card per
+plugin of the release's catalog with Install, Update and Remove, and the
+warning WhatsApp carries, accepted before it installs. No password: a plugin
+lives in `<data>/plugins/<id>/`, and installing wires it into the MCP
+configuration of every agent tend knows. The terminal's is `tend plugin store`.
+
 CI (`.github/workflows/ci.yml`) runs `make check`, and in an Ubuntu 26.04
 container with Qt from apt, `make desktop-check` offscreen and `make deb`,
 keeping the packages as the run's artifact; and in an Ubuntu 22.04 container
@@ -227,7 +253,7 @@ desktop/                 its own Go module: cgo and Qt live only here
   draws the code to link the number as an image (`core/walink.go`). The
   terminal's `tend whatsapp link` draws it with blocks some sixty columns
   wide, which wrapped in the window's narrower panes and could not be read.
-  tend-whatsapp depends on it too.
+  the WhatsApp plugin (`tend-whatsapp`) depends on it too.
 - **moc** runs from `go generate` (`make desktop` does it) and writes
   `terminalitem.moc`, which is not committed: its output is tied to the Qt
   version that made it.

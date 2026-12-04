@@ -17,7 +17,7 @@
   <link rel="alternate" hreflang="zh-CN" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="zh" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="x-default" href="https://tend.auth.com.br/">
-  <link rel="stylesheet" href="../site.css?v=9943e21104">
+  <link rel="stylesheet" href="../site.css?v=b5de245e04">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
@@ -245,8 +245,8 @@
             <li>古い会話を再インポートし、写真を電話にもう一度要求（次のリリース）</li>
           </ul>
           <p class="plugin-actions">
-            <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.22.0/tend-whatsapp_0.22.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>tend-whatsapp · .deb をダウンロード</a>
-            <code>make whatsapp-install</code>
+            <span class="plugin-how"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>ウィンドウのプラグイン画面からインストール</span>
+            <code>tend plugin store install whatsapp</code>
           </p>
           <p class="plugin-fine">WhatsApp Webと同じくコンパニオンデバイスとして番号をリンクします。これはWhatsAppの規約に反しており、tendはリンク前にそう伝えます。保存したデータは手元のマシンに残り、切断するとすべて消去されます。</p>
         </div>
@@ -296,11 +296,9 @@
       </div>
       <h3 class="dl-h">ウィンドウをダウンロード</h3>
       <p class="dl-links">
-        <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.22.0/tend-desktop_0.22.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 · .deb</a>
-        <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.22.0/tend_0.22.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>tend · .deb</a>
-        <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.22.0/tend-whatsapp_0.22.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>tend-whatsapp · .deb</a>
+        <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.22.0/tend-desktop_0.22.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 (.deb)</a>
       </p>
-      <p class="note">Ubuntu 26.04 上の Qt 6.10 でビルドし、そのためにパッケージ化しています。ほかの Linux ではソースからビルドしてください（make desktop）。ウィンドウのパッケージには同じバージョンの tend のパッケージが必要です。両方をダウンロードして <code>sudo apt install ./tend_0.22.0_amd64.deb ./tend-desktop_0.22.0_amd64.deb</code> を実行してください。WhatsApp は別パッケージで、WhatsApp Web と同じ方法で番号を連携します（WhatsApp の規約に反します）。macOS と Windows のウィンドウはまだありません。 <a href="https://github.com/auth-com-br/tend/releases/tag/v0.22.0">リリースのすべてのファイル</a></p>
+      <p class="note">Ubuntu 26.04 上の Qt 6.10 でビルドし、そのためにパッケージ化しています。tend を含む 1 つのファイルで、<code>sudo apt install ./tend-desktop_0.22.0_amd64.deb</code> でインストールします。インストール後は、ウィンドウが自分自身と tend とプラグインを更新します。ほかの Linux ではソースからビルドしてください（make desktop）。WhatsApp はプラグインで、ウィンドウのプラグイン画面からインストールします。WhatsApp Web と同じ方法で番号を連携します（WhatsApp の規約に反します）。macOS と Windows のウィンドウはまだありません。 <a href="https://github.com/auth-com-br/tend/releases/tag/v0.22.0">リリースのすべてのファイル</a></p>
     </section>
 
     <section id="tools">

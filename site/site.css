@@ -656,6 +656,8 @@ main > section.usage { margin-top: 2rem; }
 }
 .plugin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
 .plugin-actions code { color: var(--muted); }
+.plugin-how { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+.plugin-how svg { width: 1.1em; height: 1.1em; }
 .plugin-fine { margin: 1.2rem 0 0 !important; color: var(--faint) !important; font-size: 0.85rem; }
 .plugin-shot {
   display: block;
