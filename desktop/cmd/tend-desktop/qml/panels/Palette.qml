@@ -42,6 +42,7 @@ Rectangle {
         add("action", "Servers: work on another machine", "servers.open")
         if (st.companiesOffered) add("action", "Companies: which spaces the sidebar shows", "companies.open")
         add("action", "WhatsApp", "whatsapp.open")
+        if (st.selfUpdate && st.selfUpdate.kind !== "none" && !st.selfUpdate.busy) add("action", "Update tend", "update.run")
         if (st.serverOlder) add("action", "Restart the server to finish updating", "server.restart")
         if (st.sandbox && st.sandbox.blocked && !st.sandbox.busy) add("action", st.sandbox.update ? "Update the browser's copy" : "Allow the browser", "sandbox.allow")
         add("action", "Reload settings", "settings.reload")

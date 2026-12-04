@@ -2,13 +2,10 @@ package core
 
 import (
 	"errors"
-	"fmt"
 	"time"
 
-	"github.com/auth-com-br/tend/internal/client"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/tools"
-	"github.com/auth-com-br/tend/internal/transport"
 	"github.com/auth-com-br/tend/internal/ui"
 	"github.com/auth-com-br/tend/internal/update"
 )
@@ -145,50 +142,11 @@ func (s *Session) RestartServer() error {
 	return s.restartServer(path)
 }
 
-// restartServer hands the server off to the tend at path and re-dials the
-// session's socket until the new server answers, as the TUI reconnects when
-// its server goes away: a window left on the closed connection could only
-// say that the session ended, and would keep offering the restart from the
-// old server's build.
+// restartServer hands the server off to the tend at path and carries on
+// with the new server once the window has reconnected to it (reconnect.go),
+// as the TUI reconnects when its server goes away: a window left on the
+// closed connection could only say that the session ended, and would keep
+// offering the restart from the old server's build.
 func (s *Session) restartServer(path string) error {
-	s.mu.Lock()
-	old := s.client
-	s.mu.Unlock()
-	// The old connection ends with the old server, and that is expected.
-	s.drops.Add(1)
-	if err := old.HandoffTo(path); err != nil {
-		s.drops.Add(-1)
-		return err
-	}
-	socket, err := transport.SocketPath(s.name)
-	if err != nil {
-		return err
-	}
-	var c *client.Client
-	deadline := time.Now().Add(reconnectWindow)
-	for delay := 50 * time.Millisecond; ; {
-		if c, err = client.Dial(socket, s); err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("the server was replaced but did not answer: %w", err)
-		}
-		time.Sleep(delay)
-		if delay < time.Second {
-			delay *= 2
-		}
-	}
-	_ = old.Close()
-	s.mu.Lock()
-	s.client = c
-	// What the old connection fed the panes' screens is not carried over;
-	// the new one is asked for each pane's screen again.
-	s.dropGraphicsLocked()
-	s.panes = map[uint64]*paneView{}
-	s.mu.Unlock()
-	if err := s.refresh(); err != nil {
-		return err
-	}
-	s.status("the server now runs the new build")
-	return nil
+	return s.handOff(path)
 }

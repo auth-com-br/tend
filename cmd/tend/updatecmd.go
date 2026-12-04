@@ -169,7 +169,7 @@ func runChannel(args []string) error {
 		// herdr's preview_channel_rejection: a package manager publishes
 		// releases, not previews.
 		if m, ok := update.ManagerOf(self); ok {
-			return fmt.Errorf("the preview channel is for tend installed on its own; %s installs update through `%s`", m.Name, m.Command)
+			return fmt.Errorf("the preview channel is for tend installed on its own; for %s installs, %s", m.Name, m.How())
 		}
 	}
 	if err := config.Set("update", "channel", config.Quote(string(channel))); err != nil {

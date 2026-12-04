@@ -306,8 +306,17 @@ func main() {
 		// read, and the rest is the file's to fix.
 		setStatus("settings: " + settingsErr.Error())
 	}
+	if note := sess.SandboxNote(); note != "" {
+		setStatus(note)
+	}
 	sess.StateChanged()
 	background(sess.LoadAgents)
+	// A window of its own for one tab is the main window's too: the main
+	// one looks for updates, and only it offers them. Nor does a window
+	// opened to be photographed (-shot).
+	if *pinTab == 0 && *shot == "" {
+		sess.WatchUpdates()
+	}
 
 	if *shot != "" {
 		go func() {
@@ -486,6 +495,13 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return nil
 	case "server.restart":
 		return sess.RestartServer()
+	case "update.check":
+		sess.CheckUpdate()
+		return nil
+	case "update.run":
+		// It returns only when the window was not restarted on the new
+		// version: the error says which step stopped it.
+		return sess.RunUpdate()
 	case "sandbox.allow":
 		// text is the address the browser tab was opened at, for the copy
 		// in /opt the window becomes to open it.

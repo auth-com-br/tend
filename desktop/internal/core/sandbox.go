@@ -316,6 +316,20 @@ func (s *Session) sandboxStateLocked() *SandboxState {
 	return &st
 }
 
+// SandboxNote is what the window says once at start when the browser's
+// copy in /opt is another version's: after the AppImage updated itself,
+// which does not refresh the copy (that takes the password again, a second
+// time in one update), until the person asks. "" when there is nothing to
+// say.
+func (s *Session) SandboxNote() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sandbox == nil || !s.sandbox.Blocked || !s.sandbox.Update {
+		return ""
+	}
+	return "the browser's copy in " + optDir + " is the previous version's: Update the browser's copy, in the palette, brings it up to date"
+}
+
 // AllowSandbox copies the AppImage to /opt and installs the browser's
 // profile, asking for the password once (pkexec), then, in the AppImage's
 // window, becomes the copy, opening url there in a browser tab when one

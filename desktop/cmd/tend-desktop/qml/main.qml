@@ -1823,6 +1823,38 @@ Window {
                 onClicked: Bridge.call("tab.sync", {})
             }
         }
+        // A newer release of the window (core/updater.go): "tend 0.23.0 is
+        // out — Update", a click installing it and restarting the window,
+        // the panes' programs kept. While it runs, the step; when it
+        // failed, which step and why. A build from a checkout is told how
+        // to update itself, with nothing to click.
+        Text {
+            id: updateLine
+            readonly property var u: st.selfUpdate || null
+            readonly property bool can: !!u && u.kind !== "none" && !u.busy
+            objectName: "updateLine"
+            visible: !!u
+            anchors.left: syncChip.visible ? syncChip.right : spentText.right
+            anchors.leftMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: !u ? "" : u.busy ? "updating tend to " + u.version + ": " + u.step + "…"
+                : u.error ? "tend " + u.version + ": " + u.step + " failed (" + u.error + ") — Update"
+                : u.kind === "none" ? "tend " + u.version + " is out — built from source: git pull and make"
+                : "tend " + u.version + " is out — Update"
+            color: u && u.error ? theme.red : (updateArea.containsMouse && can ? theme.accent : theme.green)
+            font.pixelSize: 12
+            elide: Text.ElideRight
+            width: Math.min(implicitWidth, statusBar.width / 2)
+            MouseArea {
+                id: updateArea
+                anchors.fill: parent
+                anchors.margins: -4
+                enabled: updateLine.can
+                hoverEnabled: true
+                cursorShape: updateLine.can ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: Bridge.call("update.run", {})
+            }
+        }
         Text {
             anchors.right: parent.right
             anchors.rightMargin: 10

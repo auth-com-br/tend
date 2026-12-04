@@ -148,3 +148,28 @@ func TestSomethingThatIsNotAManifestIsRefused(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// TestADownloadLargerThanTheBoundIsRefusedAsSuch: the window's AppImage is
+// a few hundred megabytes, which the bound must let through, and a download
+// past it must be refused saying so, not cut short and reported as a
+// checksum that does not match, which reads as tampering.
+func TestADownloadLargerThanTheBoundIsRefusedAsSuch(t *testing.T) {
+	if maxDownload < 512<<20 {
+		t.Errorf("the bound is %d bytes, under the window's AppImage", maxDownload)
+	}
+	old := maxDownload
+	maxDownload = 8
+	t.Cleanup(func() { maxDownload = old })
+	body := []byte("more than eight bytes")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(body) }))
+	defer srv.Close()
+	h := sha256.Sum256(body)
+	target := filepath.Join(t.TempDir(), "tend")
+	_, err := Download(Release{URL: srv.URL, SHA256: hex.EncodeToString(h[:])}, target)
+	if err == nil || errors.Is(err, ErrChecksum) || !strings.Contains(err.Error(), "larger than") {
+		t.Errorf("Download: %v; want it refused as too large", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(target), ".tend-update-*")); len(left) > 0 {
+		t.Errorf("left %q", left)
+	}
+}
