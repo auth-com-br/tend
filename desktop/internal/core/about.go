@@ -2,9 +2,13 @@ package core
 
 import (
 	"errors"
+	"fmt"
+	"time"
 
+	"github.com/auth-com-br/tend/internal/client"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/tools"
+	"github.com/auth-com-br/tend/internal/transport"
 	"github.com/auth-com-br/tend/internal/ui"
 	"github.com/auth-com-br/tend/internal/update"
 )
@@ -104,32 +108,87 @@ func (s *Session) CloseNotes() error {
 	return nil
 }
 
+// olderThan is whether a server's build is a release older than the tend
+// this window carries. A build that is not a release (a development
+// build's, or one that says nothing) is never called older, and with no
+// bundled tend there is nothing to be older than.
+func olderThan(build string, bundled *update.Version) bool {
+	if bundled == nil {
+		return false
+	}
+	v, ok := update.ParseVersion(build)
+	return ok && v.Less(*bundled)
+}
+
 // serverOlderLocked is whether the server runs an older release than the
 // tend this window installed (the AppImage's, copied out of its mount): the
 // state in which an update has put a newer tend on disk and the session is
-// still on the old one. A server whose build is not a release, a dev
-// build's, is never called older. The caller holds the lock.
+// still on the old one. The caller holds the lock.
 func (s *Session) serverOlderLocked() bool {
-	if s.bundled == nil || s.client == nil {
-		return false
-	}
-	v, ok := update.ParseVersion(s.client.Server().Build)
-	return ok && v.Less(*s.bundled)
+	return s.client != nil && olderThan(s.client.Server().Build, s.bundled)
 }
+
+// reconnectWindow is how long the window waits for a replaced server, as
+// the TUI's.
+const reconnectWindow = 30 * time.Second
 
 // RestartServer replaces the session's server with the tend this window
 // installed, keeping the programs in its panes (the handoff `tend handoff`
-// does). The connection drops once it has, and the window says so.
+// does), and carries on with the new server.
 func (s *Session) RestartServer() error {
 	s.mu.Lock()
-	c, path, older := s.client, s.tendPath, s.serverOlderLocked()
+	path, older := s.tendPath, s.serverOlderLocked()
 	s.mu.Unlock()
 	if !older {
 		return errors.New("the server is not older than this window's tend")
 	}
-	if err := c.HandoffTo(path); err != nil {
+	return s.restartServer(path)
+}
+
+// restartServer hands the server off to the tend at path and re-dials the
+// session's socket until the new server answers, as the TUI reconnects when
+// its server goes away: a window left on the closed connection could only
+// say that the session ended, and would keep offering the restart from the
+// old server's build.
+func (s *Session) restartServer(path string) error {
+	s.mu.Lock()
+	old := s.client
+	s.mu.Unlock()
+	// The old connection ends with the old server, and that is expected.
+	s.drops.Add(1)
+	if err := old.HandoffTo(path); err != nil {
+		s.drops.Add(-1)
 		return err
 	}
-	s.status("the server is on the new build; close the window and open it again")
+	socket, err := transport.SocketPath(s.name)
+	if err != nil {
+		return err
+	}
+	var c *client.Client
+	deadline := time.Now().Add(reconnectWindow)
+	for delay := 50 * time.Millisecond; ; {
+		if c, err = client.Dial(socket, s); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("the server was replaced but did not answer: %w", err)
+		}
+		time.Sleep(delay)
+		if delay < time.Second {
+			delay *= 2
+		}
+	}
+	_ = old.Close()
+	s.mu.Lock()
+	s.client = c
+	// What the old connection fed the panes' screens is not carried over;
+	// the new one is asked for each pane's screen again.
+	s.dropGraphicsLocked()
+	s.panes = map[uint64]*paneView{}
+	s.mu.Unlock()
+	if err := s.refresh(); err != nil {
+		return err
+	}
+	s.status("the server now runs the new build")
 	return nil
 }

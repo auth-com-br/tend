@@ -48,7 +48,7 @@ func FindTendNoted(given string) (path, note string, err error) {
 	if given != "" {
 		return given, "", nil
 	}
-	if os.Getenv("APPIMAGE") != "" {
+	if self, err := os.Executable(); err == nil && InAppImage(self) {
 		path, user, err := appImageTend()
 		if err != nil {
 			return "", "", err
@@ -176,6 +176,7 @@ func startServer(tendPath, name, socket string) (<-chan struct{}, error) {
 	}
 	defer log.Close()
 	cmd := exec.Command(tendPath, "serve", "-s", name)
+	cmd.Env = serverEnv(os.Environ())
 	cmd.Stdout, cmd.Stderr = log, log
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
@@ -187,4 +188,55 @@ func startServer(tendPath, name, socket string) (<-chan struct{}, error) {
 		close(exited)
 	}()
 	return exited, nil
+}
+
+// appRuntimeVars are what an AppImage's runtime exports to the window: where
+// it is mounted, the file it came from, how it was called and where it was
+// started. None is the server's business, and the server's environment is
+// every pane's.
+var appRuntimeVars = []string{"APPIMAGE", "APPDIR", "ARGV0", "OWD"}
+
+// appPathVars are search paths a runtime may have pointed into its mount.
+var appPathVars = []string{"LD_LIBRARY_PATH", "QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "XDG_DATA_DIRS", "PATH"}
+
+// serverEnv is the environment the server is started with: the window's,
+// less what an AppImage's runtime added. Left in, a tend-desktop started
+// from a pane would believe it is an AppImage and look for a mount that may
+// have gone, and panes would search libraries inside it.
+func serverEnv(environ []string) []string {
+	appDir := ""
+	for _, kv := range environ {
+		if v, ok := strings.CutPrefix(kv, "APPDIR="); ok {
+			appDir = v
+		}
+	}
+	out := make([]string, 0, len(environ))
+next:
+	for _, kv := range environ {
+		name, value, _ := strings.Cut(kv, "=")
+		for _, v := range appRuntimeVars {
+			if name == v {
+				continue next
+			}
+		}
+		if appDir != "" {
+			for _, v := range appPathVars {
+				if name != v {
+					continue
+				}
+				var keep []string
+				for _, e := range strings.Split(value, ":") {
+					if e != "" && e != appDir && !strings.HasPrefix(e, appDir+"/") {
+						keep = append(keep, e)
+					}
+				}
+				if len(keep) == 0 {
+					continue next
+				}
+				kv = name + "=" + strings.Join(keep, ":")
+			}
+		}
+		out = append(out, kv)
+	}
+	return out
 }

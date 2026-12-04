@@ -44,10 +44,13 @@ type Session struct {
 	// this window is an AppImage's and the session is on this machine: a
 	// server older than it is one the window can offer to replace.
 	bundled *update.Version
-	cfg     config.Config
-	ui      config.UI
-	notes   *notifier
-	done    chan struct{}
+	// drops is how many disconnections are expected, and so not reported as
+	// the session ending: one for each handoff this window asked for.
+	drops atomic.Int32
+	cfg   config.Config
+	ui    config.UI
+	notes *notifier
+	done  chan struct{}
 	// serverExited is closed when a server this window started has exited;
 	// nil when the window found one running.
 	serverExited <-chan struct{}
@@ -219,7 +222,7 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 		return nil, err
 	}
 	s.serverExited = started
-	if place.Host == "" && os.Getenv("APPIMAGE") != "" {
+	if self, xerr := os.Executable(); place.Host == "" && xerr == nil && InAppImage(self) {
 		if v, ok := ToolVersion(tendPath); ok {
 			s.bundled = &v
 		}
@@ -1051,6 +1054,18 @@ func (s *Session) Event(ev proto.Event) {
 }
 
 // Disconnected is part of client.Handler.
+//
+// A drop this window asked for (a handoff replacing the server) is not the
+// session ending, and is not said to be.
 func (s *Session) Disconnected() {
-	s.status("the session ended")
+	for {
+		n := s.drops.Load()
+		if n <= 0 {
+			s.status("the session ended")
+			return
+		}
+		if s.drops.CompareAndSwap(n, n-1) {
+			return
+		}
+	}
 }

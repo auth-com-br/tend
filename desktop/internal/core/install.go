@@ -34,11 +34,33 @@ const (
 // test can point it at a directory of its own.
 var dpkgInfo = "/var/lib/dpkg/info"
 
-// DetectInstall says how the window at self was installed. $APPIMAGE is set
-// by the AppImage runtime for everything it starts, so it is checked first:
-// a window inside an AppImage's mount is in no dpkg list anyway.
+// InAppImage is whether the window at self is running from an AppImage's
+// mount: $APPIMAGE and $APPDIR are set and self, symlinks resolved, is under
+// $APPDIR. The variables alone are not enough: the runtime exports them to
+// everything it starts, so a tend-desktop started from a pane of a window
+// that is an AppImage inherits them, and would take itself for one, copying
+// from a mount that may be gone and, later, updating a file that is not its.
+func InAppImage(self string) bool {
+	appImage, appDir := os.Getenv("APPIMAGE"), os.Getenv("APPDIR")
+	if appImage == "" || appDir == "" || self == "" {
+		return false
+	}
+	real, err := filepath.EvalSymlinks(self)
+	if err != nil {
+		return false
+	}
+	dir, err := filepath.EvalSymlinks(appDir)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(dir, real)
+	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// DetectInstall says how the window at self was installed. An AppImage is
+// checked first: a window inside its mount is in no dpkg list anyway.
 func DetectInstall(self string) InstallKind {
-	if os.Getenv("APPIMAGE") != "" {
+	if InAppImage(self) {
 		return KindAppImage
 	}
 	f, err := os.Open(filepath.Join(dpkgInfo, "tend-desktop.list"))
