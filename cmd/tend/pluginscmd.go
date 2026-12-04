@@ -86,6 +86,10 @@ func runPlugin(args []string) error {
 				"                           install a plugin from GitHub\n"+
 				"  uninstall <id|owner/repo[/dir]>\n"+
 				"                           remove it, and its files if tend installed them\n"+
+				"  store                    tend's own plugins: list them\n"+
+				"  store install <id> [-yes]\n"+
+				"                           install one, and register it with the agents\n"+
+				"  store remove <id>        remove it, and what it added to the agents\n"+
 				"  link <directory>         install the plugin in that directory\n"+
 				"  build <id>               run its build steps again\n"+
 				"  unlink <id>              forget it (its files are left alone)\n"+
@@ -136,6 +140,9 @@ func runPlugin(args []string) error {
 
 	case "install":
 		return installFromGithub(rest)
+
+	case "store":
+		return runPluginStore(rest)
 
 	case "log":
 		fs := flag.NewFlagSet("plugin log", flag.ExitOnError)
