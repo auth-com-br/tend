@@ -150,6 +150,35 @@ palette. The `.deb` uses Ubuntu's own QtWebEngine and is checked separately.
 Not testable on the owner's machine (Pop!_OS 22.04 has no such restriction):
 unit-tested, and verified on a 24.04+ system when one is available.
 
+**Revised after the security review (owner's choice, 2026-12-04: "install
+in /opt").** A profile attached to the AppImage's mount is attached to a path
+under world-writable /tmp: any local program could create a matching path
+and get `userns`, undoing 24.04's restriction for everyone; and, since in
+QtWebEngine the browser process that creates the sandbox's namespace is the
+window itself, the window's profile is inherited by what the window starts —
+the server, and every shell and agent in the panes. So:
+- "Allow the browser" (one password) also copies the AppImage's contents to
+  **`/opt/tend-desktop/`** (root-owned; `<version>` recorded in
+  `/opt/tend-desktop/VERSION`), and the profile attaches to
+  `/opt/tend-desktop/usr/bin/tend-desktop` and
+  `/opt/tend-desktop/usr/libexec/QtWebEngineProcess` only — root-owned paths
+  nobody else can create.
+- When the AppImage starts on a blocked system and `/opt/tend-desktop` holds
+  the same version with the profile installed and current, the window
+  re-executes itself from `/opt/tend-desktop` (same arguments), so the
+  browser runs there. A different version (the AppImage was updated) is
+  offered again ("Update the browser's copy", the same password); until
+  then the browser tab shows the offer, the rest of the window works.
+- So that nothing the window starts inherits its profile, the window run
+  from `/opt` starts a session's server through the user's systemd
+  (`systemd-run --user --collect --quiet -- <tend> serve …`), whose child it
+  is not; where `systemd-run --user` is unavailable, the server is started
+  as today and the window says once that agents may create namespaces.
+- Cost, accepted: about 470 MB in /opt, and a password at each AppImage
+  update on 24.04+ systems. Unverifiable here (no 24.04): the AppArmor
+  behaviour and label inheritance are checked on a 24.04+ machine before
+  release.
+
 ### 2. The manifest
 
 `latest.json` gains, beside `assets`/`sha256` (unchanged, so older tends keep
