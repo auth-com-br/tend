@@ -115,6 +115,12 @@ version is `git describe` made a Debian one (`v0.18.0-17-gfb2cbbb` is
   chooser as GNOME's own).
 
 WhatsApp has no package: tend's plugin store installs `tend-whatsapp`.
+Upgrading from v0.22.0 removes the tend-whatsapp package; WhatsApp is
+installed again from the Plugins screen or `tend plugin store install
+whatsapp -yes`, and its link and chats, in the user's state directory
+(`<state>/whatsapp`), are kept. Until it is, `tend whatsapp` says where to
+install it, and the window says once that WhatsApp is set up but not
+installed.
 
 ```
 sudo apt install ./dist/tend-desktop_*.deb   # or ./dist/tend_*.deb alone, no window

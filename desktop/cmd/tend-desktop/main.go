@@ -317,6 +317,11 @@ func main() {
 		if note := core.TakeUpdateNote(); note != "" {
 			setStatus(note)
 		}
+		go func() {
+			if note := sess.WhatsAppNote(); note != "" {
+				setStatus(note)
+			}
+		}()
 	}
 	sess.StateChanged()
 	background(sess.LoadAgents)

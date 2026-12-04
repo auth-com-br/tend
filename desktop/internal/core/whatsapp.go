@@ -17,6 +17,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/auth-com-br/tend/internal/addons"
+	"github.com/auth-com-br/tend/internal/mcp"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/transport"
 )
@@ -562,7 +564,7 @@ func (s *Session) loadWhatsApp() error {
 	}
 	if waCall(ctx, "transcribe.status", nil, &ts) != nil {
 		// A daemon from before transcribing: it says nothing of it.
-		ts.Missing = []string{"a tend-whatsapp that transcribes: make whatsapp-install, then restart it"}
+		ts.Missing = []string{"a WhatsApp that transcribes: update WhatsApp from the Plugins screen, then restart it"}
 	}
 	avatars := waAvatars(ctx, chats.Chats)
 	s.mu.Lock()
@@ -1028,4 +1030,82 @@ func (s *Session) findChats(ctx context.Context, query string) error {
 	}
 	s.mu.Unlock()
 	return nil
+}
+
+// whatsAppInstalled is whether `tend whatsapp` would find tend-whatsapp,
+// looked for as cmd/tend's findWhatsApp looks: the store's, beside the
+// tend the window runs, or on PATH.
+func (s *Session) whatsAppInstalled() bool {
+	const name = "tend-whatsapp"
+	var places []string
+	if p := addons.Path("whatsapp", name); p != "" {
+		places = append(places, p)
+	}
+	if s.tendPath != "" {
+		tend := s.tendPath
+		if real, err := filepath.EvalSymlinks(tend); err == nil {
+			tend = real
+		}
+		places = append(places, filepath.Join(filepath.Dir(tend), name))
+	}
+	for _, p := range places {
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return true
+		}
+	}
+	_, err := exec.LookPath(name)
+	return err == nil
+}
+
+// whatsAppSetUp is whether this machine was using WhatsApp: tend-whatsapp's
+// state (its linked device, its chats) is there, or an agent has a server
+// called whatsapp. Either survives the tend-whatsapp package's removal.
+func whatsAppSetUp() bool {
+	if dir, err := transport.StateDir(); err == nil {
+		if _, err := os.Stat(filepath.Join(dir, "whatsapp", "device.db")); err == nil {
+			return true
+		}
+	}
+	agents, err := pluginAgents()
+	if err != nil {
+		return false
+	}
+	for _, e := range agents.List().Entries {
+		if mcp.Key(e.Name) == mcp.Key("whatsapp") {
+			return true
+		}
+	}
+	return false
+}
+
+// whatsAppNoteFile marks that WhatsAppNote has been said on this machine.
+func whatsAppNoteFile() (string, error) {
+	dir, err := addons.DataDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, ".whatsapp-not-installed-said"), nil
+}
+
+// WhatsAppNote is what the window says once, at a start, when WhatsApp was
+// set up here but tend-whatsapp is no longer found: an upgrade from
+// v0.22.0 removes the tend-whatsapp package (the new one replaces it), and
+// the link, the chats and the agents' entries are all still there with
+// nothing to run them. Said once on this machine, not at every start: a
+// person who took WhatsApp out on purpose is not reminded of it each day.
+// It reads the agents' files, so it runs off the window's thread.
+func (s *Session) WhatsAppNote() string {
+	mark, err := whatsAppNoteFile()
+	if err != nil {
+		return ""
+	}
+	if _, err := os.Stat(mark); err == nil {
+		return ""
+	}
+	if s.whatsAppInstalled() || !whatsAppSetUp() {
+		return ""
+	}
+	_ = os.MkdirAll(filepath.Dir(mark), 0o755)
+	_ = os.WriteFile(mark, nil, 0o644)
+	return "WhatsApp is set up but not installed; install it from Plugins"
 }

@@ -10,6 +10,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/auth-com-br/tend/internal/addons"
+	"github.com/auth-com-br/tend/internal/mcp"
 )
 
 // fakeDaemon stands in for tend-whatsapp's daemon on its socket, speaking
@@ -42,6 +45,8 @@ type fakeDaemon struct {
 	// set, holds the answer until it is closed: the phone answering.
 	reimports    []string
 	holdReimport chan struct{}
+	// beforeTranscribing is a daemon from before transcribe.status.
+	beforeTranscribing bool
 }
 
 func startFakeDaemon(t *testing.T) *fakeDaemon {
@@ -187,6 +192,10 @@ func (d *fakeDaemon) serve(conn net.Conn, at time.Time) {
 		d.replies[id] = r
 		result = map[string]any{"reply": r}
 	case "transcribe.status":
+		if d.beforeTranscribing {
+			fail = map[string]string{"code": "unknown_method", "message": "unknown method: " + req.Method}
+			break
+		}
 		result = map[string]any{"ready": true}
 	case "audio.transcribe":
 		// A message's id is a string, a reply's (Params.ID) a number.
@@ -748,5 +757,94 @@ func TestTheOwnerReimportsAChatFromItsHeader(t *testing.T) {
 	defer d.mu.Unlock()
 	if len(d.reimports) != 1 || d.reimports[0] != maria {
 		t.Errorf("reimport asked for %v", d.reimports)
+	}
+}
+
+// whatsAppAgents is the MCP manager with one agent whose server list is
+// entries.
+type whatsAppAgents struct {
+	fakeAgents
+	entries []mcp.Entry
+}
+
+func (a whatsAppAgents) List() mcp.Snapshot {
+	return mcp.Snapshot{Agents: []mcp.Agent{{ID: "claude", Present: true}}, Entries: a.entries}
+}
+
+// TestWhatsAppSetUpButNotInstalledIsSaidOnce: an upgrade from v0.22.0
+// removes the tend-whatsapp package, leaving the link, the chats and the
+// agents' WhatsApp server with nothing to run them. The window must say,
+// once on this machine, that it is set up but not installed and where to
+// install it; and say nothing where it is installed or was never set up.
+// If it regresses, WhatsApp stops after the upgrade and nothing says why.
+func TestWhatsAppSetUpButNotInstalledIsSaidOnce(t *testing.T) {
+	dir := t.TempDir()
+	world := func(t *testing.T) (*Session, string) {
+		t.Helper()
+		sub := t.TempDir()
+		t.Setenv("TEND_DATA_DIR", filepath.Join(sub, "data"))
+		t.Setenv("TEND_STATE_DIR", filepath.Join(sub, "state"))
+		t.Setenv("PATH", filepath.Join(dir, "empty"))
+		old := pluginAgents
+		t.Cleanup(func() { pluginAgents = old })
+		pluginAgents = func() (addons.Agents, error) { return whatsAppAgents{}, nil }
+		s := bareSession()
+		s.tendPath = filepath.Join(sub, "bin", "tend")
+		mustWrite(t, s.tendPath, "#!/bin/sh\n", 0o755)
+		return s, filepath.Join(sub, "state")
+	}
+	const want = "WhatsApp is set up but not installed; install it from Plugins"
+
+	t.Run("never set up", func(t *testing.T) {
+		s, _ := world(t)
+		if note := s.WhatsAppNote(); note != "" {
+			t.Errorf("said %q", note)
+		}
+	})
+	t.Run("its link is kept", func(t *testing.T) {
+		s, state := world(t)
+		mustWrite(t, filepath.Join(state, "whatsapp", "device.db"), "keys", 0o600)
+		if note := s.WhatsAppNote(); note != want {
+			t.Errorf("said %q, want %q", note, want)
+		}
+		if note := s.WhatsAppNote(); note != "" {
+			t.Errorf("said twice: %q", note)
+		}
+	})
+	t.Run("an agent has its server", func(t *testing.T) {
+		s, _ := world(t)
+		pluginAgents = func() (addons.Agents, error) {
+			return whatsAppAgents{entries: []mcp.Entry{{Agent: "claude", Name: "WhatsApp"}}}, nil
+		}
+		if note := s.WhatsAppNote(); note != want {
+			t.Errorf("said %q, want %q", note, want)
+		}
+	})
+	t.Run("installed from the store", func(t *testing.T) {
+		s, state := world(t)
+		mustWrite(t, filepath.Join(state, "whatsapp", "device.db"), "keys", 0o600)
+		mustWrite(t, addons.Path("whatsapp", "tend-whatsapp"), "#!/bin/sh\n", 0o755)
+		if note := s.WhatsAppNote(); note != "" {
+			t.Errorf("said %q with WhatsApp installed", note)
+		}
+	})
+}
+
+// TestAWhatsAppThatCannotTranscribeIsUpdatedFromTheStore: a daemon from
+// before transcribing says nothing of it, and the window says what is
+// missing: a WhatsApp that transcribes, from the Plugins screen, where
+// WhatsApp comes from now. If it regresses, the window sends the person to
+// build it from a checkout with make.
+func TestAWhatsAppThatCannotTranscribeIsUpdatedFromTheStore(t *testing.T) {
+	s := openTest(t)
+	d := startFakeDaemon(t)
+	d.mu.Lock()
+	d.beforeTranscribing = true
+	d.mu.Unlock()
+	s.ToggleDock("whatsapp")
+	var wa *WhatsAppState
+	waitFor(t, "the WhatsApp tab", func() bool { wa = waState(s); return wa != nil && wa.Running })
+	if len(wa.Transcribe.Missing) != 1 || !strings.Contains(wa.Transcribe.Missing[0], "Plugins") || strings.Contains(wa.Transcribe.Missing[0], "make") {
+		t.Errorf("missing: %q; want the Plugins screen named", wa.Transcribe.Missing)
 	}
 }
