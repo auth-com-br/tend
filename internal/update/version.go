@@ -3,6 +3,8 @@ package update
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -65,32 +67,65 @@ func Newer(release, running string) bool {
 	return ok && c.Less(r)
 }
 
-// NewManifest is the manifest for a release whose binaries are published
-// at base (a URL ending in the release's directory), named as `make dist`
-// names them: "tend-<os>-<arch>", with their checksums from sums, in
-// SHA256SUMS form ("<hex>  <name>" per line).
+// Release file names, matched strictly so that a file which merely starts
+// with "tend-" (a plugin's binary, the window's package, tend's own apt
+// package) is never taken for tend's binary: `tend update` would install it.
+var (
+	tendBinaryName = regexp.MustCompile(`^tend-(linux|darwin)-(amd64|arm64)$`)
+	pluginName     = regexp.MustCompile(`^tend-([a-z]+)-(linux|darwin)-(amd64|arm64)$`)
+	desktopDebName = regexp.MustCompile(`^tend-desktop_[^_]+_(amd64|arm64)\.deb$`)
+	desktopAppName = regexp.MustCompile(`^tend-desktop-[^-]+-(x86_64|aarch64)\.AppImage$`)
+)
+
+// platformKey names a platform as the manifest does: "linux-x86_64".
+func platformKey(os, arch string) string {
+	switch arch {
+	case "amd64":
+		arch = "x86_64"
+	case "arm64":
+		arch = "aarch64"
+	}
+	return os + "-" + arch
+}
+
+// NewManifest is the manifest for a release whose files are published at
+// base (a URL ending in the release's directory), named as `make dist` and
+// the packaging tools name them, with their checksums from sums, in
+// SHA256SUMS form ("<hex>  <name>" per line): tend's binary
+// "tend-<os>-<arch>", the plugins' "tend-<id>-<os>-<arch>" (only those in
+// KnownPlugins) and the window's .deb and AppImage.
 func NewManifest(version, notes, base, sums string) ([]byte, error) {
 	m := Manifest{Version: version, Notes: strings.TrimSpace(notes), Assets: map[string]string{}, SHA256: map[string]string{}}
+	base = strings.TrimSuffix(base, "/")
+	plugins := map[string]*Plugin{}
 	for _, line := range strings.Split(sums, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) != 2 || !strings.HasPrefix(fields[1], "tend-") {
+		if len(fields) != 2 {
 			continue
 		}
-		name := fields[1]
-		platform := strings.TrimPrefix(name, "tend-")
-		os, arch, ok := strings.Cut(platform, "-")
-		if !ok {
-			continue
+		sum, name := fields[0], fields[1]
+		asset := Asset{URL: base + "/" + name, SHA256: sum}
+		if g := tendBinaryName.FindStringSubmatch(name); g != nil {
+			key := platformKey(g[1], g[2])
+			m.Assets[key] = asset.URL
+			m.SHA256[key] = sum
+		} else if g := pluginName.FindStringSubmatch(name); g != nil {
+			known, ok := KnownPlugins[g[1]]
+			if !ok {
+				continue
+			}
+			p := plugins[g[1]]
+			if p == nil {
+				known.Assets = map[string]Asset{}
+				p = &known
+				plugins[g[1]] = p
+			}
+			p.Assets[platformKey(g[2], g[3])] = asset
+		} else if g := desktopDebName.FindStringSubmatch(name); g != nil {
+			desktopOf(&m).Deb = withAsset(desktopOf(&m).Deb, platformKey("linux", g[1]), asset)
+		} else if g := desktopAppName.FindStringSubmatch(name); g != nil {
+			desktopOf(&m).AppImage = withAsset(desktopOf(&m).AppImage, "linux-"+g[1], asset)
 		}
-		switch arch {
-		case "amd64":
-			arch = "x86_64"
-		case "arm64":
-			arch = "aarch64"
-		}
-		key := os + "-" + arch
-		m.Assets[key] = strings.TrimSuffix(base, "/") + "/" + name
-		m.SHA256[key] = fields[0]
 	}
 	if len(m.Assets) == 0 {
 		return nil, fmt.Errorf("update: no tend-<os>-<arch> binaries in the checksums")
@@ -98,7 +133,26 @@ func NewManifest(version, notes, base, sums string) ([]byte, error) {
 	if m.Notes == "" {
 		return nil, fmt.Errorf("update: a release needs notes, as herdr's manifest does")
 	}
+	for _, p := range plugins {
+		m.Plugins = append(m.Plugins, *p)
+	}
+	sort.Slice(m.Plugins, func(i, j int) bool { return m.Plugins[i].ID < m.Plugins[j].ID })
 	return json.MarshalIndent(m, "", "  ")
+}
+
+func desktopOf(m *Manifest) *Desktop {
+	if m.Desktop == nil {
+		m.Desktop = &Desktop{}
+	}
+	return m.Desktop
+}
+
+func withAsset(m map[string]Asset, key string, a Asset) map[string]Asset {
+	if m == nil {
+		m = map[string]Asset{}
+	}
+	m[key] = a
+	return m
 }
 
 // CheckLatest is herdr's background check: the release a manifest

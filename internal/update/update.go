@@ -64,6 +64,11 @@ type Manifest struct {
 	// Assets and SHA256 are keyed by platform: "linux-x86_64".
 	Assets map[string]string `json:"assets"`
 	SHA256 map[string]string `json:"sha256,omitempty"`
+	// Desktop and Plugins are newer than the fields above and omitted when
+	// empty; a tend that predates them ignores both and still finds its own
+	// binary in Assets.
+	Desktop *Desktop `json:"desktop,omitempty"`
+	Plugins []Plugin `json:"plugins,omitempty"`
 }
 
 // Release is what an update would install.
