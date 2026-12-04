@@ -249,19 +249,10 @@ func TestAnAppImageUpdatesItselfTendAndPlugins(t *testing.T) {
 // as root, once the person gives the password. Root must not read a file
 // of the user's, which another of their processes could swap between the
 // check and apt: the package goes on pkexec's stdin, to a constant script,
-// with its checksum as an argument for root to check it against. And a
-// tend-whatsapp .deb, which the new package replaces, must have the store's
-// WhatsApp in place before apt removes it, or the agents lose WhatsApp.
+// with its checksum as an argument for root to check it against.
 func TestADebUpdateAsksTheSystemForThePassword(t *testing.T) {
 	w := updateSeams(t, KindDeb)
-	mustWrite(t, filepath.Join(dpkgInfo, "tend-whatsapp.list"), "/usr/bin/tend-whatsapp\n", 0o644)
-	plugin := filepath.Join(w.data, "plugins", "whatsapp", "tend-whatsapp")
-	pluginFirst := false
-	f := useFakeRunner(t, func(name string, args ...string) error {
-		_, err := os.Stat(plugin)
-		pluginFirst = err == nil
-		return nil
-	})
+	f := useFakeRunner(t, func(name string, args ...string) error { return nil })
 	s := bareSession()
 	s.CheckUpdate()
 	if u := updateOf(s); u == nil || u.Kind != "deb" {
@@ -276,9 +267,6 @@ func TestADebUpdateAsksTheSystemForThePassword(t *testing.T) {
 	}
 	if !bytes.Equal(f.stdins[0], w.files["tend-desktop.deb"]) {
 		t.Errorf("pkexec's stdin is %q, want the package", f.stdins[0])
-	}
-	if !pluginFirst {
-		t.Error("the store's WhatsApp was not in place before apt ran")
 	}
 	tend := filepath.Join(filepath.Dir(w.self), "tend")
 	if !slices.Equal(w.handoffs, []string{tend}) {
@@ -299,7 +287,7 @@ func runDebScript(t *testing.T, pkg []byte, checksum string) (aptGot, aptPath st
 	bin := t.TempDir()
 	rec := filepath.Join(t.TempDir(), "apt")
 	mustWrite(t, filepath.Join(bin, "apt-get"),
-		"#!/bin/sh\n[ \"$1\" = install ] && [ \"$2\" = -y ] || exit 2\nprintf '%s' \"$3\" > "+rec+".path\ncat \"$3\" > "+rec+".body\n", 0o755)
+		"#!/bin/sh\n[ \"$1\" = -o ] && [ \"$2\" = DPkg::Lock::Timeout=120 ] && [ \"$3\" = install ] && [ \"$4\" = -y ] || exit 2\nprintf '%s' \"$5\" > "+rec+".path\ncat \"$5\" > "+rec+".body\n", 0o755)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	err = runWith(bytes.NewReader(pkg), "/bin/sh", "-c", debScript(), "sh", checksum)
 	body, _ := os.ReadFile(rec + ".body")
@@ -548,27 +536,6 @@ func TestTheCheckReadsAMirrorLaidOutAsGitHub(t *testing.T) {
 	}
 }
 
-// TestARefusedPasswordSaysWhatWasAlreadyDone: before the password, a
-// tend-whatsapp package has the store's WhatsApp installed in its place;
-// refusing the password then leaves that done, and the window must say so
-// rather than "nothing changed".
-func TestARefusedPasswordSaysWhatWasAlreadyDone(t *testing.T) {
-	w := updateSeams(t, KindDeb)
-	mustWrite(t, filepath.Join(dpkgInfo, "tend-whatsapp.list"), "/usr/bin/tend-whatsapp\n", 0o644)
-	useFakeRunner(t, func(string, ...string) error { return exitStatus(126) })
-	s := bareSession()
-	s.CheckUpdate()
-	if err := s.RunUpdate(); err == nil {
-		t.Fatal("no error")
-	}
-	if u := updateOf(s); u == nil || u.Error != "Update cancelled (WhatsApp now runs from the store's copy)" {
-		t.Errorf("state: %+v", u)
-	}
-	if len(w.executed) != 0 || len(w.handoffs) != 0 {
-		t.Errorf("handed off %q, restarted %q", w.handoffs, w.executed)
-	}
-}
-
 // TestACheckAskedForSaysWhatItFound: the check on its timer is quiet, but
 // one the person asked for (the palette) must answer: the release is out,
 // tend is up to date, or the release server could not be reached.
@@ -611,5 +578,121 @@ func TestAFailedUpdateIsSaidOnce(t *testing.T) {
 func TestTheRestartWaitsLongerThanAReconnectCanTake(t *testing.T) {
 	if handOffWait <= reconnectWindow+serverStartWait {
 		t.Errorf("handOffWait %s, a reconnect can take %s", handOffWait, reconnectWindow+serverStartWait)
+	}
+}
+
+// TestAPluginThatFailsDoesNotStopTheUpdate: by the plugins step the
+// AppImage and tend are already replaced; a plugin that fails there (its
+// download does not match, or the store is busy with it) must not stop the
+// handoff and the restart, or the old server and window keep running
+// beside the new files. What failed is said once the window is back. If it
+// regresses, one plugin's checksum leaves an update half-done.
+func TestAPluginThatFailsDoesNotStopTheUpdate(t *testing.T) {
+	for _, how := range []string{"checksum", "busy"} {
+		t.Run(how, func(t *testing.T) {
+			w := updateSeams(t, KindAppImage)
+			installPlugin(t, w)
+			switch how {
+			case "checksum":
+				w.manifest.Plugins[0].Assets[update.Platform()] = update.Asset{URL: w.url("tend-whatsapp"), SHA256: sum([]byte("not this"))}
+			case "busy":
+				unlock, err := addons.Lock("plugins")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer unlock()
+			}
+			s := bareSession()
+			s.CheckUpdate()
+			if err := s.RunUpdate(); err != nil {
+				t.Fatalf("RunUpdate: %v; want the update finished", err)
+			}
+			if got := readFile(t, w.appImage); got != "new window" {
+				t.Errorf("$APPIMAGE holds %q", got)
+			}
+			if len(w.handoffs) != 1 || len(w.executed) != 1 {
+				t.Fatalf("handed off %q, restarted %q; want both", w.handoffs, w.executed)
+			}
+			if got := readFile(t, filepath.Join(w.data, "plugins", "whatsapp", "tend-whatsapp")); got != "old whatsapp" {
+				t.Errorf("the plugin holds %q, want the old build kept", got)
+			}
+			note := TakeUpdateNote()
+			if !strings.Contains(note, "plugins were not") || !strings.Contains(note, "whatsapp") {
+				t.Errorf("the note after the restart: %q", note)
+			}
+			if again := TakeUpdateNote(); again != "" {
+				t.Errorf("said twice: %q", again)
+			}
+		})
+	}
+}
+
+// TestAReleaseWithoutThisWindowIsNotOffered: a release whose manifest has
+// no window for how this one was installed (no AppImage for this
+// platform) is not offered: its button would only fail at the download.
+// The check asked for says it is out without one. If it regresses, the
+// window offers an update that cannot be done.
+func TestAReleaseWithoutThisWindowIsNotOffered(t *testing.T) {
+	w := updateSeams(t, KindAppImage)
+	w.manifest.Desktop.AppImage = nil
+	s := bareSession()
+	var said []string
+	s.Status = func(m string) { said = append(said, m) }
+	s.CheckUpdate()
+	if u := updateOf(s); u != nil {
+		t.Errorf("offered %+v with no AppImage published", u)
+	}
+	s.CheckUpdateNow()
+	if len(said) != 1 || said[0] != "tend 0.23.0 is out, without a window build for this system" {
+		t.Errorf("said %q", said)
+	}
+	if u := updateOf(s); u != nil {
+		t.Errorf("offered %+v after the check asked for", u)
+	}
+	// The .deb's window is there: a .deb install is offered it.
+	installKind = func() (InstallKind, string) { return KindDeb, w.self }
+	s.CheckUpdate()
+	if u := updateOf(s); u == nil || u.Kind != "deb" {
+		t.Errorf("a .deb window: %+v; want the release offered", u)
+	}
+}
+
+// TestTheDebScriptWaitsForDpkgsLock: apt-get is told to wait for dpkg's
+// lock, which unattended upgrades hold for minutes just after the machine
+// starts. If it regresses, an update pressed then fails at once with
+// "could not get lock".
+func TestTheDebScriptWaitsForDpkgsLock(t *testing.T) {
+	if !strings.Contains(debScript(), `apt-get -o DPkg::Lock::Timeout=120 install -y "$P"`) {
+		t.Errorf("the script's apt-get: %s", debScript())
+	}
+}
+
+// TestAnUpdateNamesTendByItsResolvedPath: with the data directory reached
+// through a link, the update hands over to (and registers the plugins
+// with) tend's resolved path, as the CLI and the Plugins screen name it.
+// If it regresses, every update rewrites every agent's MCP entry to the
+// other spelling of the same tend.
+func TestAnUpdateNamesTendByItsResolvedPath(t *testing.T) {
+	w := updateSeams(t, KindAppImage)
+	real := filepath.Join(t.TempDir(), "real-data")
+	if err := os.MkdirAll(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "data-link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEND_DATA_DIR", link)
+	s := bareSession()
+	s.CheckUpdate()
+	if err := s.RunUpdate(); err != nil {
+		t.Fatalf("RunUpdate: %v", err)
+	}
+	want, err := filepath.EvalSymlinks(filepath.Join(real, "bin", "tend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(w.handoffs, []string{want}) {
+		t.Errorf("handed off to %q, want %q", w.handoffs, want)
 	}
 }

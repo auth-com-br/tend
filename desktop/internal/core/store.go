@@ -3,8 +3,6 @@ package core
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -170,22 +168,17 @@ func (s *Session) storeSay(msg string, alert bool) {
 
 // ownTend is the absolute path agents are told to run: the tend the window
 // uses (FindTendNoted: beside the window, or the data directory's for an
-// AppImage), symlinks resolved so neither a link nor the AppImage's mount,
-// which is gone with the window, ends up in an agent's file.
+// AppImage), named as addons.TendPath names it — symlinks resolved, so
+// neither a link nor the AppImage's mount, which is gone with the window,
+// ends up in an agent's file, and the updater names the same tend the same
+// way.
 func (s *Session) ownTend() (string, error) {
 	if s.tendPath == "" {
 		return "", errors.New("the window does not know where tend is")
 	}
-	p := s.tendPath
-	if real, err := filepath.EvalSymlinks(p); err == nil {
-		p = real
-	}
-	p, err := filepath.Abs(p)
+	p, err := addons.TendPath(s.tendPath)
 	if err != nil {
-		return "", err
-	}
-	if _, err := os.Stat(p); err != nil {
-		return "", fmt.Errorf("tend is not at %s: %w", p, err)
+		return "", fmt.Errorf("tend is not at %s: %w", s.tendPath, err)
 	}
 	return p, nil
 }
@@ -336,6 +329,8 @@ func (s *Session) storeRemove(id string) error {
 // storeFailure says plainly what the store's named failures mean.
 func storeFailure(err error) string {
 	switch {
+	case errors.Is(err, addons.ErrUpdateRunning):
+		return "An update of tend is running; try again when it has finished"
 	case errors.Is(err, addons.ErrBusy):
 		return "An update or install is already running; try again when it has finished"
 	case errors.Is(err, addons.ErrNoChecksum):

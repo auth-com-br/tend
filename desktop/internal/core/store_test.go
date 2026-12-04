@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/auth-com-br/tend/internal/addons"
+	"github.com/auth-com-br/tend/internal/mcp"
 	"github.com/auth-com-br/tend/internal/update"
 )
 
@@ -277,5 +278,53 @@ func TestASecondActionWhileOneRunsSaysSo(t *testing.T) {
 	st := storeOf(s)
 	if !st.Alert || !strings.Contains(st.Message, "Another plugin") || card(t, st, "whatsapp").Installed {
 		t.Errorf("state = %+v", st)
+	}
+}
+
+// unreadableAgent is the MCP manager with one agent installed whose
+// configuration does not parse, as mcp.Manager.List reports it.
+type unreadableAgent struct{ fakeAgents }
+
+func (unreadableAgent) List() mcp.Snapshot {
+	return mcp.Snapshot{Agents: []mcp.Agent{{ID: "codex", Name: "Codex", Present: true, Error: "config.toml: expected '='"}}}
+}
+
+// TestAnAgentWhoseConfigCannotBeReadIsShownOnTheScreen: the install says
+// which agent did not get the plugin because its file does not parse, and
+// why, in red. If it regresses, the screen says "installed" and that agent
+// has no WhatsApp with nothing to say so.
+func TestAnAgentWhoseConfigCannotBeReadIsShownOnTheScreen(t *testing.T) {
+	storeSeams(t)
+	pluginAgents = func() (addons.Agents, error) { return unreadableAgent{}, nil }
+	s := storeSession(t)
+	if err := s.Store(StoreAction{Do: "install", ID: "whatsapp", Accept: true}); err != nil {
+		t.Fatal(err)
+	}
+	st := storeOf(s)
+	if !st.Alert || !strings.Contains(st.Message, "could not register with codex: config.toml: expected '='") {
+		t.Errorf("state = %+v", st)
+	}
+}
+
+// TestTheScreenWaitsForAnUpdateOfTend: while the window's updater runs, an
+// install from the Plugins screen is turned away and says why. If it
+// regresses, the install races the update's own plugin step.
+func TestTheScreenWaitsForAnUpdateOfTend(t *testing.T) {
+	w := storeSeams(t)
+	s := storeSession(t)
+	unlock, err := addons.Lock("update")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	if err := s.Store(StoreAction{Do: "install", ID: "whatsapp", Accept: true}); err != nil {
+		t.Fatal(err)
+	}
+	st := storeOf(s)
+	if !st.Alert || st.Message != "An update of tend is running; try again when it has finished" || card(t, st, "whatsapp").Installed {
+		t.Errorf("state = %+v", st)
+	}
+	if _, err := os.Stat(filepath.Join(w.data, "plugins", "whatsapp")); err == nil {
+		t.Error("installed during an update")
 	}
 }

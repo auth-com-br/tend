@@ -19,11 +19,17 @@ var ErrNoDataDir = errors.New("addons: no TEND_DATA_DIR, XDG_DATA_HOME or HOME t
 //
 // It is where the AppImage copies its tend to, so the server runs from a
 // file that is still there once the window's mount has gone.
+//
+// A relative TEND_DATA_DIR or XDG_DATA_HOME is ignored, as the XDG spec
+// says of its variables and launcher.DataHome does: relative, it named a
+// different directory from every working directory, and the MCP entries
+// and the server's tend would be found in one place and looked for in
+// another.
 func DataDir() (string, error) {
-	if d := os.Getenv("TEND_DATA_DIR"); d != "" {
+	if d := os.Getenv("TEND_DATA_DIR"); filepath.IsAbs(d) {
 		return d, nil
 	}
-	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
+	if d := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(d) {
 		return filepath.Join(d, "tend"), nil
 	}
 	home, err := os.UserHomeDir()
