@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -31,17 +30,15 @@ func storeAgents() (*mcp.Manager, error) {
 }
 
 // ownBinary is the absolute path agents are told to run: the tend that is
-// running now, with symlinks resolved so a `make install` link or a PATH
-// shim does not end up in the agents' files.
+// running now, named as addons.TendPath names it (symlinks resolved, so a
+// `make install` link or a PATH shim does not end up in the agents' files,
+// and the window's updater names the same tend the same way).
 func ownBinary() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", err
 	}
-	if real, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = real
-	}
-	return filepath.Abs(exe)
+	return addons.TendPath(exe)
 }
 
 func runPluginStore(args []string) error {

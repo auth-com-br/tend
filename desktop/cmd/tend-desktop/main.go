@@ -309,6 +309,15 @@ func main() {
 	if note := sess.SandboxNote(); note != "" {
 		setStatus(note)
 	}
+	if *pinTab == 0 && *shot == "" {
+		// What the update that restarted this window could not do (a
+		// plugin it did not bring up to date), said by the main window
+		// alone, once: a tab's window taking it would leave the main one
+		// silent.
+		if note := core.TakeUpdateNote(); note != "" {
+			setStatus(note)
+		}
+	}
 	sess.StateChanged()
 	background(sess.LoadAgents)
 	// A window of its own for one tab is the main window's too: the main

@@ -43,9 +43,40 @@ func latestOf(base string) string {
 	return root + "/latest/download/latest.json"
 }
 
-// ErrNoChecksum is an asset the manifest gave without a SHA-256. Every
-// download is verified, so one with nothing to verify against is refused.
-var ErrNoChecksum = errors.New("addons: the manifest gives no checksum for this download")
+// ErrNoChecksum is an asset the manifest gave without a SHA-256, or with
+// one that is not a SHA-256. Every download is verified, so one with
+// nothing to verify against is refused.
+var ErrNoChecksum = errors.New("addons: the manifest gives no valid checksum for this download")
+
+// ValidSHA256 is whether s is a SHA-256 as the manifest writes it: 64
+// lowercase hex digits. The store and the window's updater both refuse a
+// download whose checksum is not one, and the .deb's is passed to root's
+// script as an argument, which checks it again.
+func ValidSHA256(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	for _, r := range s {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// TendPath is the path the agents' MCP entries name for the tend at p: p
+// with its links resolved, made absolute. The CLI (its own binary), the
+// window (the tend it runs) and the updater (<data>/bin/tend) each name it
+// this way, so one tend is one path: compared unresolved, a data directory
+// reached through a link was a different tend at each update, and every
+// agent's entry was rewritten each time.
+func TendPath(p string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Abs(resolved)
+}
 
 // ErrCorruptRecord is installed.json that cannot be read. Nothing is
 // installed over a record that cannot say what is already there.
@@ -89,6 +120,11 @@ type Result struct {
 // Lock takes the named lock, <data>/.<name>.lock, without waiting: the
 // updater holds "update" for its whole run and Install and Remove hold
 // "plugins", so no one takes the same lock twice.
+//
+// Install and Remove also refuse while "update" is held (updateRunning):
+// an update brings every plugin to the new release after it has replaced
+// tend, and a store install between those steps either fails the update's
+// plugin step or installs the old release's build over the new one.
 func Lock(name string) (unlock func(), err error) {
 	dir, err := DataDir()
 	if err != nil {
@@ -200,11 +236,47 @@ func plain(s string) bool {
 	return s != "" && s != "." && s != ".." && filepath.Base(s) == s && !strings.ContainsAny(s, `/\`)
 }
 
+// ErrUpdateRunning is a store install or removal turned away because the
+// window's updater holds the "update" lock. It is an ErrBusy too, worded
+// for the case.
+var ErrUpdateRunning error = updateBusy{}
+
+type updateBusy struct{}
+
+func (updateBusy) Error() string        { return "an update is already running" }
+func (updateBusy) Is(target error) bool { return target == ErrBusy }
+
+// updateRunning is whether the updater holds its lock: taken and let go at
+// once, as a question, so the store never holds it.
+func updateRunning() error {
+	unlock, err := Lock("update")
+	if errors.Is(err, ErrBusy) {
+		return ErrUpdateRunning
+	}
+	if err != nil {
+		return err
+	}
+	unlock()
+	return nil
+}
+
 // Install downloads a plugin for this platform, verifies it against the
 // manifest's checksum, puts it in place and registers it as an MCP server
 // with every agent that is installed and does not already have a server of
 // that name. tend is the absolute path of the tend the agents are to run.
+// While an update runs it is turned away (ErrUpdateRunning); the updater
+// itself installs with InstallForUpdate.
 func Install(p update.Plugin, version, tend string, agents Agents) (Result, error) {
+	return install(p, version, tend, agents, true)
+}
+
+// InstallForUpdate is Install for the window's updater, which holds the
+// "update" lock itself and so must not be turned away by it.
+func InstallForUpdate(p update.Plugin, version, tend string, agents Agents) (Result, error) {
+	return install(p, version, tend, agents, false)
+}
+
+func install(p update.Plugin, version, tend string, agents Agents, checkUpdate bool) (Result, error) {
 	var res Result
 	// What a plugin is (its binary, its name, how agents start it) is fixed
 	// in tend; the caller's Plugin, which may have been decoded from a
@@ -225,7 +297,7 @@ func Install(p update.Plugin, version, tend string, agents Agents) (Result, erro
 	if !ok || asset.URL == "" {
 		return res, fmt.Errorf("%w: %s has no build for %s", update.ErrNoAsset, p.Name, update.Platform())
 	}
-	if asset.SHA256 == "" {
+	if !ValidSHA256(asset.SHA256) {
 		return res, fmt.Errorf("%w: %s", ErrNoChecksum, p.Name)
 	}
 	unlock, err := Lock("plugins")
@@ -233,6 +305,11 @@ func Install(p update.Plugin, version, tend string, agents Agents) (Result, erro
 		return res, err
 	}
 	defer unlock()
+	if checkUpdate {
+		if err := updateRunning(); err != nil {
+			return res, err
+		}
+	}
 
 	// Read before anything is placed, so a record that cannot be read stops
 	// the install while there is still nothing to undo.
@@ -282,7 +359,13 @@ func Install(p update.Plugin, version, tend string, agents Agents) (Result, erro
 	}
 	res.Installed = Installed{ID: p.ID, Version: version, SHA256: asset.SHA256, MCP: register(p, tend, agents, prev, &res)}
 	if err := save(append(rest, res.Installed)); err != nil {
-		return res, err
+		// The agents now run the plugin, but nothing says those entries are
+		// tend's: a removal would leave them. Said, so the person knows to
+		// look at the agents' configuration rather than reinstall blindly.
+		if len(res.Installed.MCP) > 0 {
+			return res, fmt.Errorf("addons: %s is installed and registered with the agents, but the record of it could not be saved, so removing it will not take those entries out: %w", p.Name, err)
+		}
+		return res, fmt.Errorf("addons: %s is installed, but the record of it could not be saved: %w", p.Name, err)
 	}
 	return res, nil
 }
@@ -291,20 +374,37 @@ func Install(p update.Plugin, version, tend string, agents Agents) (Result, erro
 // returns the entries this plugin owns afterwards: those it added now, and
 // those a previous install added that are still there (re-pointed when the
 // tend they run has moved). An agent's own server of the same name is left
-// alone and is not ours to remove later.
+// alone and is not ours to remove later — and that includes one a previous
+// install added that the person has since pointed at a program of their
+// own, by the rule Remove follows: ours only while it runs the tend it was
+// pointed at (or the record predates keeping that).
+//
+// An agent whose configuration cannot be read is not written, and is said
+// in res.Failed with why: skipped in silence, it was simply missing from
+// the agents that got the plugin. What a previous install recorded for it
+// is kept, so a later removal can still take it out.
 func register(p update.Plugin, tend string, agents Agents, prev Installed, res *Result) []MCPEntry {
 	if agents == nil || p.MCP.Name == "" {
 		return nil
 	}
 	def := mcp.Def{Transport: mcp.Stdio, Command: tend, Args: p.MCP.Args}
 	snap := agents.List()
-	ours := map[string]bool{}
+	ours := map[string]MCPEntry{}
 	for _, e := range prev.MCP {
-		ours[e.Agent+"\x00"+mcp.Key(e.Name)] = true
+		ours[e.Agent+"\x00"+mcp.Key(e.Name)] = e
 	}
 	var out []MCPEntry
 	for _, a := range snap.Agents {
-		if a.Error != "" || !a.Present {
+		if !a.Present {
+			continue
+		}
+		if a.Error != "" {
+			addFailure(res, a.ID, errors.New(a.Error))
+			for _, e := range prev.MCP {
+				if e.Agent == a.ID {
+					out = append(out, e)
+				}
+			}
 			continue
 		}
 		var existing *mcp.Entry
@@ -316,7 +416,8 @@ func register(p update.Plugin, tend string, agents Agents, prev Installed, res *
 		}
 		entry := MCPEntry{Agent: a.ID, Name: p.MCP.Name, Command: tend}
 		if existing != nil {
-			if !ours[a.ID+"\x00"+mcp.Key(existing.Name)] {
+			rec, recorded := ours[a.ID+"\x00"+mcp.Key(existing.Name)]
+			if !recorded || (rec.Command != "" && rec.Command != existing.Def.Command) {
 				continue
 			}
 			if existing.Def.Command == tend && strings.Join(existing.Def.Args, "\x00") == strings.Join(def.Args, "\x00") {
@@ -357,6 +458,9 @@ func Remove(id string, agents Agents) error {
 		return err
 	}
 	defer unlock()
+	if err := updateRunning(); err != nil {
+		return err
+	}
 	list, err := List()
 	var errs []error
 	if err != nil {

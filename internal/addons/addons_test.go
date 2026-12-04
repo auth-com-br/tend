@@ -361,3 +361,177 @@ func TestTheNewestReleaseIsWhereGitHubPutsIt(t *testing.T) {
 		t.Errorf("LatestManifest = %q", got)
 	}
 }
+
+// TestAnUpdateRepointsOnlyTheServersTendStillOwns: installing again (the
+// window's update does, with the new release's build) re-points the
+// entries tend added at the tend that now runs them, and leaves one the
+// person has since pointed at a program of their own — which Remove already
+// counted as theirs. If it regresses, an update overwrites the person's
+// own server with tend's.
+func TestAnUpdateRepointsOnlyTheServersTendStillOwns(t *testing.T) {
+	p, _ := store(t, "v0.23.0", body)
+	ag := newAgents()
+	if _, err := Install(p, "v0.23.0", "/old/tend", ag); err != nil {
+		t.Fatal(err)
+	}
+	for i, e := range ag.snap.Entries {
+		if e.Agent == "codex" {
+			ag.snap.Entries[i].Def.Command = "/home/me/my-whatsapp"
+		}
+	}
+	ag.added, ag.removed = nil, nil
+	res, err := Install(p, "v0.23.0", "/new/tend", ag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := [][2]string{{"claude", "whatsapp"}, {"gemini", "whatsapp"}}; !reflect.DeepEqual(ag.removed, want) {
+		t.Errorf("removed = %v, want only tend's own", ag.removed)
+	}
+	for _, a := range ag.added {
+		if a.Agent == "codex" {
+			t.Errorf("the person's codex server was overwritten: %+v", a)
+		}
+		if a.Def.Command != "/new/tend" {
+			t.Errorf("re-pointed at %q, want /new/tend", a.Def.Command)
+		}
+	}
+	if len(ag.added) != 2 {
+		t.Errorf("added = %+v", ag.added)
+	}
+	for _, e := range ag.snap.Entries {
+		if e.Agent == "codex" && e.Def.Command != "/home/me/my-whatsapp" {
+			t.Errorf("codex runs %q", e.Def.Command)
+		}
+	}
+	var agents []string
+	for _, e := range res.Installed.MCP {
+		agents = append(agents, e.Agent+"="+e.Command)
+	}
+	if want := []string{"claude=/new/tend", "gemini=/new/tend"}; !reflect.DeepEqual(agents, want) {
+		t.Errorf("recorded %q, want %q", agents, want)
+	}
+}
+
+// TestAnAgentWhoseConfigCannotBeReadIsSaid: an agent whose configuration
+// file does not parse is not written, but the install must say so with the
+// reason, as it says an agent it failed to write. If it regresses, the
+// person sees "installed" and that agent simply has no WhatsApp.
+func TestAnAgentWhoseConfigCannotBeReadIsSaid(t *testing.T) {
+	p, _ := store(t, "v0.23.0", body)
+	ag := newAgents()
+	ag.snap.Agents[1].Error = "codex's config.toml: line 3: expected '='"
+	res, err := Install(p, "v0.23.0", "/opt/tend", ag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.Failed["codex"]; got != "codex's config.toml: line 3: expected '='" {
+		t.Errorf("Failed[codex] = %q; want the reason it could not be read", got)
+	}
+	for _, a := range ag.added {
+		if a.Agent == "codex" {
+			t.Errorf("codex was written: %+v", a)
+		}
+	}
+	if len(res.Installed.MCP) != 2 || len(res.Failed) != 1 {
+		t.Errorf("result = %+v", res)
+	}
+}
+
+// TestTheStoreWaitsForAnUpdate: while the window's updater runs (it holds
+// "update" from the download to the restart), an install or removal from
+// the store — the Plugins screen or the CLI — is turned away, saying why;
+// the updater's own installs are not. If it regresses, a store install
+// between the update's steps puts the old release's build over the new one,
+// or fails the update's plugin step.
+func TestTheStoreWaitsForAnUpdate(t *testing.T) {
+	p, _ := store(t, "v0.23.0", body)
+	unlock, err := Lock("update")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	_, err = Install(p, "v0.23.0", "/opt/tend", newAgents())
+	if !errors.Is(err, ErrBusy) || err.Error() != "an update is already running" {
+		t.Errorf("install during an update: %v", err)
+	}
+	if err := Remove("whatsapp", newAgents()); !errors.Is(err, ErrBusy) || err.Error() != "an update is already running" {
+		t.Errorf("remove during an update: %v", err)
+	}
+	if _, err := os.Stat(Path("whatsapp", "tend-whatsapp")); !os.IsNotExist(err) {
+		t.Errorf("installed during an update: %v", err)
+	}
+	if _, err := InstallForUpdate(p, "v0.23.0", "/opt/tend", newAgents()); err != nil {
+		t.Errorf("the updater's own install: %v", err)
+	}
+	unlock()
+	if err := Remove("whatsapp", newAgents()); err != nil {
+		t.Errorf("remove after the update: %v", err)
+	}
+}
+
+// TestAChecksumThatIsNotOneInstallsNothing: a manifest's checksum must be
+// a SHA-256 as manifests write it, not merely present. If it regresses, a
+// manifest with a truncated or upper-case checksum reaches the download,
+// where the comparison is the only guard left.
+func TestAChecksumThatIsNotOneInstallsNothing(t *testing.T) {
+	p, _ := store(t, "v0.23.0", body)
+	for _, bad := range []string{"abc", strings.ToUpper(p.Assets[update.Platform()].SHA256), strings.Repeat("g", 64)} {
+		a := p.Assets[update.Platform()]
+		q := p
+		q.Assets = map[string]update.Asset{update.Platform(): {URL: a.URL, SHA256: bad}}
+		if _, err := Install(q, "v0.23.0", "/opt/tend", newAgents()); !errors.Is(err, ErrNoChecksum) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if _, err := os.Stat(Path("whatsapp", "tend-whatsapp")); !os.IsNotExist(err) {
+		t.Errorf("something was installed: %v", err)
+	}
+}
+
+// TestARecordThatCannotBeSavedSaysTheAgentsWereRegistered: when the record
+// cannot be written after the agents were given the server, the error says
+// so, since a later removal will not know to take those entries out. If it
+// regresses, the person sees a bare file error and reinstalls into the same
+// state.
+func TestARecordThatCannotBeSavedSaysTheAgentsWereRegistered(t *testing.T) {
+	p, _ := store(t, "v0.23.0", body)
+	rec := filepath.Join(filepath.Dir(filepath.Dir(Path("whatsapp", "tend-whatsapp"))), "installed.json.new")
+	if err := os.MkdirAll(filepath.Join(rec, "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Install(p, "v0.23.0", "/opt/tend", newAgents())
+	if err == nil || !strings.Contains(err.Error(), "registered with the agents") || !strings.Contains(err.Error(), "could not be saved") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// TestTendIsNamedByItsResolvedPath: the agents' entries name tend by its
+// path with links resolved, whichever of the CLI, the window or the
+// updater names it, so a data directory reached through a link is one
+// tend. If it regresses, every update re-points every agent's entry.
+func TestTendIsNamedByItsResolvedPath(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "real")
+	if err := os.MkdirAll(filepath.Join(real, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(real, "bin", "tend"), body, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	want, err := filepath.EvalSymlinks(filepath.Join(real, "bin", "tend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{filepath.Join(dir, "link", "bin", "tend"), filepath.Join(real, "bin", "tend")} {
+		if got, err := TendPath(p); err != nil || got != want {
+			t.Errorf("TendPath(%q) = %q, %v; want %q", p, got, err, want)
+		}
+	}
+	t.Chdir(filepath.Join(real, "bin"))
+	if got, err := TendPath("tend"); err != nil || got != want {
+		t.Errorf("TendPath(relative) = %q, %v; want %q", got, err, want)
+	}
+}

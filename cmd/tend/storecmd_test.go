@@ -21,7 +21,8 @@ import (
 // TestThePluginsAreListedInstalledAndRemovedFromTheTerminal: `tend plugin
 // store` lists the release's plugins, install shows the WhatsApp warning and
 // refuses without -yes, -yes puts the binary in place and into the agent's
-// file, and remove undoes both. If it regresses, the terminal cannot add or
+// file, and remove undoes both; an agent whose file does not parse is named,
+// with why, rather than left out in silence. If it regresses, the terminal cannot add or
 // take out a plugin, or installs one whose cost the person never saw. The
 // child runs with every directory it could write to pointed at temp ones, so
 // the owner's own ~/.claude.json is never touched.
@@ -56,6 +57,14 @@ func TestThePluginsAreListedInstalledAndRemovedFromTheTerminal(t *testing.T) {
 	home := t.TempDir()
 	claude := filepath.Join(home, ".claude.json")
 	if err := os.WriteFile(claude, []byte(`{"mcpServers": {}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Codex is installed, but its file does not parse: the install must
+	// say so rather than leave it out in silence.
+	if err := os.MkdirAll(filepath.Join(home, ".codex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".codex", "config.toml"), []byte("[mcp_servers\nnot toml"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	data := filepath.Join(home, "data")
@@ -119,6 +128,9 @@ func TestThePluginsAreListedInstalledAndRemovedFromTheTerminal(t *testing.T) {
 	out, err = run("plugin", "store", "install", "whatsapp", "-yes")
 	if err != nil || !strings.Contains(out, "installed WhatsApp") {
 		t.Fatalf("install -yes = %q, %v", out, err)
+	}
+	if !strings.Contains(out, "could not register with codex: ") {
+		t.Errorf("install -yes = %q; want codex's unreadable file said", out)
 	}
 	if e := claudeEntry(); e == nil {
 		t.Errorf("claude's file does not list whatsapp after the install:\n%s", mustRead(claude))

@@ -29,7 +29,12 @@ import (
 //  2. install — the AppImage renamed over $APPIMAGE and the tend over
 //     <data>/bin/tend, or the .deb given to apt as root (pkexec);
 //  3. plugins — the store's plugins brought to the new release's builds,
-//     before the restart, so the new server finds them;
+//     before the restart, so the new server finds them. A plugin that
+//     fails here (a checksum, the network, the store busy) does not stop
+//     the update: tend and the window are already replaced by then, and
+//     stopping would leave the old server and window running beside them.
+//     The failure is kept (updateNote) and said once the window is back;
+//     the Plugins screen offers the plugin's update as before;
 //  4. handoff — the session's server replaced by the new tend, keeping
 //     the programs in its panes;
 //  5. restart — the window executes its new self with the same arguments.
@@ -37,7 +42,9 @@ import (
 // The whole run holds the store's "update" lock: two windows pressing
 // Update at once would rename over each other and hand the server over
 // twice. The plugins' installs take the store's own "plugins" lock inside
-// it, a different one, so nothing is taken twice.
+// it, a different one, so nothing is taken twice; the store's own installs
+// and removals are turned away while "update" is held (addons.Install), so
+// none slips in between the steps.
 
 // UpdateState is a newer release on offer: its version and notes, how this
 // window was installed ("appimage", "deb", or "none" for a build from a
@@ -142,6 +149,36 @@ func (s *Session) WatchUpdates() {
 	}()
 }
 
+// noWindowBuild is a newer release that publishes no window for how this
+// one was installed.
+type noWindowBuild struct{ version string }
+
+func (e noWindowBuild) Error() string {
+	return "tend " + e.version + " is out, without a window build for this system"
+}
+
+// hasWindowBuild is whether m publishes the window this one would update
+// to: the AppImage or the .deb for this platform, with a URL. A window
+// built from a checkout is offered the release (to say how to update it)
+// whatever the manifest holds.
+func hasWindowBuild(m update.Manifest, kind InstallKind) bool {
+	var assets map[string]update.Asset
+	switch kind {
+	case KindAppImage:
+		if m.Desktop != nil {
+			assets = m.Desktop.AppImage
+		}
+	case KindDeb:
+		if m.Desktop != nil {
+			assets = m.Desktop.Deb
+		}
+	default:
+		return true
+	}
+	a, ok := assets[update.Platform()]
+	return ok && a.URL != ""
+}
+
 // CheckUpdate reads the channel's manifest and offers its release when it
 // is newer than this window. A check that fails (no network, a manifest
 // that is not one) says nothing: a laptop offline is not news, and the next
@@ -153,7 +190,10 @@ func (s *Session) CheckUpdate() { _, _ = s.checkUpdate() }
 // the release out, tend up to date, or the release server not reached.
 func (s *Session) CheckUpdateNow() {
 	newer, err := s.checkUpdate()
+	var noBuild noWindowBuild
 	switch {
+	case errors.As(err, &noBuild):
+		s.status(noBuild.Error())
 	case err != nil:
 		s.status("could not reach the release server: " + err.Error())
 	case newer != "":
@@ -165,6 +205,11 @@ func (s *Session) CheckUpdateNow() {
 
 // checkUpdate is the check: the newer release's version when there is one,
 // and why the manifest could not be read.
+//
+// A release with no window for how this one was installed (no AppImage,
+// or no .deb, for this platform) is not offered: the button would only
+// fail at its first step. The check asked for says it is out without one
+// (errNoWindowBuild); the timer's says nothing, as for no release.
 func (s *Session) checkUpdate() (string, error) {
 	url := manifestURL()
 	if url == "" {
@@ -176,6 +221,20 @@ func (s *Session) checkUpdate() (string, error) {
 	}
 	newer := update.Newer(m.Version, Version)
 	kind, _ := installKind()
+	if newer && !hasWindowBuild(m, kind) {
+		v, _ := update.ParseVersion(m.Version)
+		s.mu.Lock()
+		busy := s.update != nil && s.update.Busy
+		was := s.update
+		if !busy {
+			s.update = nil
+		}
+		s.mu.Unlock()
+		if !busy && was != nil {
+			s.stateChanged()
+		}
+		return "", noWindowBuild{v.String()}
+	}
 	s.mu.Lock()
 	if s.update != nil && s.update.Busy {
 		v := s.update.Version
@@ -299,25 +358,10 @@ func releaseAsset(m update.Manifest, assets map[string]update.Asset, what string
 	if !ok || a.URL == "" {
 		return update.Release{}, fmt.Errorf("%w: no %s for %s in %s", update.ErrNoAsset, what, update.Platform(), m.Version)
 	}
-	if !validSHA256(a.SHA256) {
+	if !addons.ValidSHA256(a.SHA256) {
 		return update.Release{}, fmt.Errorf("the release gives no checksum for its %s, so it cannot be verified", what)
 	}
 	return update.Release{Version: m.Version, URL: a.URL, SHA256: a.SHA256, Platform: update.Platform()}, nil
-}
-
-// validSHA256 is whether s is a SHA-256 as the manifest writes it: 64
-// lowercase hex digits. The .deb's is passed to root's script as an
-// argument, which checks it again, but nothing else is passed there.
-func validSHA256(s string) bool {
-	if len(s) != 64 {
-		return false
-	}
-	for _, r := range s {
-		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
-			return false
-		}
-	}
-	return true
 }
 
 // updateAppImage is the update of an AppImage's window: the new AppImage
@@ -346,7 +390,7 @@ func (s *Session) updateAppImage(self string, m update.Manifest) error {
 	if err != nil {
 		return err
 	}
-	if !validSHA256(tendRel.SHA256) {
+	if !addons.ValidSHA256(tendRel.SHA256) {
 		return errors.New("the release gives no checksum for tend, so it cannot be verified")
 	}
 	data, err := addons.DataDir()
@@ -392,10 +436,21 @@ func (s *Session) updateAppImage(self string, m update.Manifest) error {
 		return fmt.Errorf("putting the new AppImage at %s: %w", appImage, err)
 	}
 
-	if err := s.finishUpdate(m, dataTend, nil); err != nil {
+	if err := s.finishUpdate(m, tendPathOf(dataTend)); err != nil {
 		return err
 	}
 	return s.restartAs(appImage)
+}
+
+// tendPathOf is the tend at p as the agents' MCP entries name it
+// (addons.TendPath, as the CLI and the Plugins screen name it), or p when
+// it cannot be resolved: compared unresolved, a data directory reached
+// through a link rewrote every agent's entry at each update.
+func tendPathOf(p string) string {
+	if real, err := addons.TendPath(p); err == nil {
+		return real
+	}
+	return p
 }
 
 // mustVersion is v parsed, or the zero version, which every release is
@@ -410,10 +465,10 @@ func mustVersion(v string) update.Version {
 // password, the plugins, the handoff to the tend the package put beside the
 // window, and the window run again from where apt put it.
 //
-// A tend-whatsapp .deb is replaced by the new package (Conflicts,
-// Replaces), so apt removes it: the store's WhatsApp goes in first, which
-// `tend whatsapp` finds before any other, so the agents' WhatsApp keeps
-// working the moment the old one goes.
+// There is no tend-whatsapp package to replace here: this updater ships in
+// the package that Conflicts with and Replaces it, so apt took it out when
+// this window was installed (the upgrade from v0.22.0 is by hand, and
+// CHANGELOG says to install WhatsApp from the store after it).
 func (s *Session) updateDeb(self string, m update.Manifest) error {
 	if m.Desktop == nil {
 		return fmt.Errorf("%w: %s publishes no window", update.ErrNoAsset, m.Version)
@@ -433,15 +488,6 @@ func (s *Session) updateDeb(self string, m update.Manifest) error {
 	}
 	tend := filepath.Join(filepath.Dir(self), "tend")
 
-	var first []string
-	if _, err := os.Stat(filepath.Join(dpkgInfo, "tend-whatsapp.list")); err == nil {
-		s.step("plugins")
-		if err := installPlugins(m, tend, func(id string, _ bool) bool { return id == "whatsapp" }); err != nil {
-			return err
-		}
-		first = []string{"whatsapp"}
-	}
-
 	s.step("install")
 	f, err := os.Open(downloaded)
 	if err != nil {
@@ -449,16 +495,11 @@ func (s *Session) updateDeb(self string, m update.Manifest) error {
 	}
 	err = runCommandInput(f, "pkexec", "/bin/sh", "-c", debScript(), "sh", pkg.SHA256)
 	f.Close()
-	if pkexecRefused(err) && len(first) > 0 {
-		// Cancelled, but not with nothing changed: WhatsApp is the
-		// store's now, and the old package is still there beside it.
-		return errors.New("Update cancelled (WhatsApp now runs from the store's copy)")
-	}
 	if err != nil {
 		return err
 	}
 
-	if err := s.finishUpdate(m, tend, first); err != nil {
+	if err := s.finishUpdate(m, tendPathOf(tend)); err != nil {
 		return err
 	}
 	return s.restartAs(self)
@@ -477,6 +518,11 @@ func (s *Session) updateDeb(self string, m update.Manifest) error {
 // constant and the checksum an argument, checked to be one before it is
 // used, so nothing passed in can become a command. Every failure exits 1,
 // so pkexec's 126 and 127 (the password refused) mean only that.
+//
+// apt-get waits up to two minutes for dpkg's lock (DPkg::Lock::Timeout)
+// rather than failing at once: Ubuntu's unattended upgrades hold it for
+// minutes at a time, often just after the machine starts, which is when
+// the window has just offered the update.
 func debScript() string {
 	return `set -u
 umask 077
@@ -489,26 +535,21 @@ trap 'exit 1' HUP INT TERM
 P=$D/tend-desktop.deb
 cat > "$P" || exit 1
 printf '%s  %s\n' "$S" "$P" | sha256sum -c --status - || { echo "the package does not match its checksum; nothing was installed" >&2; exit 1; }
-apt-get install -y "$P" || exit 1
+apt-get -o DPkg::Lock::Timeout=120 install -y "$P" || exit 1
 `
 }
 
-// finishUpdate brings the store's plugins to the release's builds (all but
-// those done already), then hands the session's server over to the tend at
-// path. A session on another machine keeps its own server, on its own
-// version.
-func (s *Session) finishUpdate(m update.Manifest, tend string, done []string) error {
+// finishUpdate brings the store's plugins to the release's builds, then
+// hands the session's server over to the tend at path. A session on
+// another machine keeps its own server, on its own version.
+//
+// A plugin that fails does not stop it (see the steps above): what failed
+// is kept for the window to say once it has restarted (saveUpdateNote),
+// and the update goes on to the handoff and the restart.
+func (s *Session) finishUpdate(m update.Manifest, tend string) error {
 	s.step("plugins")
-	want := func(id string, installed bool) bool {
-		for _, d := range done {
-			if d == id {
-				return false
-			}
-		}
-		return installed
-	}
-	if err := installPlugins(m, tend, want); err != nil {
-		return err
+	if err := installPlugins(m, tend); err != nil {
+		saveUpdateNote("tend is updated, but its plugins were not: " + err.Error() + "; the Plugins screen offers their update")
 	}
 	if s.place.Host != "" {
 		return nil
@@ -520,13 +561,12 @@ func (s *Session) finishUpdate(m update.Manifest, tend string, done []string) er
 	return nil
 }
 
-// installPlugins installs the release's build of each plugin that want
-// says to, given whether it is installed now: the installed ones whose
-// build differs from the release's, and, before a .deb update, WhatsApp to
-// replace the tend-whatsapp package. A registration with an agent that
-// fails does not fail the update: the plugin is in place, and the store
-// screen says which agent to fix.
-func installPlugins(m update.Manifest, tend string, want func(id string, installed bool) bool) error {
+// installPlugins installs the release's build of each installed plugin
+// whose build differs from the release's. A registration with an agent
+// that fails does not fail it: the plugin is in place, and the store
+// screen says which agent to fix. One plugin that fails does not stop the
+// others; the error names each that failed.
+func installPlugins(m update.Manifest, tend string) error {
 	list, err := addons.List()
 	if err != nil {
 		return err
@@ -536,12 +576,13 @@ func installPlugins(m update.Manifest, tend string, want func(id string, install
 		have[in.ID] = in
 	}
 	var agents addons.Agents
+	var errs []error
 	for _, p := range m.Plugins {
 		in, installed := have[p.ID]
-		if !want(p.ID, installed) {
+		if !installed {
 			continue
 		}
-		if a, ok := p.Assets[update.Platform()]; installed && ok && a.SHA256 == in.SHA256 {
+		if a, ok := p.Assets[update.Platform()]; ok && a.SHA256 == in.SHA256 {
 			continue
 		}
 		if agents == nil {
@@ -549,11 +590,46 @@ func installPlugins(m update.Manifest, tend string, want func(id string, install
 				return err
 			}
 		}
-		if _, err := addons.Install(p, m.Version, tend, agents); err != nil {
-			return fmt.Errorf("updating the plugin %s: %w", p.ID, err)
+		if _, err := addons.InstallForUpdate(p, m.Version, tend, agents); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", p.ID, err))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
+}
+
+// updateNoteFile is where an update keeps what it has to say after the
+// restart: the window that would have said it is replaced by then.
+func updateNoteFile() (string, error) {
+	dir, err := addons.DataDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, ".update-note"), nil
+}
+
+// saveUpdateNote keeps msg for the window after the restart (TakeUpdateNote).
+// Failing to keep it costs only the note: the Plugins screen still offers
+// what was not updated.
+func saveUpdateNote(msg string) {
+	if path, err := updateNoteFile(); err == nil {
+		_ = os.MkdirAll(filepath.Dir(path), 0o755)
+		_ = os.WriteFile(path, []byte(msg), 0o600)
+	}
+}
+
+// TakeUpdateNote is what the last update had to say after its restart,
+// once, and "" when it had nothing: the main window says it at start.
+func TakeUpdateNote() string {
+	path, err := updateNoteFile()
+	if err != nil {
+		return ""
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	_ = os.Remove(path)
+	return string(b)
 }
 
 // restartAs executes the window at path with this window's arguments,
