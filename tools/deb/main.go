@@ -1,25 +1,27 @@
-// Command deb writes the Debian packages of tend's three programs (#75):
-// tend, tend-desktop and tend-whatsapp, each from a binary already built,
-// with dpkg-deb and nothing from the network.
+// Command deb writes the Debian packages of tend's programs (#75): tend,
+// and tend-desktop, each from a binary already built, with dpkg-deb and
+// nothing from the network.
 //
 //	go run ./tools/deb -version v0.18.0 -out dist \
-//	    -tend bin/tend -desktop desktop/bin/tend-desktop -whatsapp whatsapp/bin/tend-whatsapp
+//	    -tend bin/tend -desktop desktop/bin/tend-desktop
 //
-// A program left out (-desktop "", for a machine without Qt) is a package
-// not written. `make deb` builds the binaries and runs this.
+// -tend alone writes tend's package, for a machine without Qt. With
+// -desktop too, tend-desktop's package carries /usr/bin/tend as well: the
+// window is the whole of tend, so one install and one update cover both. It
+// provides tend at its own version, and conflicts with and replaces tend
+// and tend-whatsapp: the first because both would own /usr/bin/tend, the
+// second because the old WhatsApp package depends on tend of its own
+// version and would hold the window back from upgrading. WhatsApp has no
+// package any more; tend's plugin store installs it. `make deb` builds the
+// binaries and runs this.
 //
-// tend and tend-whatsapp are static and depend on nothing. tend-desktop is
-// linked against the Qt 6 of the machine that built it, so its Depends are
-// what dpkg-shlibdeps reads from the binary — the same tool Debian's own
+// tend is static and depends on nothing. tend-desktop is linked against the
+// Qt 6 of the machine that built it, so its Depends are what
+// dpkg-shlibdeps reads from the binary — the same tool Debian's own
 // packages are built with — plus the QML modules it imports, which no
 // linker sees: without them the window fails at start with "module
 // QtQuick is not installed". The browser tab's QtWebEngine is a Recommends,
 // since tend-desktop loads it only when a browser tab opens.
-//
-// Both other packages depend on tend of the same version: tend-desktop
-// starts every session's server with the tend beside it (both are in
-// /usr/bin), and tend-whatsapp is run by `tend whatsapp` and talks to the
-// session the same way.
 package main
 
 import (
@@ -47,10 +49,9 @@ func main() {
 	maintainer := flag.String("maintainer", "Auth Tecnologia Ltda <seguranca@auth.com.br>", "the packages' Maintainer field")
 	tend := flag.String("tend", "", "the tend binary (static); empty skips its package")
 	desktop := flag.String("desktop", "", "the tend-desktop binary; empty skips its package")
-	whatsapp := flag.String("whatsapp", "", "the tend-whatsapp binary (static); empty skips its package")
 	flag.Parse()
 	b := builder{arch: *arch, out: *out, root: *root, maintainer: *maintainer}
-	if err := b.run(*version, *tend, *desktop, *whatsapp); err != nil {
+	if err := b.run(*version, *tend, *desktop); err != nil {
 		fmt.Fprintln(os.Stderr, "deb:", err)
 		os.Exit(1)
 	}
@@ -98,6 +99,8 @@ type builder struct {
 type pkg struct {
 	name, summary, about string
 	depends, recommends  []string
+	provides, conflicts  []string
+	replaces             []string
 	files                []file
 }
 
@@ -108,18 +111,20 @@ type file struct {
 	mode fs.FileMode
 }
 
-func (b builder) run(describe, tend, desktop, whatsapp string) error {
+func (b builder) run(describe, tend, desktop string) error {
 	version, err := DebVersion(describe)
 	if err != nil {
 		return err
 	}
-	if tend == "" && desktop == "" && whatsapp == "" {
-		return errors.New("no binaries given: -tend, -desktop, -whatsapp")
+	if tend == "" && desktop == "" {
+		return errors.New("no binaries given: -tend, -desktop")
+	}
+	if desktop != "" && tend == "" {
+		return errors.New("the window's package carries tend: -tend is required")
 	}
 	if b.shlibdeps == nil {
 		b.shlibdeps = shlibdeps
 	}
-	same := fmt.Sprintf("tend (= %s)", version)
 	var pkgs []pkg
 	if tend != "" {
 		pkgs = append(pkgs, pkg{
@@ -140,7 +145,7 @@ func (b builder) run(describe, tend, desktop, whatsapp string) error {
 		if err != nil {
 			return err
 		}
-		depends := append([]string{same}, splitDepends(libs)...)
+		depends := splitDepends(libs)
 		pkgs = append(pkgs, pkg{
 			name:    "tend-desktop",
 			summary: "tend in a window",
@@ -148,20 +153,18 @@ func (b builder) run(describe, tend, desktop, whatsapp string) error {
 				"tabs and agents as the terminal tend, drawn by Qt Quick.",
 			depends:    append(depends, desktopQML...),
 			recommends: desktopRecommends,
+			// It is tend too: it provides it, and takes the place of the
+			// packages that held /usr/bin/tend or depended on it.
+			provides:  []string{fmt.Sprintf("tend (= %s)", version)},
+			conflicts: []string{"tend", "tend-whatsapp"},
+			replaces:  []string{"tend", "tend-whatsapp"},
 			files: []file{
+				{path: binDir + "/tend", from: tend, mode: 0o755},
+				{path: appsDir + "/tend.desktop", data: []byte(launcher.Entry(binDir+"/tend", "")), mode: 0o644},
+				{path: iconSVG, data: launcher.Icon(), mode: 0o644},
 				{path: binDir + "/tend-desktop", from: desktop, mode: 0o755},
 				{path: appsDir + "/tend-desktop.desktop", data: []byte(launcher.WindowEntry(binDir+"/tend-desktop", "")), mode: 0o644},
 			},
-		})
-	}
-	if whatsapp != "" {
-		pkgs = append(pkgs, pkg{
-			name:    "tend-whatsapp",
-			summary: "WhatsApp for tend's agents",
-			about: "tend-whatsapp links the owner's WhatsApp to a tend session, so agents\n" +
-				"can be followed and answered from the phone. `tend whatsapp` runs it.",
-			depends: []string{same},
-			files:   []file{{path: binDir + "/tend-whatsapp", from: whatsapp, mode: 0o755}},
 		})
 	}
 	if err := os.MkdirAll(b.out, 0o755); err != nil {
@@ -268,6 +271,14 @@ func Control(p pkg, version, arch, maintainer string, size int64) string {
 	}
 	if len(p.recommends) > 0 {
 		fmt.Fprintf(&b, "Recommends: %s\n", strings.Join(p.recommends, ", "))
+	}
+	for _, f := range []struct {
+		name  string
+		items []string
+	}{{"Provides", p.provides}, {"Conflicts", p.conflicts}, {"Replaces", p.replaces}} {
+		if len(f.items) > 0 {
+			fmt.Fprintf(&b, "%s: %s\n", f.name, strings.Join(f.items, ", "))
+		}
 	}
 	fmt.Fprintf(&b, "Description: %s\n", p.summary)
 	for _, line := range strings.Split(p.about, "\n") {

@@ -240,17 +240,18 @@ whatsapp-install: whatsapp
 	mv -f "$(INSTALL_DIR)/.tend-whatsapp.new" "$(INSTALL_DIR)/tend-whatsapp"
 	@echo "installed $(INSTALL_DIR)/tend-whatsapp ($(VERSION))"
 
-## deb: the Debian packages of the three programs, for this machine's
-## architecture, in dist/: tend_<v>_<arch>.deb, tend-desktop_… and
-## tend-whatsapp_… (tools/deb). Needs dpkg-deb, dpkg-shlibdeps (dpkg-dev) and
+## deb: the Debian packages, for this machine's architecture, in dist/:
+## tend_<v>_<arch>.deb and tend-desktop_…, which carries tend too and
+## replaces tend and the old tend-whatsapp (tools/deb). WhatsApp has no
+## package: the plugin store installs it. Needs dpkg-deb, dpkg-shlibdeps (dpkg-dev) and
 ## what `make desktop` needs; NO_DESKTOP=1 leaves the desktop's out, for a
 ## machine without Qt. Run it after `make dist`, which empties dist/.
 # Built here and not cross-compiled: tend-desktop is cgo against this
 # machine's Qt, so its package is for the distribution it was built on, and
 # its Depends are read from the binary by dpkg-shlibdeps.
-deb: build whatsapp $(if $(NO_DESKTOP),,desktop)
+deb: build $(if $(NO_DESKTOP),,desktop)
 	$(GO) run ./tools/deb -version $(VERSION) -out dist -tend bin/tend \
-		-whatsapp whatsapp/bin/tend-whatsapp $(if $(NO_DESKTOP),,-desktop desktop/bin/tend-desktop)
+		$(if $(NO_DESKTOP),,-desktop desktop/bin/tend-desktop)
 
 ## appimage: dist/tend-desktop-<v>-<arch>.AppImage, tend-desktop with its Qt
 ## inside (tools/appimage). Needs appimagetool on PATH (or APPIMAGETOOL=...),
