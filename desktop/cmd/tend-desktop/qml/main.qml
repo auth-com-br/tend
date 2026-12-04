@@ -1683,7 +1683,7 @@ Window {
             mcp: "panels/MCP.qml", permissions: "panels/Permissions.qml", agents: "panels/Agents.qml",
             sessions: "panels/Sessions.qml", context: "panels/Context.qml", about: "panels/About.qml",
             notes: "panels/Notes.qml", phone: "panels/Phone.qml", keys: "panels/Keys.qml",
-            servers: "panels/Servers.qml", companies: "panels/Companies.qml"
+            servers: "panels/Servers.qml", companies: "panels/Companies.qml", store: "panels/Store.qml"
         })
         active: screens[st.panel] !== undefined
         source: screens[st.panel] || ""

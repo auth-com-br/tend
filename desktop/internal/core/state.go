@@ -112,6 +112,7 @@ type State struct {
 	Phone           *PhoneState     `json:"phone,omitempty"`
 	Servers         *ServersState   `json:"servers,omitempty"`
 	CompaniesScreen *CompaniesState `json:"companiesScreen,omitempty"`
+	Store           *StoreState     `json:"store,omitempty"`
 	// Dock is the right side, while it is open; DockWidth the width its
 	// panel was last dragged to, kept between runs (0, its own).
 	Dock      *DockState `json:"dock,omitempty"`

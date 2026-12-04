@@ -52,6 +52,7 @@ type toolScreens struct {
 	phone     *PhoneState
 	servers   *serversScreen
 	companies *companiesScreen
+	store     *storeScreen
 	// pending is what a "yes" to the open screen's question does.
 	pending func() error
 }
@@ -86,6 +87,9 @@ func (s *Session) panelOpened(name string) {
 		load = func() { s.loadServers("") }
 	case panelCompanies:
 		s.tools.companies = &companiesScreen{}
+	case panelStore:
+		s.tools.store = &storeScreen{loading: true}
+		load = func() { s.loadStore("", false) }
 	case panelPhone:
 		s.tools.phone = &PhoneState{}
 		load = func() { s.phoneCall(proto.MethodWebStatus, "") }
@@ -143,6 +147,8 @@ func (s *Session) toolStateLocked(st *State) {
 		st.Servers = s.serversStateLocked()
 	case s.panel == panelCompanies && t.companies != nil:
 		st.CompaniesScreen = s.companiesStateLocked()
+	case s.panel == panelStore && t.store != nil:
+		st.Store = s.storeStateLocked()
 	case s.panel == panelPhone && t.phone != nil:
 		p := *t.phone
 		p.URLs = append([]string(nil), p.URLs...)
