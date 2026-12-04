@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -149,7 +150,40 @@ func (a *attached) waitForScreen(t *testing.T, what string, cond func(string) bo
 		time.Sleep(20 * time.Millisecond)
 	}
 	dumpGoroutinesOnCI(t)
+	a.dumpClientOnCI(t)
 	t.Fatalf("timed out waiting for %s; the screen was:\n%s", what, a.text())
+}
+
+// dumpClientOnCI logs, when a wait times out on CI, the end of what the
+// client wrote and then what each of its goroutines was doing. The client is
+// a process of its own, which dumpGoroutinesOnCI cannot see into: on SIGQUIT
+// the Go runtime prints every goroutine to its stderr, which is the pty this
+// harness records. TestReloadingSettingsAppliesThemWithoutARestart's
+// timeouts on CI found the in-process server idle, waiting for the next
+// request, so whatever stopped is in the client.
+func (a *attached) dumpClientOnCI(t *testing.T) {
+	if os.Getenv("CI") == "" || a.pty == nil {
+		return
+	}
+	before := a.raw()
+	t.Logf("the client's last output:\n%q", tail(before, 4096))
+	if err := a.pty.Signal(syscall.SIGQUIT); err != nil {
+		t.Logf("signalling the client: %v", err)
+		return
+	}
+	// Waited for until the client's output stops growing: the dump is one
+	// burst, and the process exits after it.
+	deadline := time.Now().Add(5 * time.Second)
+	seen, still := len(before), 0
+	for time.Now().Before(deadline) && still < 10 {
+		time.Sleep(50 * time.Millisecond)
+		if n := len(a.raw()); n != seen {
+			seen, still = n, 0
+		} else if n > len(before) {
+			still++
+		}
+	}
+	t.Logf("the client's goroutines on SIGQUIT:\n%s", a.raw()[len(before):])
 }
 
 // dumpGoroutinesOnCI logs every goroutine of the test process when a wait
