@@ -179,8 +179,12 @@ func copyArgs(path string, args []string) []string {
 // the user's for root to read by path, which another process of the user
 // could swap for a link while the password dialog is open (the first
 // version's temp file). What the stream may hold is checked before it is
-// used: tar unpacks into a fresh directory beside the copy, owned by no one
-// it names (--no-same-owner) and with the umask's permissions; anything
+// used: tar unpacks into a fresh directory beside the copy, 0700 while it
+// is unchecked (no one else can reach what tar makes there, a device node
+// from a stream another process of the user's substituted through
+// /proc/<pid>/fd), owned by no one it names (--no-same-owner) and with the
+// umask's permissions; GNU tar has no switch to refuse special files, so
+// they are refused after it, in that closed directory: anything
 // that is not a file, a directory or a link is refused (a device node, a
 // fifo), and so is a link whose target, resolved, leaves the tree. While
 // it unpacks, GNU tar itself keeps a later member from being written
@@ -189,7 +193,9 @@ func copyArgs(path string, args []string) []string {
 // the tree is root's (chown -h, so links are changed, not followed), no
 // one else's to write, with no set-id bit, and is renamed over the old
 // copy, so a running copy keeps its files and a failure leaves the old
-// one whole.
+// one whole. The whole run holds a lock beside the copy (flock): a second
+// run's removal and unpacking of the new directory, between this one's
+// check and its rename, would put an unchecked tree in /opt.
 //
 // The profile is this script's own text, a quoted here-document: it is a
 // constant of the build, not anything read. It is written beside its place
@@ -204,15 +210,17 @@ func sandboxScript() string {
 umask 022
 O=$1 V=$2 P=$3
 N=$O.new
+mkdir -p -- "$(dirname -- "$O")" || exit 1
+exec 9>>"$O.lock" && flock 9 || exit 1
 fail() { rm -rf -- "$N"; exit 1; }
-rm -rf -- "$N" && mkdir -p -- "$N" || fail
+rm -rf -- "$N" && mkdir -m 0700 -- "$N" || fail
 tar -x --no-same-owner --no-same-permissions -C "$N" -f - || fail
 if [ -n "$(find "$N" ! -type f ! -type d ! -type l -print -quit)" ]; then
   echo "the copy holds something that is not a file, a directory or a link" >&2; fail
 fi
 R=$(readlink -f -- "$N") || fail
 find "$N" -type l -exec sh -c 'r=$1; shift; for l; do t=$(readlink -f -- "$l") || exit 1; case "$t" in "$r"/*) ;; *) echo "a link leaves the copy: $l" >&2; exit 1;; esac; done' sh "$R" {} + || fail
-chown -R -h 0:0 -- "$N" && chmod -R u-s,g-s,go-w -- "$N" || fail
+chown -R -h 0:0 -- "$N" && chmod -R u-s,g-s,go-w -- "$N" && chmod 0755 -- "$N" || fail
 printf '%s\n' "$V" > "$N/VERSION" || fail
 rm -rf -- "$O.old"
 if [ -e "$O" ]; then mv -- "$O" "$O.old" || fail; fi
@@ -332,12 +340,14 @@ func (s *Session) AllowSandbox(url string) error {
 	return err
 }
 
-// becomeSandboxCopy re-executes the AppImage's window from the copy just
-// installed. The copy itself, whose profile was only out of date, carries
-// on: the profile names it, loaded now.
+// becomeSandboxCopy re-executes the window from the copy just installed:
+// the AppImage's, which runs from the mount, and the copy's own too.
+// AppArmor labels a process when it execs, so a copy that started while no
+// profile named it (the profile removed, as the undo says, and allowed
+// again from that window) stays unconfined after the profile is loaded,
+// and its Chromium would crash all the same.
 func becomeSandboxCopy(url string) error {
-	self, err := os.Executable()
-	if err != nil || InSandboxCopy(self) {
+	if _, err := os.Executable(); err != nil {
 		return nil
 	}
 	args := copyArgs(optBinary(), os.Args)

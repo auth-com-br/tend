@@ -233,9 +233,31 @@ func detachedServerArgs(tendPath, name, log string, env []string) []string {
 	args := []string{"--user", "--collect", "--quiet", "--same-dir",
 		"-p", "StandardOutput=append:" + log, "-p", "StandardError=append:" + log}
 	for _, kv := range env {
-		args = append(args, "--setenv="+kv)
+		// systemd refuses the whole command line for one name outside
+		// [A-Za-z0-9_] (an exported bash function, BASH_FUNC_x%%, or a
+		// name with a dot), and a refused systemd-run would put the
+		// server, and every pane, back under the window's profile. Such
+		// a name is left out: a program reads none of them by name.
+		if name, _, _ := strings.Cut(kv, "="); systemdEnvName(name) {
+			args = append(args, "--setenv="+kv)
+		}
 	}
 	return append(args, "--", tendPath, "serve", "-s", name)
+}
+
+// systemdEnvName is whether systemd accepts name as an environment
+// variable's (its env_name_is_valid): letters, digits and underscores, not
+// starting with a digit.
+func systemdEnvName(name string) bool {
+	if name == "" || (name[0] >= '0' && name[0] <= '9') {
+		return false
+	}
+	for _, r := range name {
+		if !(r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')) {
+			return false
+		}
+	}
+	return true
 }
 
 // appRuntimeVars are what an AppImage's runtime exports to the window: where

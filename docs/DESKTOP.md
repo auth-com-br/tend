@@ -188,8 +188,9 @@ once that agents may create namespaces.
 
 The cost: about 470 MB in `/opt`, and a password at each AppImage update on
 these systems. To undo it: `sudo apparmor_parser -R
-/etc/apparmor.d/tend-desktop-webengine`, then remove that file and
-`/opt/tend-desktop`. Checked on Xvfb with every path pointed at temp
+/etc/apparmor.d/tend-desktop-webengine`, then remove that file,
+`/opt/tend-desktop` and `/opt/tend-desktop.lock` (the lock two runs of the
+copy wait on). Checked on Xvfb with every path pointed at temp
 directories and the root script run as the user; the real AppArmor
 behaviour, the label's inheritance and `systemd-run --user` on a 24.04 system
 are not yet verified.
