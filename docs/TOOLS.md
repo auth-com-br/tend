@@ -583,8 +583,11 @@ time is not seen through.
 
 The agents can read your WhatsApp conversations and draft replies to your
 customers; only you send them. It is `tend-whatsapp`, a program of its own
-beside tend (its dependencies would have made tend 16 MB heavier), built
-from the repository with `make whatsapp-install`; `tend whatsapp …` runs it.
+beside tend (its dependencies would have made tend 16 MB heavier); `tend
+whatsapp …` runs it. There is no package for it: install it from the window's
+Plugins screen, or `tend plugin store install whatsapp` (which shows the
+warning below and asks before downloading, and wires it to every agent
+tend knows). From a checkout, `make whatsapp-install` builds it.
 
 **Read this before linking.** tend links your number as a companion
 device, as WhatsApp Web does, through [whatsmeow](https://github.com/tulir/whatsmeow),

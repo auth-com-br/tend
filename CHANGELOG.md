@@ -5,6 +5,17 @@ release's notes on GitHub and what "what's new" shows inside tend.
 
 ## Unreleased
 
+#### New
+- **One install.** tend-desktop's .deb carries tend, so one file and one `apt install` cover the window and the terminal; there is no separate tend or tend-whatsapp package to fetch. For any Linux there is an AppImage, which carries Qt, the browser and tend. (Built by CI; the first release to carry it is the one that lists it.)
+- **The window updates itself.** At start and every 6 hours it checks for a new version (the palette's "Check for updates" asks at once), and "Update" downloads it, brings tend and the installed plugins to the release's, hands the server over so the programs in the panes keep running, and restarts the window. A .deb asks for the password once.
+- **A plugin store.** The window's Plugins screen and `tend plugin store [install|remove <id>]` install tend's plugins from the release's catalog, with no password, and wire them to every agent. WhatsApp is installed from there; its .deb is gone.
+- **The browser's sandbox on Ubuntu 24.04 and newer.** There, a browser tab offers "Allow the browser": one password copies the AppImage to `/opt/tend-desktop` (about 470 MB) under an AppArmor profile that grants only user namespaces to it. The sandbox stays on. After an AppImage update the tab offers to update the copy, with the password again.
+
+#### Changed
+- **The window reconnects after losing its server** as the terminal does, and starts one if none answers, so `tend kill -server` with a window open brings the session back.
+- **`tend update`, on a tend the window's .deb installed,** names the window's Update as the way.
+- A tab's window keeps running the old binary after an update until it is closed and opened again.
+
 ## v0.22.0 — 2026-12-03
 
 #### Changed

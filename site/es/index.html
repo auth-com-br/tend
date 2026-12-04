@@ -17,7 +17,7 @@
   <link rel="alternate" hreflang="zh-CN" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="zh" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="x-default" href="https://tend.auth.com.br/">
-  <link rel="stylesheet" href="../site.css?v=9943e21104">
+  <link rel="stylesheet" href="../site.css?v=b5de245e04">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
@@ -245,8 +245,8 @@
             <li>Reimporta una conversación antigua y pide de nuevo al teléfono sus fotos (próxima versión)</li>
           </ul>
           <p class="plugin-actions">
-            <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.22.0/tend-whatsapp_0.22.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Descargar tend-whatsapp · .deb</a>
-            <code>make whatsapp-install</code>
+            <span class="plugin-how"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Instálalo desde los Plugins de la ventana</span>
+            <code>tend plugin store install whatsapp</code>
           </p>
           <p class="plugin-fine">Vincula tu número como dispositivo acompañante, como WhatsApp Web — lo que va contra los términos de WhatsApp, y tend lo avisa antes de vincular. Lo que guarda queda en tu máquina, y desconectar lo borra todo.</p>
         </div>
@@ -296,11 +296,9 @@
       </div>
       <h3 class="dl-h">Descarga la ventana</h3>
       <p class="dl-links">
-        <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.22.0/tend-desktop_0.22.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 · .deb</a>
-        <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.22.0/tend_0.22.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>tend · .deb</a>
-        <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.22.0/tend-whatsapp_0.22.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>tend-whatsapp · .deb</a>
+        <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.22.0/tend-desktop_0.22.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 (.deb)</a>
       </p>
-      <p class="note">Compilado con Qt 6.10 en Ubuntu 26.04 y empaquetado para él; para otro Linux, compílalo desde el código (make desktop). El paquete de la ventana necesita el de tend de la misma versión: descarga los dos y ejecuta <code>sudo apt install ./tend_0.22.0_amd64.deb ./tend-desktop_0.22.0_amd64.deb</code>. WhatsApp es un paquete aparte y vincula tu número como WhatsApp Web, lo que va contra los términos de WhatsApp. Aún no hay ventana para macOS ni Windows. <a href="https://github.com/auth-com-br/tend/releases/tag/v0.22.0">todos los archivos de la versión</a></p>
+      <p class="note">Compilado con Qt 6.10 en Ubuntu 26.04 y empaquetado para él: un solo archivo, con tend dentro, que se instala con <code>sudo apt install ./tend-desktop_0.22.0_amd64.deb</code>. Una vez instalada, la ventana se actualiza a sí misma, a tend y a los plugins. Para otro Linux, compílalo desde el código (make desktop). WhatsApp es un plugin, que se instala desde los Plugins de la ventana; vincula tu número como WhatsApp Web, lo que va contra los términos de WhatsApp. Aún no hay ventana para macOS ni Windows. <a href="https://github.com/auth-com-br/tend/releases/tag/v0.22.0">todos los archivos de la versión</a></p>
     </section>
 
     <section id="tools">
