@@ -181,10 +181,47 @@ old copy. The profile is the script's own text. The script is a constant,
 its paths arguments. A profile the parser refuses is removed, and the
 installed one is compared with the one the build writes, so a stale one is
 offered again. The window run from `/opt` starts a session's server through
-`systemd-run --user --collect`, so the server — and every shell and agent in
-its panes — is not the window's child and does not inherit its profile;
-where `systemd-run --user` fails, it starts the server as before and says
-once that agents may create namespaces.
+`systemd-run --user --collect -p ExitType=cgroup`, so the server — and every
+shell and agent in its panes — is not the window's child and does not
+inherit its profile; where `systemd-run --user` fails, it starts the server
+as before and says once that agents may create namespaces.
+
+What living in a systemd unit means for the session (`connect.go`,
+`detachedServerArgs`, says why each property is set):
+
+- A handoff starts the new server as the old one's child, in the same unit,
+  and the old one exits. With systemd's default `ExitType=main` the unit
+  would end with it and kill the new server and every pane; `ExitType=cgroup`
+  keeps the unit while any process in it lives (systemd 250 or newer; 24.04
+  has 255, and an older systemd refuses the property, which is the fallback
+  above).
+- `KillMode` stays the default, `control-group`: stopping the unit
+  (`systemctl --user stop`) ends all of the session.
+- The unit is the user manager's, and **ends at logout when lingering is
+  off** (`loginctl enable-linger` keeps it): the session's server, every
+  shell and every agent go with it, where a server started without systemd
+  outlives the login. A window started after logging in again starts a new
+  server and the panes come back as new shells.
+- `tend kill -server` stops the server and its panes' shells; a program a
+  pane detached (`setsid`, `nohup … &`) stays in the unit, which ends when
+  the last of them does — as it would outlive a server started without
+  systemd.
+
+What the window from `/opt` starts directly, not through the server, keeps
+its profile — the right to make namespaces: the browser opening a link
+outside (`xdg-open`), `tend whatsapp transcribe-setup`, `tend machine add`.
+They run for a moment, at the person's click, and are not agents. One
+lasts: the WhatsApp screen's "start" runs `tend whatsapp status`, which
+starts tend-whatsapp's daemon when none answers, and that daemon keeps the
+profile while it runs (a daemon an agent's `tend whatsapp` started, from a
+pane, does not).
+
+When the copy is updated, the old tree is moved aside, the new moved into
+place (the old one moved back if that fails), and the old one removed. A
+window still running from the old copy keeps the files it has open, but
+anything it opens later by path — a `QtWebEngineProcess` for a new tab — is
+the new copy's, another version's: reopen such windows after "Update the
+browser's copy".
 
 The cost: about 470 MB in `/opt`, and a password at each AppImage update on
 these systems. To undo it: `sudo apparmor_parser -R
@@ -193,7 +230,8 @@ these systems. To undo it: `sudo apparmor_parser -R
 copy wait on). Checked on Xvfb with every path pointed at temp
 directories and the root script run as the user; the real AppArmor
 behaviour, the label's inheritance and `systemd-run --user` on a 24.04 system
-are not yet verified.
+— including that a handoff, and so an update, keeps the unit and its panes
+with `ExitType=cgroup` — are not yet verified, and must be before a release.
 
 ### Updating, and the Plugins screen
 

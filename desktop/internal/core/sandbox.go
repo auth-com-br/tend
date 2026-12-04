@@ -169,6 +169,32 @@ func copyArgs(path string, args []string) []string {
 	return out
 }
 
+// withoutURL is args less any -url flag and its value (-url x, -url=x, and
+// the same with two dashes). The page is one the window opened once: a
+// window that became its copy to open it was given it again by
+// becomeSandboxCopy, and every restart after (an update's, the next
+// becoming) reused those arguments, so each reopened that page.
+func withoutURL(args []string) []string {
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if i > 0 && (a == "-url" || a == "--url") {
+			i++ // and its value
+			continue
+		}
+		if i > 0 && (strings.HasPrefix(a, "-url=") || strings.HasPrefix(a, "--url=")) {
+			continue
+		}
+		out = append(out, a)
+		if i > 0 && a == "--" {
+			// After --, nothing is a flag.
+			out = append(out, args[i+1:]...)
+			break
+		}
+	}
+	return out
+}
+
 // sandboxScript is what pkexec runs as root, with the copy's directory
 // ($1), this build's version ($2) and the profile's path ($3) as its
 // arguments and the AppImage's tree on stdin, as a tar the window writes
@@ -196,8 +222,12 @@ func copyArgs(path string, args []string) []string {
 // placeholder file until the end. Then
 // the tree is root's (chown -h, so links are changed, not followed), no
 // one else's to write, with no set-id bit, and is renamed over the old
-// copy, so a running copy keeps its files and a failure leaves the old
-// one whole. The whole run holds a lock beside the copy (flock): a second
+// copy, so a failure leaves the old one whole: when the new tree cannot be
+// moved into place once the old has been moved aside, the old is moved
+// back. The old copy is then removed. A window still running it keeps the
+// files it has open, but what it opens later by path (a QtWebEngineProcess
+// it starts, a plugin it loads) is the new copy's, another version's: such
+// a window is to be reopened (docs/DESKTOP.md says so). The whole run holds a lock beside the copy (flock): a second
 // run's removal and unpacking of the new directory, between this one's
 // check and its rename, would put an unchecked tree in /opt. The lock is
 // 0600 (an older one is made so), since flock works on a read-only
@@ -237,7 +267,7 @@ chown -R -h 0:0 -- "$T" && chmod -R u-s,g-s,go-w -- "$T" && chmod 0755 -- "$T" |
 printf '%s\n' "$V" > "$T/VERSION" || fail
 rm -rf -- "$O.old"
 if [ -e "$O" ]; then mv -- "$O" "$O.old" || fail; fi
-mv -- "$T" "$O" || fail
+mv -- "$T" "$O" || { if [ -e "$O.old" ]; then mv -- "$O.old" "$O"; fi; fail; }
 rm -rf -- "$O.old" "$N"
 cat > "$P.new" <<'TEND_PROFILE_END' || { rm -f -- "$P.new"; exit 1; }
 ` + SandboxProfile() + `TEND_PROFILE_END
@@ -377,7 +407,7 @@ func becomeSandboxCopy(url string) error {
 	if _, err := os.Executable(); err != nil {
 		return nil
 	}
-	args := copyArgs(optBinary(), os.Args)
+	args := copyArgs(optBinary(), withoutURL(os.Args))
 	if url != "" {
 		args = append(args, "-url", url)
 	}

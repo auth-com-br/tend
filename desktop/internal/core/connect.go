@@ -234,8 +234,26 @@ func TakeServerNote() string {
 // unit starts with the manager's, not the caller's, and the server's is
 // every pane's) and its output appended to the server's log, which
 // startServer has just emptied.
+//
+// ExitType=cgroup is what lets a handoff work: the replacement server is
+// the old one's child (cmd/tend/handoff.go), in the same unit, and the old
+// one exits once it has handed over. With systemd's default, ExitType=main,
+// the unit ends when its first process does, and its KillMode then kills
+// everything left in it — the new server, every shell and every agent. With
+// cgroup the unit lives while anything in it does. systemd added it in 250;
+// every system that blocks namespaces (Ubuntu 24.04 and newer, the only
+// ones the copy in /opt is made on) has 253 or later, and an older one
+// refuses the property, which is the fallback below, not a lost session.
+//
+// KillMode stays the default, control-group, on purpose. Once the main
+// process's exit no longer stops the unit, KillMode matters only when the
+// unit is stopped — `systemctl --user stop`, or the user's manager ending
+// at logout — and then ending all of the session is what is meant;
+// KillMode=process would kill only a first server that, after a handoff,
+// is long gone, and leave the session running in a stopped unit.
 func detachedServerArgs(tendPath, name, log string, env []string) []string {
 	args := []string{"--user", "--collect", "--quiet", "--same-dir",
+		"-p", "ExitType=cgroup",
 		"-p", "StandardOutput=append:" + log, "-p", "StandardError=append:" + log}
 	for _, kv := range env {
 		// systemd refuses the whole command line for one name outside

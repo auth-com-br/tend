@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -195,6 +196,40 @@ func TestTheAppImageBecomesItsCopyWithItsArguments(t *testing.T) {
 	want := []string{"/opt/tend-desktop/usr/bin/tend-desktop", "-s", "work", "-url", "https://a.b"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Fatalf("copyArgs = %q, want %q", got, want)
+	}
+}
+
+// TestARestartDoesNotReopenAPageOpenedOnce: a window that became its copy
+// to open a page was given "-url page", and every restart after it — the
+// next becoming, an update's restart — reused its arguments and opened the
+// page again, each time, until the window was closed by hand. A restart
+// keeps every other argument and drops the page; becoming the copy for a
+// new page asks for that one alone.
+func TestARestartDoesNotReopenAPageOpenedOnce(t *testing.T) {
+	args := []string{"/w", "-s", "work", "-url", "https://a.b", "--url=https://c.d", "-url=https://e.f", "--url", "https://g.h", "-tab", "2"}
+	if got, want := withoutURL(args), []string{"/w", "-s", "work", "-tab", "2"}; !slices.Equal(got, want) {
+		t.Errorf("withoutURL = %q, want %q", got, want)
+	}
+	if got := withoutURL([]string{"/w", "--", "-url", "x"}); !slices.Equal(got, []string{"/w", "--", "-url", "x"}) {
+		t.Errorf("after --: %q; want the arguments kept as they are", got)
+	}
+
+	w := sandboxSeams(t, "1")
+	old := os.Args
+	t.Cleanup(func() { os.Args = old })
+	os.Args = []string{"/w", "-s", "work", "-url", "https://first"}
+	if err := becomeSandboxCopy("https://second"); err != nil {
+		t.Fatal(err)
+	}
+	if err := bareSession().restartAs("/new/window"); err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{
+		{optBinary(), optBinary(), "-s", "work", "-url", "https://second"},
+		{"/new/window", "/new/window", "-s", "work"},
+	}
+	if len(w.executed) != 2 || !slices.Equal(w.executed[0], want[0]) || !slices.Equal(w.executed[1], want[1]) {
+		t.Errorf("executed %q, want %q", w.executed, want)
 	}
 }
 
@@ -413,6 +448,38 @@ func TestTheScriptInstallsTheCopyAndTheProfile(t *testing.T) {
 	}
 }
 
+// TestAFailedSwapPutsTheOldCopyBack: the script moves the old copy aside
+// before it moves the new one into place; when that second move fails, the
+// old copy must go back where it was. If it regresses, a failed update of
+// the browser's copy leaves no copy in /opt at all, and every window that
+// runs from it stops starting.
+func TestAFailedSwapPutsTheOldCopyBack(t *testing.T) {
+	w := sandboxSeams(t, "1")
+	opt, profile, err := runScript(t, treeOf(t, w.appDir), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(w.appDir, "usr", "bin", "tend-desktop"), "newer window", 0o755)
+	// mv stood in for by one that refuses only the new tree's move into
+	// place, the step that fails after the old copy has been moved aside.
+	bin := t.TempDir()
+	mustWrite(t, filepath.Join(bin, "mv"), "#!/bin/sh\ncase \"$2\" in */tend-desktop.new/t) exit 1;; esac\nexec /bin/mv \"$@\"\n", 0o755)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	err = runWith(bytes.NewReader(treeOf(t, w.appDir)), "/bin/sh", "-c", sandboxScript(), "sh", opt, "v0.24.0", profile)
+	if err == nil {
+		t.Fatal("the script succeeded with the swap refused")
+	}
+	if b, _ := os.ReadFile(filepath.Join(opt, "usr", "bin", "tend-desktop")); string(b) != "window" {
+		t.Errorf("the window in the copy after a failed swap: %q; want the old copy back", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(opt, "VERSION")); string(b) != "v0.23.0\n" {
+		t.Errorf("VERSION after a failed swap: %q", b)
+	}
+	if left := besides(opt); len(left) != 1 {
+		t.Errorf("beside the copy: %q; want the copy alone", left)
+	}
+}
+
 // TestTheScriptLeavesNoProfileTheParserRefused: a profile the parser
 // refuses must not stay in /etc/apparmor.d, where it would be taken for
 // installed (and loaded at every boot), and the browser would crash.
@@ -483,6 +550,7 @@ func TestTheScriptRefusesATreeThatReachesOutsideIt(t *testing.T) {
 func TestTheCopysServerIsStartedThroughSystemd(t *testing.T) {
 	args := detachedServerArgs("/home/me/.local/share/tend/bin/tend", "work", "/run/user/1000/tend/work.log", []string{"HOME=/home/me", "PATH=/usr/bin"})
 	want := []string{"--user", "--collect", "--quiet", "--same-dir",
+		"-p", "ExitType=cgroup",
 		"-p", "StandardOutput=append:/run/user/1000/tend/work.log", "-p", "StandardError=append:/run/user/1000/tend/work.log",
 		"--setenv=HOME=/home/me", "--setenv=PATH=/usr/bin",
 		"--", "/home/me/.local/share/tend/bin/tend", "serve", "-s", "work"}
@@ -531,6 +599,34 @@ func TestTheCopysServerIsStartedThroughSystemd(t *testing.T) {
 	}
 	if note := TakeServerNote(); note != "" {
 		t.Fatalf("said twice: %q", note)
+	}
+}
+
+// TestTheCopysServerUnitOutlivesAHandoff: a handoff starts the new server
+// as the old one's child, in the same systemd unit, and the old one exits.
+// With systemd's default ExitType=main the unit ends with its first process
+// and its control-group KillMode kills the new server, every shell and every
+// agent: an update from the copy in /opt would end the session. The unit
+// must live while any process in it does. (Checked as the command line
+// only: systemd-run is not run here, and the unit's behaviour wants a
+// real Ubuntu 24.04 to confirm.)
+func TestTheCopysServerUnitOutlivesAHandoff(t *testing.T) {
+	args := detachedServerArgs("/t", "work", "/l", nil)
+	props := map[string]string{}
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "-p" || args[i] == "--property" {
+			k, v, _ := strings.Cut(args[i+1], "=")
+			props[k] = v
+		}
+	}
+	if props["ExitType"] != "cgroup" {
+		t.Errorf("ExitType=%q; want cgroup, so the old server's exit does not stop the unit", props["ExitType"])
+	}
+	if km, ok := props["KillMode"]; ok && km != "control-group" {
+		t.Errorf("KillMode=%q; stopping the unit must still end all of the session", km)
+	}
+	if !slices.Contains(args, "--collect") {
+		t.Error("no --collect: a unit that failed would stay behind")
 	}
 }
 

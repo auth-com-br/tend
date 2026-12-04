@@ -556,10 +556,12 @@ func installPlugins(m update.Manifest, tend string, want func(id string, install
 	return nil
 }
 
-// restartAs executes the window at path with this window's arguments.
+// restartAs executes the window at path with this window's arguments,
+// less a page it was asked to open (withoutURL): that was opened once, and
+// a restart is not asked to open it again.
 func (s *Session) restartAs(path string) error {
 	s.step("restart")
-	if err := execSelf(path, copyArgs(path, os.Args)); err != nil {
+	if err := execSelf(path, copyArgs(path, withoutURL(os.Args))); err != nil {
 		return fmt.Errorf("the new version is installed; close the window and open it again (%w)", err)
 	}
 	return nil

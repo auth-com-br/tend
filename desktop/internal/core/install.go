@@ -158,6 +158,11 @@ func BundledTend(mount, data string) (path string, newer bool, err error) {
 
 // copyExecutable writes src to dst as an executable, by way of a file
 // beside dst that is renamed over it.
+//
+// The file beside it has a name of its own (CreateTemp), not a fixed one:
+// every window start may copy, and two starting together each truncated
+// and wrote the same .tend.new, so one renamed into place a file the other
+// had just cut short — a tend that did not run, for every server after.
 func copyExecutable(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -168,17 +173,17 @@ func copyExecutable(src, dst string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	tmp := filepath.Join(dir, ".tend.new")
-	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	out, err := os.CreateTemp(dir, ".tend-*")
 	if err != nil {
 		return err
 	}
+	tmp := out.Name()
 	_, err = io.Copy(out, in)
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
 	if err == nil {
-		// OpenFile's mode is cut by the umask; the file must be 0755.
+		// CreateTemp makes it 0600; the file must be 0755.
 		err = os.Chmod(tmp, 0o755)
 	}
 	if err == nil {
