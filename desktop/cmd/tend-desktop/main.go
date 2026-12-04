@@ -101,7 +101,7 @@ func main() {
 	debug = os.Getenv("TEND_DESKTOP_DEBUG") != ""
 	core.Version = version
 
-	tendPath, err := core.FindTend(*tendBin)
+	tendPath, tendNote, err := core.FindTendNoted(*tendBin)
 	if err != nil {
 		fail(err)
 	}
@@ -287,6 +287,10 @@ func main() {
 	})
 	logf("window loaded, focus on pane %d", sess.Focused())
 	sayReady()
+	if tendNote != "" {
+		// Once per start, after the window is up to show it.
+		setStatus(tendNote)
+	}
 	if settingsErr != nil {
 		// Said, as the TUI says it: the window opened with what could be
 		// read, and the rest is the file's to fix.
@@ -470,6 +474,8 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 	case "panel":
 		sess.OpenPanel(a.Name)
 		return nil
+	case "server.restart":
+		return sess.RestartServer()
 	case "settings.reload":
 		if err := sess.ReloadSettings(); err != nil {
 			return err

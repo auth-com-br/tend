@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/tools"
 	"github.com/auth-com-br/tend/internal/ui"
+	"github.com/auth-com-br/tend/internal/update"
 	"github.com/auth-com-br/tend/internal/vt"
 )
 
@@ -38,10 +40,14 @@ type Session struct {
 	// tendPath is the tend binary the window starts servers with, and the
 	// commands it opens in a tab (tend whatsapp link).
 	tendPath string
-	cfg      config.Config
-	ui       config.UI
-	notes    *notifier
-	done     chan struct{}
+	// bundled is the release the AppImage's tend (tendPath) reports, when
+	// this window is an AppImage's and the session is on this machine: a
+	// server older than it is one the window can offer to replace.
+	bundled *update.Version
+	cfg     config.Config
+	ui      config.UI
+	notes   *notifier
+	done    chan struct{}
 	// serverExited is closed when a server this window started has exited;
 	// nil when the window found one running.
 	serverExited <-chan struct{}
@@ -213,6 +219,11 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 		return nil, err
 	}
 	s.serverExited = started
+	if place.Host == "" && os.Getenv("APPIMAGE") != "" {
+		if v, ok := ToolVersion(tendPath); ok {
+			s.bundled = &v
+		}
+	}
 	s.mu.Lock()
 	s.client = c
 	s.mu.Unlock()

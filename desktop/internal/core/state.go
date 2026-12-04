@@ -69,6 +69,10 @@ type State struct {
 	Zoomed bool       `json:"zoomed,omitempty"`
 	// Update is a newer release the server found, for the menu's mark.
 	Update string `json:"update,omitempty"`
+	// ServerOlder is a running server older than the tend this AppImage
+	// carries, which the palette offers to replace ("Restart the server to
+	// finish updating"); the panes' programs keep running through it.
+	ServerOlder bool `json:"serverOlder,omitempty"`
 	// Pinned is a window kept on one tab: no sidebar, no dock, only its tab.
 	Pinned bool `json:"pinned,omitempty"`
 	// Toasts are the cards up now.
@@ -378,6 +382,7 @@ func (s *Session) State() State {
 	if s.snap.Update != nil {
 		st.Update = s.snap.Update.Ready
 	}
+	st.ServerOlder = s.serverOlderLocked()
 	for _, a := range s.catalog {
 		// Installed, and agents rather than the memory tools the catalog
 		// lists with them, as the TUI's installedAgents.
