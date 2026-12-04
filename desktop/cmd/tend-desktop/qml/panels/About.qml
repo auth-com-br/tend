@@ -8,9 +8,11 @@ import Tend 1.0
 ToolFrame {
     id: screen
     readonly property var s: st.about || ({})
+    // A newer release on offer (core/updater.go), with its notes.
+    readonly property var u: st.selfUpdate || null
     title: "About tend"
     boxWidth: 560
-    boxHeight: 380
+    boxHeight: u ? 560 : 380
     onClosed: Bridge.call("panel", { name: "" })
 
     Column {
@@ -34,6 +36,50 @@ ToolFrame {
             font.pixelSize: 12
             width: parent.width
             wrapMode: Text.Wrap
+        }
+        Column {
+            visible: !!screen.u
+            width: parent.width
+            spacing: 6
+            Item { width: 1; height: 4 }
+            Text {
+                text: !screen.u ? "" : screen.u.busy ? "updating to tend " + screen.u.version + ": " + screen.u.step + "…"
+                    : "tend " + screen.u.version + " is out"
+                color: theme.green
+                font.pixelSize: 13
+                font.bold: true
+            }
+            Text {
+                visible: !!(screen.u && screen.u.error)
+                text: screen.u && screen.u.error ? "the " + screen.u.step + " step failed: " + screen.u.error : ""
+                color: theme.red
+                font.pixelSize: 12
+                width: parent.width
+                wrapMode: Text.Wrap
+            }
+            Text {
+                visible: !!(screen.u && screen.u.kind === "none")
+                text: "built from source: update it with git pull and make"
+                color: theme.subtext
+                font.pixelSize: 12
+            }
+            Text {
+                visible: !!(screen.u && screen.u.notes)
+                text: screen.u ? (screen.u.notes || "") : ""
+                textFormat: Text.MarkdownText
+                color: theme.text
+                font.pixelSize: 12
+                width: parent.width
+                wrapMode: Text.Wrap
+                maximumLineCount: 9
+                elide: Text.ElideRight
+            }
+            ToolButton {
+                objectName: "aboutUpdate"
+                visible: !!(screen.u && screen.u.kind !== "none" && !screen.u.busy)
+                label: "update"
+                onClicked: Bridge.call("update.run", {})
+            }
         }
         Item { width: 1; height: 6 }
         Text { text: "A terminal runtime for AI coding agents."; color: theme.text; font.pixelSize: 13 }

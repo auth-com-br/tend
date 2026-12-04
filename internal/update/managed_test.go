@@ -3,6 +3,7 @@ package update
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -68,5 +69,40 @@ func TestATendTheDebInstalledIsUpdatedWithTheDeb(t *testing.T) {
 	}
 	if m, ok := ManagerOf("/home/me/.local/bin/tend"); ok {
 		t.Fatalf("a tend of its own beside the package's is %s's", m.Name)
+	}
+}
+
+// TestADebTendNamesTheWindowsUpdate: the tend that tend-desktop's .deb
+// carries is dpkg's as much as the tend package's own, and `tend update`
+// must refuse it the same way, naming the window's Update as the way to
+// update it. If it regresses, `tend update` replaces a file of the window's
+// package, or tells the person to run a command that does not exist.
+func TestADebTendNamesTheWindowsUpdate(t *testing.T) {
+	info := t.TempDir()
+	old := dpkgInfo
+	dpkgInfo = info
+	t.Cleanup(func() { dpkgInfo = old })
+	list := "/.\n/usr\n/usr/bin\n/usr/bin/tend\n/usr/bin/tend-desktop\n"
+	if err := os.WriteFile(filepath.Join(info, "tend-desktop.list"), []byte(list), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, ok := ManagerOf("/usr/bin/tend")
+	if !ok || m.Name != ".deb" {
+		t.Fatalf("the window's package's tend: %+v %v", m, ok)
+	}
+	want := "self-update is off for .deb installs; update it from tend-desktop's Update, or install the new .deb"
+	if got := ErrManaged(m).Error(); got != want {
+		t.Errorf("ErrManaged = %q, want %q", got, want)
+	}
+	// The command the server's notes give names the package that holds
+	// tend: the window's here, tend's own where only it is installed.
+	if !strings.Contains(m.Command, "tend-desktop_") {
+		t.Errorf("the window's package's command: %q", m.Command)
+	}
+	if err := os.Rename(filepath.Join(info, "tend-desktop.list"), filepath.Join(info, "tend.list")); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := ManagerOf("/usr/bin/tend"); !strings.Contains(m.Command, "./tend_") {
+		t.Errorf("tend's own package's command: %q", m.Command)
 	}
 }

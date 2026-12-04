@@ -73,6 +73,11 @@ type State struct {
 	// carries, which the palette offers to replace ("Restart the server to
 	// finish updating"); the panes' programs keep running through it.
 	ServerOlder bool `json:"serverOlder,omitempty"`
+	// SelfUpdate is a newer release of the window, its tend and its
+	// plugins, which the status line, the palette and the about screen
+	// offer (updater.go); while it is installed, its step. Not Update,
+	// which is already the server's release notes' mark.
+	SelfUpdate *UpdateState `json:"selfUpdate,omitempty"`
 	// Sandbox is the offer to allow the browser's sandbox where Ubuntu
 	// blocks it (sandbox.go): while it is here, a browser tab shows the
 	// offer instead of a page, and the palette has "Allow the browser".
@@ -388,6 +393,7 @@ func (s *Session) State() State {
 	}
 	st.ServerOlder = s.serverOlderLocked()
 	st.Sandbox = s.sandboxStateLocked()
+	st.SelfUpdate = s.updateStateLocked()
 	for _, a := range s.catalog {
 		// Installed, and agents rather than the memory tools the catalog
 		// lists with them, as the TUI's installedAgents.

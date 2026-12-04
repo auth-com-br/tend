@@ -50,12 +50,26 @@ type Session struct {
 	// the session is on.
 	sandbox *SandboxState
 	// drops is how many disconnections are expected, and so not reported as
-	// the session ending: one for each handoff this window asked for.
+	// a loss: one for each handoff this window asked for (reconnect.go).
 	drops atomic.Int32
-	cfg   config.Config
-	ui    config.UI
-	notes *notifier
-	done  chan struct{}
+	// gen numbers the connection in use (client), gens the connections
+	// dialled, so a connection's end is a reason to reconnect only when it
+	// is that one's. reconnecting is a reconnect under way; replaced is
+	// closed when it ends, and reconnectErr is why it gave up, if it did.
+	// gen, reconnecting, replaced and reconnectErr are under mu.
+	gen          uint64
+	gens         atomic.Uint64
+	reconnecting bool
+	replaced     chan struct{}
+	reconnectErr error
+	// update is a newer release of the window, its tend and its plugins,
+	// while there is one (updater.go), and manifest the release's.
+	update   *UpdateState
+	manifest update.Manifest
+	cfg      config.Config
+	ui       config.UI
+	notes    *notifier
+	done     chan struct{}
 	// serverExited is closed when a server this window started has exited;
 	// nil when the window found one running.
 	serverExited <-chan struct{}
@@ -209,6 +223,7 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 		folded:   map[string]bool{},
 		panes:    map[uint64]*paneView{},
 		lastCopy: map[uint64]string{},
+		replaced: make(chan struct{}),
 	}
 	s.applyThemeLocked()
 	s.loadFolds()
@@ -218,10 +233,11 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 		started <-chan struct{}
 		err     error
 	)
+	first := s.nextLink()
 	if place.Host != "" {
-		c, err = OpenRemoteSession(place.Host, name, s)
+		c, err = OpenRemoteSession(place.Host, name, first)
 	} else {
-		c, started, err = OpenSession(name, tendPath, s)
+		c, started, err = OpenSession(name, tendPath, first)
 	}
 	if err != nil {
 		return nil, err
@@ -236,7 +252,7 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 		s.sandbox = sandboxOffer(self)
 	}
 	s.mu.Lock()
-	s.client = c
+	s.client, s.gen = c, first.gen
 	s.mu.Unlock()
 	if err := s.refresh(); err != nil {
 		_ = c.Close()
@@ -1059,21 +1075,4 @@ func (s *Session) Event(ev proto.Event) {
 			s.status(err.Error())
 		}
 	}()
-}
-
-// Disconnected is part of client.Handler.
-//
-// A drop this window asked for (a handoff replacing the server) is not the
-// session ending, and is not said to be.
-func (s *Session) Disconnected() {
-	for {
-		n := s.drops.Load()
-		if n <= 0 {
-			s.status("the session ended")
-			return
-		}
-		if s.drops.CompareAndSwap(n, n-1) {
-			return
-		}
-	}
 }

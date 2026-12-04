@@ -52,10 +52,13 @@ var (
 const (
 	fetchTimeout    = 30 * time.Second
 	downloadTimeout = 10 * time.Minute
-	// maxBinary bounds a download. A binary is tens of megabytes; anything
-	// past this is not one.
-	maxBinary = 256 << 20
 )
+
+// maxDownload bounds a download. tend's binary is tens of megabytes, but
+// the window's AppImage, which carries Qt and its browser, is a few
+// hundred; anything past this is not a release's file. A variable so a
+// test can make it small.
+var maxDownload int64 = 1 << 30
 
 // Manifest is what a channel publishes, in herdr's shape.
 type Manifest struct {
@@ -173,10 +176,16 @@ func Download(release Release, target string) (string, error) {
 	}
 
 	sum := sha256.New()
-	written, err := io.Copy(io.MultiWriter(tmp, sum), io.LimitReader(resp.Body, maxBinary))
+	// One byte past the bound is read, to tell a file that is too large
+	// from one that is exactly as large as allowed: cut short, it would
+	// fail its checksum, which reads as tampering.
+	written, err := io.Copy(io.MultiWriter(tmp, sum), io.LimitReader(resp.Body, maxDownload+1))
 	closeErr := tmp.Close()
 	if err == nil {
 		err = closeErr
+	}
+	if err == nil && written > maxDownload {
+		err = fmt.Errorf("update: %s is larger than %d bytes, more than any release's file", release.URL, maxDownload)
 	}
 	if err != nil {
 		remove()

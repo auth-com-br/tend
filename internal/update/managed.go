@@ -18,16 +18,35 @@ type Manager struct {
 	Name string
 	// Command is how that manager updates tend, as a person types it.
 	Command string
+	// Advice, when set, is said instead of "run `Command`": a .deb is
+	// updated by the window's Update or a file of the release, neither a
+	// command to type.
+	Advice string
+}
+
+// How says how the manager updates tend, to end a sentence with:
+// "run `brew update && brew upgrade tend`".
+func (m Manager) How() string {
+	if m.Advice != "" {
+		return m.Advice
+	}
+	return "run `" + m.Command + "`"
 }
 
 var (
 	homebrew = Manager{Name: "Homebrew", Command: "brew update && brew upgrade tend"}
 	mise     = Manager{Name: "mise", Command: "mise upgrade tend"}
 	nix      = Manager{Name: "Nix", Command: "nix profile upgrade, or update the flake input that provides tend"}
-	// There is no apt repository: the .deb is a file of the release's
-	// (`make deb`), installed over the old one.
-	dpkg = Manager{Name: ".deb", Command: "sudo apt install ./tend_<version>_<arch>.deb"}
 )
+
+// debManager is the .deb that installed tend, by its package: tend's own or
+// the window's, which carries tend too. There is no apt repository: the
+// .deb is a file of the release's (`make deb`), installed over the old
+// one, which the window's Update does for its package.
+func debManager(pkg string) Manager {
+	return Manager{Name: ".deb", Command: "sudo apt install ./" + pkg + "_<version>_<arch>.deb",
+		Advice: "update it from tend-desktop's Update, or install the new .deb"}
+}
 
 // dpkgInfo is where dpkg records the files of each installed package; a
 // variable so a test can stand one up.
@@ -38,17 +57,23 @@ var dpkgInfo = "/var/lib/dpkg/info"
 // update` on /usr/bin/tend fails for want of root, and as root replaces a
 // file dpkg believes is the package's, which the next upgrade or `dpkg
 // --verify` then contradicts.
-func fromDeb(p string) bool {
-	list, err := os.ReadFile(filepath.Join(dpkgInfo, "tend.list"))
-	if err != nil {
-		return false
-	}
-	for _, line := range strings.Split(string(list), "\n") {
-		if line == p {
-			return true
+//
+// The window's package carries tend too (/usr/bin/tend, in place of the
+// tend package, which it conflicts with), and that tend is dpkg's as much.
+// pkg is the package whose list names it.
+func fromDeb(p string) (pkg string, ok bool) {
+	for _, pkg := range []string{"tend", "tend-desktop"} {
+		list, err := os.ReadFile(filepath.Join(dpkgInfo, pkg+".list"))
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(list), "\n") {
+			if line == p {
+				return pkg, true
+			}
 		}
 	}
-	return false
+	return "", false
 }
 
 // ManagerOf is the package manager that put exe where it is, following its
@@ -66,8 +91,9 @@ func ManagerOf(exe string) (Manager, bool) {
 			return homebrew, true
 		case inMise(p):
 			return mise, true
-		case fromDeb(p):
-			return dpkg, true
+		}
+		if pkg, ok := fromDeb(p); ok {
+			return debManager(pkg), true
 		}
 	}
 	return Manager{}, false
@@ -111,5 +137,5 @@ func toolVersionDir(p string) (string, bool) {
 // ErrManaged is a self-update refused because a package manager owns the
 // file, saying what to run instead.
 func ErrManaged(m Manager) error {
-	return fmt.Errorf("self-update is off for %s installs; run `%s`", m.Name, m.Command)
+	return fmt.Errorf("self-update is off for %s installs; %s", m.Name, m.How())
 }
