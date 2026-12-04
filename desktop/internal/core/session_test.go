@@ -7,7 +7,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -854,5 +856,40 @@ func TestWhatIsSentFromTheWindowsBrowserIsShown(t *testing.T) {
 	s.mu.Unlock()
 	if panel != "context" {
 		t.Errorf("after a send the panel is %q, want the context screen", panel)
+	}
+}
+
+// TestTheWindowFollowsAHandoffToANewServer: restarting the server must leave
+// the window on the new one, with its pane, saying nothing of the session
+// ending. If it regresses the window is left on a dead connection that still
+// offers the restart.
+func TestTheWindowFollowsAHandoffToANewServer(t *testing.T) {
+	s := openTest(t)
+	var said []string
+	var mu sync.Mutex
+	s.Status = func(m string) { mu.Lock(); said = append(said, m); mu.Unlock() }
+	pane := s.Focused()
+	before := s.client
+	if err := s.restartServer(tendBin); err != nil {
+		t.Fatalf("restartServer: %v", err)
+	}
+	if s.client == before {
+		t.Fatal("the window still holds the old connection")
+	}
+	if got := s.Focused(); got != pane {
+		t.Errorf("focus moved from pane %d to %d", pane, got)
+	}
+	if _, err := s.client.Snapshot(); err != nil {
+		t.Errorf("the new connection does not answer: %v", err)
+	}
+	// Give the old connection's drop time to be reported, if it will be.
+	time.Sleep(300 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if slices.Contains(said, "the session ended") {
+		t.Errorf("a handoff was reported as the session ending: %v", said)
+	}
+	if len(said) == 0 || said[len(said)-1] != "the server now runs the new build" {
+		t.Errorf("the last thing said: %v", said)
 	}
 }

@@ -3,7 +3,11 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/auth-com-br/tend/internal/update"
 )
 
 // fakeTend writes a shell script that answers `version` like a tend would.
@@ -115,8 +119,99 @@ func TestTheInstallIsKnownByHowItWasMade(t *testing.T) {
 	if k := DetectInstall("/home/me/tend-desktop"); k != KindNone {
 		t.Errorf("a file dpkg does not list: %v, want KindNone", k)
 	}
+	mount := t.TempDir()
+	inside := filepath.Join(mount, "usr", "bin", "tend-desktop")
+	fakeTend(t, inside, "x")
 	t.Setenv("APPIMAGE", "/home/me/tend.AppImage")
-	if k := DetectInstall(self); k != KindAppImage {
-		t.Errorf("APPIMAGE set: %v, want KindAppImage", k)
+	t.Setenv("APPDIR", mount)
+	if k := DetectInstall(inside); k != KindAppImage {
+		t.Errorf("inside the mount: %v, want KindAppImage", k)
+	}
+	if k := DetectInstall("/home/me/tend-desktop"); k != KindNone {
+		t.Errorf("the variables inherited by a window outside the mount: %v, want KindNone", k)
+	}
+	link := filepath.Join(t.TempDir(), "tend-desktop")
+	if err := os.Symlink(inside, link); err != nil {
+		t.Fatal(err)
+	}
+	if k := DetectInstall(link); k != KindAppImage {
+		t.Errorf("a link into the mount: %v, want KindAppImage", k)
+	}
+}
+
+// TestAServerOlderThanTheBundledTendIsOffered: the palette offers the
+// restart only when a release server is behind the tend this window carries.
+// If it regresses, the entry is offered with nothing to restart to, or a
+// stale server is never offered the update.
+func TestAServerOlderThanTheBundledTendIsOffered(t *testing.T) {
+	v := update.Version{Major: 0, Minor: 23, Patch: 0}
+	for _, c := range []struct {
+		name, build string
+		bundled     *update.Version
+		want        bool
+	}{
+		{"an older release", "v0.22.0", &v, true},
+		{"the same release", "v0.23.0", &v, false},
+		{"a newer release", "v0.24.1", &v, false},
+		{"a development server", "v0.22.0-6-g9b5b181-dirty", &v, false},
+		{"a server that says nothing", "", &v, false},
+		{"no bundled tend", "v0.22.0", nil, false},
+	} {
+		if got := olderThan(c.build, c.bundled); got != c.want {
+			t.Errorf("%s: olderThan(%q) = %v, want %v", c.name, c.build, got, c.want)
+		}
+	}
+}
+
+// TestTheAppImagesWindowRunsTheCopyInTheDataDir: with the AppImage's
+// variables and the window inside the mount, tend is the data directory's
+// copy and the user's own ~/.local/bin/tend is named. If it regresses the
+// server runs from the mount, or the user is not told which tend the agents
+// call.
+func TestTheAppImagesWindowRunsTheCopyInTheDataDir(t *testing.T) {
+	mount, data, home := t.TempDir(), t.TempDir(), t.TempDir()
+	fakeTend(t, filepath.Join(mount, "usr", "bin", "tend"), "tend v0.23.0")
+	t.Setenv("APPDIR", mount)
+	t.Setenv("TEND_DATA_DIR", data)
+	t.Setenv("HOME", home)
+
+	path, user, err := appImageTend()
+	if err != nil || path != filepath.Join(data, "bin", "tend") || user != "" {
+		t.Fatalf("first start: %q, %q, %v", path, user, err)
+	}
+	if dest, _ := os.Readlink(filepath.Join(home, ".local", "bin", "tend")); dest != path {
+		t.Errorf("~/.local/bin/tend -> %q, want %q", dest, path)
+	}
+
+	own := filepath.Join(home, ".local", "bin", "tend")
+	os.Remove(own)
+	if err := os.WriteFile(own, []byte("mine"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, user, err = appImageTend(); err != nil || user != own {
+		t.Errorf("the user's own tend: %q, %v; want it named", user, err)
+	}
+
+	// FindTendNoted takes this branch only from inside the mount; the test
+	// binary is outside it, so it must not.
+	t.Setenv("APPIMAGE", "/x/tend.AppImage")
+	if p, _, _ := FindTendNoted(""); strings.HasPrefix(p, data) {
+		t.Errorf("a process outside the mount took the AppImage's tend %q", p)
+	}
+}
+
+// TestTheServerDoesNotInheritTheAppImagesRuntime: the server's environment
+// is every pane's, and APPIMAGE there makes a tend-desktop started from a
+// pane think it is an AppImage. If it regresses, that window copies from a
+// mount that may be gone.
+func TestTheServerDoesNotInheritTheAppImagesRuntime(t *testing.T) {
+	in := []string{
+		"HOME=/h", "APPIMAGE=/x/t.AppImage", "APPDIR=/tmp/.mount_t", "ARGV0=tend-desktop", "OWD=/w",
+		"LD_LIBRARY_PATH=/tmp/.mount_t/usr/lib:/opt/lib", "QT_PLUGIN_PATH=/tmp/.mount_t/usr/plugins",
+		"PATH=/tmp/.mount_t/usr/bin:/usr/bin",
+	}
+	want := []string{"HOME=/h", "LD_LIBRARY_PATH=/opt/lib", "PATH=/usr/bin"}
+	if got := serverEnv(in); !slices.Equal(got, want) {
+		t.Errorf("serverEnv = %v, want %v", got, want)
 	}
 }
