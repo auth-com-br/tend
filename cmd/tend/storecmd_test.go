@@ -61,7 +61,19 @@ func TestThePluginsAreListedInstalledAndRemovedFromTheTerminal(t *testing.T) {
 	data := filepath.Join(home, "data")
 	run := func(args ...string) (string, error) {
 		cmd := exec.Command(bin, args...)
-		cmd.Env = append(os.Environ(),
+		// Anything of the owner's running tend (a pane's socket, state
+		// directory, pane id) is dropped, and the state directories are
+		// set to temp ones: transport.StateDir prefers them over XDG.
+		var env []string
+		for _, kv := range os.Environ() {
+			if strings.HasPrefix(kv, "TEND_") {
+				continue
+			}
+			env = append(env, kv)
+		}
+		cmd.Env = append(env,
+			"TEND_STATE_DIR="+filepath.Join(home, "tendstate"),
+			"TEND_RUNTIME_DIR="+filepath.Join(home, "tendrun"),
 			"HOME="+home,
 			"XDG_CONFIG_HOME="+filepath.Join(home, "config"),
 			"XDG_DATA_HOME="+filepath.Join(home, "xdgdata"),
@@ -76,9 +88,19 @@ func TestThePluginsAreListedInstalledAndRemovedFromTheTerminal(t *testing.T) {
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
-	claudeHas := func() bool {
-		b, _ := os.ReadFile(claude)
-		return strings.Contains(string(b), "whatsapp")
+	// claudeEntry is what Claude's file says about the whatsapp server, or
+	// nil when it has none.
+	claudeEntry := func() map[string]any {
+		var f struct {
+			Servers map[string]map[string]any `json:"mcpServers"`
+		}
+		_ = json.Unmarshal([]byte(mustRead(claude)), &f)
+		return f.Servers["whatsapp"]
+	}
+	claudeHas := func() bool { return claudeEntry() != nil }
+	wantBin, err := filepath.EvalSymlinks(bin)
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	out, err := run("plugin", "store")
@@ -98,13 +120,15 @@ func TestThePluginsAreListedInstalledAndRemovedFromTheTerminal(t *testing.T) {
 	if err != nil || !strings.Contains(out, "installed WhatsApp") {
 		t.Fatalf("install -yes = %q, %v", out, err)
 	}
-	if !claudeHas() {
+	if e := claudeEntry(); e == nil {
 		t.Errorf("claude's file does not list whatsapp after the install:\n%s", mustRead(claude))
+	} else if args := fmt.Sprint(e["args"]); e["command"] != wantBin || args != "[whatsapp serve]" {
+		t.Errorf("claude's whatsapp entry = %v, want command %s and args [whatsapp serve]", e, wantBin)
 	}
 	if _, err := os.Stat(filepath.Join(data, "plugins", "whatsapp", "tend-whatsapp")); err != nil {
 		t.Errorf("the binary is not in place: %v", err)
 	}
-	if out, _ := run("plugin", "store"); !strings.Contains(out, fmt.Sprintf("whatsapp  WhatsApp  %s", "installed")) {
+	if out, _ := run("plugin", "store"); !strings.Contains(out, "whatsapp  WhatsApp  installed") {
 		t.Errorf("store list after install = %q", out)
 	}
 
