@@ -88,32 +88,36 @@ system-wide.
 ### Packages
 
 ```
-make deb                # dist/tend_<v>_<arch>.deb, tend-desktop_… and tend-whatsapp_…
+make deb                # dist/tend_<v>_<arch>.deb and tend-desktop_… (tend inside it too)
 make deb NO_DESKTOP=1   # without tend-desktop, on a machine without Qt
 make appimage           # dist/tend-desktop-<v>-<arch>.AppImage (needs appimagetool)
 ```
 
-`make deb` (`tools/deb`) builds the three programs and packages each with
+`make deb` (`tools/deb`) builds the programs and packages them with
 dpkg-deb, offline; it needs `dpkg-dev` besides what the build needs. The
 version is `git describe` made a Debian one (`v0.18.0-17-gfb2cbbb` is
 `0.18.0+git17.gfb2cbbb`). Run it after `make dist`, which empties `dist/`.
 
 - **tend** — `/usr/bin/tend` (static, no dependencies), the launcher entry
   for tend in a terminal, and the icon.
-- **tend-desktop** — `/usr/bin/tend-desktop` and its launcher entry.
-  Depends on `tend` of the same version (it starts the servers with the
-  tend beside it, both in `/usr/bin`), on the Qt libraries `dpkg-shlibdeps`
+- **tend-desktop** — `/usr/bin/tend-desktop` and its launcher entry, and
+  `/usr/bin/tend` with tend's own entry and icon: the window is the whole of
+  tend, so one install and one update cover both (it starts the servers with
+  the tend beside it). It provides `tend` at its version and conflicts with
+  and replaces `tend` and `tend-whatsapp`; the old WhatsApp package depended
+  on `tend` of its own version and would hold the window back. Depends on
+  the Qt libraries `dpkg-shlibdeps`
   reads from the binary, and on the QML modules it loads, which no linker
   sees: `qml6-module-qtqml`, `-qtqml-models`, `-qtqml-workerscript`,
   `-qtquick`, `-qtquick-dialogs` (the folder chooser), `-qtquick-window`.
   Recommends `qml6-module-qtwebengine` (the browser tab, loaded only when
   one opens), `qt6-wayland` and `qt6-gtk-platformtheme` (the folder
   chooser as GNOME's own).
-- **tend-whatsapp** — `/usr/bin/tend-whatsapp`; depends on `tend` of the
-  same version.
+
+WhatsApp has no package: tend's plugin store installs `tend-whatsapp`.
 
 ```
-sudo apt install ./dist/tend_*.deb ./dist/tend-desktop_*.deb
+sudo apt install ./dist/tend-desktop_*.deb   # or ./dist/tend_*.deb alone, no window
 ```
 
 The tend-desktop package is for the distribution it was built on: it is
@@ -163,7 +167,7 @@ desktop/                 its own Go module: cgo and Qt live only here
   draws the code to link the number as an image (`core/walink.go`). The
   terminal's `tend whatsapp link` draws it with blocks some sixty columns
   wide, which wrapped in the window's narrower panes and could not be read.
-  tend-whatsapp already depends on it, at the same version.
+  tend-whatsapp depends on it too.
 - **moc** runs from `go generate` (`make desktop` does it) and writes
   `terminalitem.moc`, which is not committed: its output is tied to the Qt
   version that made it.

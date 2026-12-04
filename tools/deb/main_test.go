@@ -58,7 +58,7 @@ func TestThePackagesCarryTheirFilesAndDependOnTheRightThings(t *testing.T) {
 	if err := os.Mkdir(bin, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"tend", "tend-desktop", "tend-whatsapp"} {
+	for _, name := range []string{"tend", "tend-desktop"} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -66,7 +66,7 @@ func TestThePackagesCarryTheirFilesAndDependOnTheRightThings(t *testing.T) {
 	root, _ := filepath.Abs("../..")
 	b := builder{arch: "amd64", out: filepath.Join(dir, "out"), root: root, maintainer: "Ana <ana@example.com>",
 		shlibdeps: func(string) (string, error) { return "libqt6quick6 (>= 6.6.0), libc6 (>= 2.34)", nil }}
-	if err := b.run("v0.18.0-3-gabc1234", filepath.Join(bin, "tend"), filepath.Join(bin, "tend-desktop"), filepath.Join(bin, "tend-whatsapp")); err != nil {
+	if err := b.run("v0.18.0-3-gabc1234", filepath.Join(bin, "tend"), filepath.Join(bin, "tend-desktop")); err != nil {
 		t.Fatal(err)
 	}
 	inspect := func(deb string, args ...string) string {
@@ -78,7 +78,7 @@ func TestThePackagesCarryTheirFilesAndDependOnTheRightThings(t *testing.T) {
 	}
 	desktop := inspect("tend-desktop_0.18.0+git3.gabc1234_amd64.deb", "-f")
 	for _, want := range []string{
-		"Depends: tend (= 0.18.0+git3.gabc1234), libc6 (>= 2.34), libqt6quick6 (>= 6.6.0), qml6-module-qtqml,",
+		"Depends: libc6 (>= 2.34), libqt6quick6 (>= 6.6.0), qml6-module-qtqml,",
 		"qml6-module-qtquick-dialogs", "qml6-module-qtquick-window",
 		"Recommends: qml6-module-qtwebengine, qt6-wayland, qt6-gtk-platformtheme",
 	} {
@@ -101,7 +101,55 @@ func TestThePackagesCarryTheirFilesAndDependOnTheRightThings(t *testing.T) {
 	if control := inspect("tend_0.18.0+git3.gabc1234_amd64.deb", "-f"); strings.Contains(control, "Depends:") {
 		t.Errorf("tend is static and depends on nothing:\n%s", control)
 	}
-	if control := inspect("tend-whatsapp_0.18.0+git3.gabc1234_amd64.deb", "-f"); !strings.Contains(control, "Depends: tend (= 0.18.0+git3.gabc1234)\n") {
-		t.Errorf("tend-whatsapp's control:\n%s", control)
+	if _, err := os.Stat(filepath.Join(b.out, "tend-whatsapp_0.18.0+git3.gabc1234_amd64.deb")); err == nil {
+		t.Error("WhatsApp is no package: it comes from the plugin store")
+	}
+}
+
+// TestTheWindowsPackageIsTheWholeOfTend: tend-desktop carries /usr/bin/tend
+// beside its own binary, provides tend at its version and replaces the
+// packages that held it. If it regresses, installing the window leaves a
+// second tend to update by hand, or apt refuses it over an installed
+// tend-whatsapp that still depends on the old tend.
+func TestTheWindowsPackageIsTheWholeOfTend(t *testing.T) {
+	if _, err := exec.LookPath("dpkg-deb"); err != nil {
+		t.Skip("dpkg-deb is not installed")
+	}
+	dir := t.TempDir()
+	for _, name := range []string{"tend", "tend-desktop"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, _ := filepath.Abs("../..")
+	b := builder{arch: "amd64", out: filepath.Join(dir, "out"), root: root, maintainer: "Ana <ana@example.com>",
+		shlibdeps: func(string) (string, error) { return "libc6 (>= 2.34)", nil }}
+	if err := b.run("v0.23.0", filepath.Join(dir, "tend"), filepath.Join(dir, "tend-desktop")); err != nil {
+		t.Fatal(err)
+	}
+	deb := filepath.Join(b.out, "tend-desktop_0.23.0_amd64.deb")
+	control, err := exec.Command("dpkg-deb", "-f", deb).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, control)
+	}
+	for _, want := range []string{"Provides: tend (= 0.23.0)\n", "Conflicts: tend, tend-whatsapp\n", "Replaces: tend, tend-whatsapp\n"} {
+		if !strings.Contains(string(control), want) {
+			t.Errorf("control lacks %q:\n%s", want, control)
+		}
+	}
+	if strings.Contains(string(control), "Depends: tend (") {
+		t.Errorf("the window must not depend on a separate tend:\n%s", control)
+	}
+	files, err := exec.Command("dpkg-deb", "-c", deb).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, files)
+	}
+	for _, want := range []string{"./usr/bin/tend\n", "./usr/bin/tend-desktop\n"} {
+		if !strings.Contains(string(files), want) {
+			t.Errorf("files lack %q:\n%s", want, files)
+		}
+	}
+	if err := (builder{arch: "amd64", out: b.out, root: root, shlibdeps: b.shlibdeps}).run("v0.23.0", "", filepath.Join(dir, "tend-desktop")); err == nil || !strings.Contains(err.Error(), "-tend is required") {
+		t.Errorf("a window without tend was packaged: %v", err)
 	}
 }
