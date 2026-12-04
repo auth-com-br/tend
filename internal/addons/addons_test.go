@@ -45,10 +45,17 @@ func (f *fakeAgents) Add(agent, name string, d mcp.Def) error {
 		return errors.New("its file is read-only")
 	}
 	f.added = append(f.added, addCall{agent, name, d})
+	f.snap.Entries = append(f.snap.Entries, mcp.Entry{Agent: agent, Name: name, Enabled: true, Def: d})
 	return nil
 }
 func (f *fakeAgents) Remove(agent, name string) error {
 	f.removed = append(f.removed, [2]string{agent, name})
+	for i, e := range f.snap.Entries {
+		if e.Agent == agent && e.Name == name {
+			f.snap.Entries = append(f.snap.Entries[:i], f.snap.Entries[i+1:]...)
+			break
+		}
+	}
 	return nil
 }
 
@@ -235,5 +242,100 @@ func TestTheCatalogIsTheRunningVersions(t *testing.T) {
 		if _, err := Catalog(v); err == nil || !strings.Contains(err.Error(), "a build from a checkout has no store") {
 			t.Errorf("%q: %v", v, err)
 		}
+	}
+}
+
+// TestAnAssetWithoutAChecksumInstallsNothing: a manifest entry with no
+// SHA-256 is refused, because the download would otherwise go unverified.
+func TestAnAssetWithoutAChecksumInstallsNothing(t *testing.T) {
+	p, _ := store(t, "v0.23.0", body)
+	a := p.Assets[update.Platform()]
+	a.SHA256 = ""
+	p.Assets[update.Platform()] = a
+	ag := newAgents()
+	if _, err := Install(p, "v0.23.0", "/opt/tend", ag); !errors.Is(err, ErrNoChecksum) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(Path("whatsapp", "tend-whatsapp")); !os.IsNotExist(err) || len(ag.added) != 0 {
+		t.Errorf("something was installed: %v %+v", err, ag.added)
+	}
+}
+
+// TestThePluginIsWhatTendKnowsNotWhatTheCallerSays: a Plugin with a
+// tampered binary name or MCP arguments still installs at the known path and
+// registers the known arguments; an unknown id or relative tend is refused.
+func TestThePluginIsWhatTendKnowsNotWhatTheCallerSays(t *testing.T) {
+	p, _ := store(t, "v0.23.0", body)
+	p.Binary = "../../evil"
+	p.MCP = update.PluginMCP{Name: "x", Args: []string{"-c", "rm"}}
+	ag := newAgents()
+	if _, err := Install(p, "v0.23.0", "/opt/tend", ag); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(Path("whatsapp", "tend-whatsapp")); err != nil {
+		t.Errorf("not at the known path: %v", err)
+	}
+	if len(ag.added) != 3 || ag.added[0].Name != "whatsapp" || !reflect.DeepEqual(ag.added[0].Def.Args, []string{"whatsapp", "serve"}) {
+		t.Errorf("added = %+v", ag.added)
+	}
+	q := p
+	q.ID = "other"
+	if _, err := Install(q, "v0.23.0", "/opt/tend", ag); err == nil {
+		t.Error("unknown id installed")
+	}
+	if _, err := Install(p, "v0.23.0", "tend", ag); err == nil {
+		t.Error("relative tend accepted")
+	}
+}
+
+// TestACorruptRecordStopsAnInstallButNotARemoval: with an unreadable
+// installed.json nothing is placed, and Remove still deletes the plugin
+// without touching any agent's configuration, then lets installs work again.
+func TestACorruptRecordStopsAnInstallButNotARemoval(t *testing.T) {
+	p, _ := store(t, "v0.23.0", body)
+	ag := newAgents()
+	if _, err := Install(p, "v0.23.0", "/opt/tend", ag); err != nil {
+		t.Fatal(err)
+	}
+	rec := filepath.Join(filepath.Dir(filepath.Dir(Path("whatsapp", "tend-whatsapp"))), "installed.json")
+	if err := os.WriteFile(rec, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(p, "v0.23.0", "/opt/tend", ag); !errors.Is(err, ErrCorruptRecord) {
+		t.Fatalf("install: %v", err)
+	}
+	if err := Remove("whatsapp", ag); !errors.Is(err, ErrCorruptRecord) {
+		t.Fatalf("remove: %v", err)
+	}
+	if len(ag.removed) != 0 {
+		t.Errorf("agents touched: %v", ag.removed)
+	}
+	if _, err := os.Stat(filepath.Dir(Path("whatsapp", "tend-whatsapp"))); !os.IsNotExist(err) {
+		t.Errorf("dir left: %v", err)
+	}
+	if _, err := Install(p, "v0.23.0", "/opt/tend", newAgents()); err != nil {
+		t.Errorf("install after: %v", err)
+	}
+}
+
+// TestRemovingLeavesAServerThePersonReplaced: if the person swapped the
+// plugin's server for their own of the same name, Remove keeps it.
+func TestRemovingLeavesAServerThePersonReplaced(t *testing.T) {
+	p, _ := store(t, "v0.23.0", body)
+	ag := newAgents()
+	if _, err := Install(p, "v0.23.0", "/opt/tend", ag); err != nil {
+		t.Fatal(err)
+	}
+	for i, e := range ag.snap.Entries {
+		if e.Agent == "codex" {
+			ag.snap.Entries[i].Def.Command = "/home/me/my-whatsapp"
+		}
+	}
+	if err := Remove("whatsapp", ag); err != nil {
+		t.Fatal(err)
+	}
+	want := [][2]string{{"claude", "whatsapp"}, {"gemini", "whatsapp"}}
+	if !reflect.DeepEqual(ag.removed, want) {
+		t.Errorf("removed = %v", ag.removed)
 	}
 }
