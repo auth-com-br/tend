@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // serve publishes a manifest and a binary, so these tests go through real
@@ -168,6 +169,85 @@ func TestADownloadLargerThanTheBoundIsRefusedAsSuch(t *testing.T) {
 	_, err := Download(Release{URL: srv.URL, SHA256: hex.EncodeToString(h[:])}, target)
 	if err == nil || errors.Is(err, ErrChecksum) || !strings.Contains(err.Error(), "larger than") {
 		t.Errorf("Download: %v; want it refused as too large", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(target), ".tend-update-*")); len(left) > 0 {
+		t.Errorf("left %q", left)
+	}
+}
+
+// shortWaits makes the download's waits short for one test.
+func shortWaits(t *testing.T, header, stall time.Duration) {
+	t.Helper()
+	oldHeader, oldStall := downloadHeaderTimeout, downloadStall
+	downloadHeaderTimeout, downloadStall = header, stall
+	t.Cleanup(func() { downloadHeaderTimeout, downloadStall = oldHeader, oldStall })
+}
+
+// dripServer sends body a byte at a time, every gap, after waiting first.
+func dripServer(t *testing.T, body []byte, first, gap time.Duration) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		wait := func(d time.Duration) bool {
+			select {
+			case <-r.Context().Done():
+				return false
+			case <-time.After(d):
+				return true
+			}
+		}
+		if !wait(first) {
+			return
+		}
+		w.Header().Set("Content-Length", fmt.Sprint(len(body)))
+		w.WriteHeader(http.StatusOK)
+		for i := range body {
+			if _, err := w.Write(body[i : i+1]); err != nil {
+				return
+			}
+			w.(http.Flusher).Flush()
+			if !wait(gap) {
+				return
+			}
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestASlowDownloadThatKeepsComingFinishes: the window's AppImage is a few
+// hundred megabytes, and a slow link takes longer than any fixed limit on
+// the whole download. A download that keeps arriving must finish however
+// long it takes; only one that stops arriving fails. If it regresses,
+// everyone on a slow link fails every update at "download".
+func TestASlowDownloadThatKeepsComingFinishes(t *testing.T) {
+	shortWaits(t, time.Second, 300*time.Millisecond)
+	body := []byte("a slow but steady file")
+	srv := dripServer(t, body, 0, 50*time.Millisecond) // ~1.1 s in all, past the stall wait
+	h := sha256.Sum256(body)
+	got, err := Download(Release{URL: srv.URL, SHA256: hex.EncodeToString(h[:])}, filepath.Join(t.TempDir(), "tend"))
+	if err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+	if b, _ := os.ReadFile(got); string(b) != string(body) {
+		t.Errorf("downloaded %q", b)
+	}
+}
+
+// TestAStalledDownloadFails: a download that stops arriving, or a server
+// that never answers, must fail saying so, rather than hold the update (and
+// the window's lock) forever.
+func TestAStalledDownloadFails(t *testing.T) {
+	shortWaits(t, 300*time.Millisecond, 300*time.Millisecond)
+	body := []byte("ab")
+	h := sha256.Sum256(body)
+	stalled := dripServer(t, body, 0, 3*time.Second)
+	target := filepath.Join(t.TempDir(), "tend")
+	if _, err := Download(Release{URL: stalled.URL, SHA256: hex.EncodeToString(h[:])}, target); err == nil || !strings.Contains(err.Error(), "stopped") {
+		t.Errorf("a stalled body: %v; want it to have stopped", err)
+	}
+	silent := dripServer(t, body, 3*time.Second, 0)
+	if _, err := Download(Release{URL: silent.URL, SHA256: hex.EncodeToString(h[:])}, target); err == nil {
+		t.Error("a server that never answered: no error")
 	}
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(target), ".tend-update-*")); len(left) > 0 {
 		t.Errorf("left %q", left)

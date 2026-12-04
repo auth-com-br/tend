@@ -17,7 +17,31 @@ var ErrBusy = errors.New("an update or install is already running")
 
 // ReleaseBase is where a release's files are, before its tag: overridden by
 // TEND_RELEASE_BASE so tests (and mirrors) can serve a manifest of their own.
+//
+// A mirror is laid out as GitHub lays out releases, the one layout both
+// readers of it use: <root>/download/<tag>/latest.json for a release (the
+// store's catalog, Catalog) and <root>/latest/download/latest.json for the
+// newest one (the window's update check, LatestManifest), where
+// TEND_RELEASE_BASE is <root>/download.
 const ReleaseBase = "https://github.com/auth-com-br/tend/releases/download"
+
+// LatestManifest is the newest release's manifest under TEND_RELEASE_BASE,
+// and "" when it is not set: then the update channel's own manifest is the
+// one to read.
+func LatestManifest() string {
+	base := os.Getenv("TEND_RELEASE_BASE")
+	if base == "" {
+		return ""
+	}
+	return latestOf(base)
+}
+
+// latestOf is where GitHub puts the newest release's manifest for a base
+// laid out as ReleaseBase is.
+func latestOf(base string) string {
+	root := strings.TrimSuffix(strings.TrimRight(base, "/"), "/download")
+	return root + "/latest/download/latest.json"
+}
 
 // ErrNoChecksum is an asset the manifest gave without a SHA-256. Every
 // download is verified, so one with nothing to verify against is refused.

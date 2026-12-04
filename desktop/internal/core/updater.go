@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/auth-com-br/tend/internal/addons"
@@ -67,15 +66,15 @@ var (
 // manifestURL is the manifest of the channel tend is set to follow, as
 // `tend update` reads it: the stable channel's, published with each
 // release, unless the settings name another or the preview channel's.
-// TEND_RELEASE_BASE, which the store reads for the release's own manifest
-// (addons.Catalog), stands for the stable channel too when it is set: a
-// mirror (or a test) serves the newest release's at <base>/latest/latest.json.
-// A variable so a test can serve one of its own.
+// TEND_RELEASE_BASE, which the store reads for a release's own manifest,
+// stands for the stable channel too when it is set: the newest release's
+// manifest is where GitHub puts it beside that base (addons.ReleaseBase
+// says the layout). A variable so a test can serve one of its own.
 var manifestURL = func() string {
 	cfg, _ := config.LoadLenient()
 	url := cfg.ManifestURL()
-	if base := os.Getenv("TEND_RELEASE_BASE"); base != "" && url == update.StableManifest {
-		url = strings.TrimRight(base, "/") + "/latest/latest.json"
+	if mirror := addons.LatestManifest(); mirror != "" && url == update.StableManifest {
+		url = mirror
 	}
 	return url
 }
@@ -146,29 +145,51 @@ func (s *Session) WatchUpdates() {
 // CheckUpdate reads the channel's manifest and offers its release when it
 // is newer than this window. A check that fails (no network, a manifest
 // that is not one) says nothing: a laptop offline is not news, and the next
-// check will try again.
-func (s *Session) CheckUpdate() {
+// check will try again. It is the timer's check; CheckUpdateNow is the
+// person's.
+func (s *Session) CheckUpdate() { _, _ = s.checkUpdate() }
+
+// CheckUpdateNow is a check the person asked for, which says what it found:
+// the release out, tend up to date, or the release server not reached.
+func (s *Session) CheckUpdateNow() {
+	newer, err := s.checkUpdate()
+	switch {
+	case err != nil:
+		s.status("could not reach the release server: " + err.Error())
+	case newer != "":
+		s.status("tend " + newer + " is out")
+	default:
+		s.status("tend " + Version + " is up to date")
+	}
+}
+
+// checkUpdate is the check: the newer release's version when there is one,
+// and why the manifest could not be read.
+func (s *Session) checkUpdate() (string, error) {
 	url := manifestURL()
 	if url == "" {
-		return
+		return "", errors.New("no manifest is configured for the update channel")
 	}
 	m, err := update.Fetch(url)
 	if err != nil {
-		return
+		return "", err
 	}
 	newer := update.Newer(m.Version, Version)
 	kind, _ := installKind()
 	s.mu.Lock()
 	if s.update != nil && s.update.Busy {
+		v := s.update.Version
 		s.mu.Unlock()
-		return
+		return v, nil
 	}
 	was := s.update
+	version := ""
 	if !newer {
 		s.update = nil
 	} else {
 		v, _ := update.ParseVersion(m.Version)
-		s.update = &UpdateState{Version: v.String(), Notes: m.Notes, Kind: kindName(kind)}
+		version = v.String()
+		s.update = &UpdateState{Version: version, Notes: m.Notes, Kind: kindName(kind)}
 		s.manifest = m
 	}
 	changed := (was == nil) != (s.update == nil) || (was != nil && *was != *s.update)
@@ -176,6 +197,7 @@ func (s *Session) CheckUpdate() {
 	if changed {
 		s.stateChanged()
 	}
+	return version, nil
 }
 
 // updateStateLocked is the offer for the window's state. The caller holds
@@ -238,7 +260,7 @@ func (s *Session) RunUpdate() error {
 			err = errUpdateCancelled
 		}
 		s.setUpdate(func(u *UpdateState) { u.Busy, u.Error = false, err.Error() })
-		return err
+		return updateFailed{err}
 	}
 	// Only a test's stand-in for exec returns: in the window, the process
 	// is the new one by now.
@@ -247,6 +269,22 @@ func (s *Session) RunUpdate() error {
 	s.mu.Unlock()
 	s.stateChanged()
 	return nil
+}
+
+// updateFailed is an update that stopped at one of its steps, which the
+// update's own line already says (UpdateState.Error).
+type updateFailed struct{ err error }
+
+func (e updateFailed) Error() string { return e.err.Error() }
+func (e updateFailed) Unwrap() error { return e.err }
+
+// UpdateFailed is whether err, from RunUpdate, is already shown in the
+// update's line, so the window's general status line need not say it
+// again. One that stopped the update before it began (no update, one
+// already running) is not, and is for the status line.
+func UpdateFailed(err error) bool {
+	var f updateFailed
+	return errors.As(err, &f)
 }
 
 // step names the step the update is on.
@@ -411,6 +449,11 @@ func (s *Session) updateDeb(self string, m update.Manifest) error {
 	}
 	err = runCommandInput(f, "pkexec", "/bin/sh", "-c", debScript(), "sh", pkg.SHA256)
 	f.Close()
+	if pkexecRefused(err) && len(first) > 0 {
+		// Cancelled, but not with nothing changed: WhatsApp is the
+		// store's now, and the old package is still there beside it.
+		return errors.New("Update cancelled (WhatsApp now runs from the store's copy)")
+	}
 	if err != nil {
 		return err
 	}

@@ -106,7 +106,7 @@ func OpenSession(name, tendPath string, handler client.Handler) (c *client.Clien
 	if err != nil {
 		return nil, nil, err
 	}
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(serverStartWait)
 	for time.Now().Before(deadline) {
 		if c, err := client.Dial(path, handler); err == nil {
 			return c, exited, nil
@@ -156,6 +156,10 @@ func explainSSH(err error) string {
 	}
 	return msg
 }
+
+// serverStartWait is how long OpenSession waits for a server it started to
+// answer.
+const serverStartWait = 10 * time.Second
 
 // serverLog is cmd/tend's serverLog: the socket's name with .log for .sock.
 func serverLog(socket string) string {

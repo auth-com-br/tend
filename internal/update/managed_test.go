@@ -102,7 +102,13 @@ func TestADebTendNamesTheWindowsUpdate(t *testing.T) {
 	if err := os.Rename(filepath.Join(info, "tend-desktop.list"), filepath.Join(info, "tend.list")); err != nil {
 		t.Fatal(err)
 	}
-	if m, _ := ManagerOf("/usr/bin/tend"); !strings.Contains(m.Command, "./tend_") {
-		t.Errorf("tend's own package's command: %q", m.Command)
+	own, _ := ManagerOf("/usr/bin/tend")
+	if !strings.Contains(own.Command, "./tend_") {
+		t.Errorf("tend's own package's command: %q", own.Command)
+	}
+	// Where only tend's own package is installed there is no window to
+	// update it from: the advice is its command, as before the window.
+	if got := ErrManaged(own).Error(); strings.Contains(got, "tend-desktop") || !strings.Contains(got, "./tend_") {
+		t.Errorf("tend's own package: %q", got)
 	}
 }

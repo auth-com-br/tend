@@ -339,3 +339,25 @@ func TestRemovingLeavesAServerThePersonReplaced(t *testing.T) {
 		t.Errorf("removed = %v", ag.removed)
 	}
 }
+
+// TestTheNewestReleaseIsWhereGitHubPutsIt: a mirror (or a test) named by
+// TEND_RELEASE_BASE serves the newest release's manifest where GitHub does
+// beside ReleaseBase, so the window's update check and the store read one
+// layout. Derived from ReleaseBase itself, it must be the stable channel's
+// own URL; if it regresses, the window checks a manifest no mirror serves.
+func TestTheNewestReleaseIsWhereGitHubPutsIt(t *testing.T) {
+	if got := latestOf(ReleaseBase); got != update.StableManifest {
+		t.Errorf("latestOf(ReleaseBase) = %q, want %q", got, update.StableManifest)
+	}
+	if got := latestOf("http://127.0.0.1:9/mirror/releases/download/"); got != "http://127.0.0.1:9/mirror/releases/latest/download/latest.json" {
+		t.Errorf("a mirror's: %q", got)
+	}
+	t.Setenv("TEND_RELEASE_BASE", "")
+	if got := LatestManifest(); got != "" {
+		t.Errorf("with no TEND_RELEASE_BASE: %q, want none", got)
+	}
+	t.Setenv("TEND_RELEASE_BASE", "http://m/r/download")
+	if got := LatestManifest(); got != "http://m/r/latest/download/latest.json" {
+		t.Errorf("LatestManifest = %q", got)
+	}
+}
