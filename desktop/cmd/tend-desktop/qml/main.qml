@@ -120,7 +120,25 @@ Window {
         return browserProfile
     }
 
+    // sandboxBlocked is whether Ubuntu blocks the browser's sandbox and
+    // it has not been allowed yet (core/sandbox.go): a tab opened then is
+    // SandboxNotice.qml, which says why and offers to allow it, and no
+    // QtWebEngine object is made at all — the profile neither, for
+    // Chromium starts with the first one and crashes on such a system.
+    function sandboxBlocked() { return !!(st.sandbox && st.sandbox.blocked) }
+
     function openBrowser(url) {
+        var id = nextBrowser
+        var page = sandboxBlocked() ? makeSandboxNotice(id, url) : makeBrowserPage(id, url)
+        if (!page) return 0
+        nextBrowser++
+        browserModel.append({ key: "b" + id, bid: id, workspace: st.workspace, title: page.pageTitle || "New tab", icon: "" })
+        showBrowser(id)
+        return id
+    }
+    // makeBrowserPage makes tab id's page, at url, and keeps the tab's
+    // title and icon with the page's.
+    function makeBrowserPage(id, url) {
         var component = Qt.createComponent("Browser.qml")
         if (component.status !== Component.Ready) {
             // Say why: "install QtWebEngine" was all this said, and the
@@ -130,21 +148,48 @@ Window {
                 ? "the browser needs Qt WebEngine for the Qt this window runs on (docs/DESKTOP.md)"
                 : "the browser did not load: " + component.errorString().trim().split("\n")[0]
             Bridge.call("status", { text: why })
-            return 0
+            return null
         }
         var page = component.createObject(browserLayer, { sharedProfile: sharedBrowserProfile() })
-        var id = nextBrowser++
         page.anchors.fill = browserLayer
         if (url) page.go(url)
         browsers[id] = page
-        browserModel.append({ key: "b" + id, bid: id, workspace: st.workspace, title: "New tab", icon: "" })
         page.pageTitleChanged.connect(function () { root.setBrowserTitle(id, page.pageTitle) })
         page.pageIconChanged.connect(function () {
             for (var i = 0; i < browserModel.count; i++)
                 if (browserModel.get(i).bid === id) browserModel.setProperty(i, "icon", page.pageIcon)
         })
-        showBrowser(id)
-        return id
+        return page
+    }
+    // makeSandboxNotice makes tab id's notice, keeping url for the page the
+    // tab becomes once the sandbox is allowed; Cancel closes the tab, and
+    // the palette keeps offering "Allow the browser".
+    function makeSandboxNotice(id, url) {
+        var component = Qt.createComponent("SandboxNotice.qml")
+        if (component.status !== Component.Ready) {
+            console.warn("SandboxNotice.qml: " + component.errorString())
+            return null
+        }
+        var page = component.createObject(browserLayer, { url: url || "" })
+        page.anchors.fill = browserLayer
+        page.cancelled.connect(function () { root.closeBrowser(id) })
+        browsers[id] = page
+        return page
+    }
+    // sandboxSettled turns the notices into pages once the sandbox is
+    // allowed: the tab the person was opening opens.
+    function sandboxSettled() {
+        if (sandboxBlocked()) return
+        for (var k in browsers) {
+            var old = browsers[k]
+            if (!old.isNotice) continue
+            var id = Number(k)
+            var page = makeBrowserPage(id, old.url)
+            if (!page) continue
+            old.destroy()
+            setBrowserTitle(id, page.pageTitle)
+            page.visible = (id === activeBrowser)
+        }
     }
     function showBrowser(id) {
         activeBrowser = id
@@ -200,6 +245,13 @@ Window {
         var done = function (answer) { root.agentReply(id, answer) }
         if (!agentControl) {
             done({ error: "the owner stopped agents from driving tend-desktop's browser (the 🤖 on its toolbar turns it back on)" })
+            return
+        }
+        if (sandboxBlocked()) {
+            // Every tab is a notice until it is allowed; one opened for the
+            // agent shows the person what is in the way.
+            if ((op === "open" || op === "navigate") && p.url) openBrowser(p.url)
+            done({ error: "Ubuntu blocks tend-desktop's browser until the person allows it in the window (its tab, or the palette's \"Allow the browser\")" })
             return
         }
         if (op === "tabs") {
@@ -1306,6 +1358,7 @@ Window {
     Connections {
         target: root
         function onStChanged() {
+            root.sandboxSettled()
             var b = root.activeBrowser
             if (b === 0) return
             for (var i = 0; i < browserModel.count; i++)

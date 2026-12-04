@@ -73,6 +73,10 @@ type State struct {
 	// carries, which the palette offers to replace ("Restart the server to
 	// finish updating"); the panes' programs keep running through it.
 	ServerOlder bool `json:"serverOlder,omitempty"`
+	// Sandbox is the offer to allow the browser's sandbox where Ubuntu
+	// blocks it (sandbox.go): while it is here, a browser tab shows the
+	// offer instead of a page, and the palette has "Allow the browser".
+	Sandbox *SandboxState `json:"sandbox,omitempty"`
 	// Pinned is a window kept on one tab: no sidebar, no dock, only its tab.
 	Pinned bool `json:"pinned,omitempty"`
 	// Toasts are the cards up now.
@@ -383,6 +387,7 @@ func (s *Session) State() State {
 		st.Update = s.snap.Update.Ready
 	}
 	st.ServerOlder = s.serverOlderLocked()
+	st.Sandbox = s.sandboxStateLocked()
 	for _, a := range s.catalog {
 		// Installed, and agents rather than the memory tools the catalog
 		// lists with them, as the TUI's installedAgents.
