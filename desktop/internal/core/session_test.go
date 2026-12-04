@@ -80,6 +80,11 @@ func openTest(t *testing.T) *Session {
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() {
+		// The servers serving the session now: after a handoff
+		// (TestTheWindowFollowsAHandoffToANewServer) the server is not
+		// the one serverExited is for, which has already gone, and the
+		// state directory's removal raced the new one's last writes.
+		pids := serverPIDs(run)
 		_ = s.Close()
 		_ = exec.Command(tendBin, "kill", "-s", name, "-server").Run()
 		// The server writes the session's history as it stops, after it
@@ -90,6 +95,16 @@ func openTest(t *testing.T) *Session {
 			case <-s.serverExited:
 			case <-time.After(10 * time.Second):
 				t.Error("the server did not stop")
+			}
+		}
+		deadline := time.Now().Add(10 * time.Second)
+		for _, pid := range pids {
+			for !processGone(pid) {
+				if time.Now().After(deadline) {
+					t.Errorf("the server (pid %d) did not stop", pid)
+					break
+				}
+				time.Sleep(20 * time.Millisecond)
 			}
 		}
 		_ = os.RemoveAll(run)
