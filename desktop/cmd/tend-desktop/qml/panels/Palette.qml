@@ -42,6 +42,7 @@ Rectangle {
         add("action", "Servers: work on another machine", "servers.open")
         if (st.companiesOffered) add("action", "Companies: which spaces the sidebar shows", "companies.open")
         add("action", "WhatsApp", "whatsapp.open")
+        if (st.serverOlder) add("action", "Restart the server to finish updating", "server.restart")
         add("action", "Reload settings", "settings.reload")
         ;(st.spaces || []).forEach(function (r) { if (r.kind === "space") add("space", r.label, "workspace", { workspace: r.workspace }) })
         ;(st.tabs || []).forEach(function (t) { add("tab", t.name, "tab", { tab: t.id }) })

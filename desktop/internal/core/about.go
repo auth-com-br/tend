@@ -1,9 +1,12 @@
 package core
 
 import (
+	"errors"
+
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/tools"
 	"github.com/auth-com-br/tend/internal/ui"
+	"github.com/auth-com-br/tend/internal/update"
 )
 
 // About and what's new: the TUI's about panel (cmd/tend/tui_version.go)
@@ -98,5 +101,35 @@ func (s *Session) CloseNotes() error {
 	if err := c.DismissReleaseNotes(n.Version); err != nil {
 		return err
 	}
+	return nil
+}
+
+// serverOlderLocked is whether the server runs an older release than the
+// tend this window installed (the AppImage's, copied out of its mount): the
+// state in which an update has put a newer tend on disk and the session is
+// still on the old one. A server whose build is not a release, a dev
+// build's, is never called older. The caller holds the lock.
+func (s *Session) serverOlderLocked() bool {
+	if s.bundled == nil || s.client == nil {
+		return false
+	}
+	v, ok := update.ParseVersion(s.client.Server().Build)
+	return ok && v.Less(*s.bundled)
+}
+
+// RestartServer replaces the session's server with the tend this window
+// installed, keeping the programs in its panes (the handoff `tend handoff`
+// does). The connection drops once it has, and the window says so.
+func (s *Session) RestartServer() error {
+	s.mu.Lock()
+	c, path, older := s.client, s.tendPath, s.serverOlderLocked()
+	s.mu.Unlock()
+	if !older {
+		return errors.New("the server is not older than this window's tend")
+	}
+	if err := c.HandoffTo(path); err != nil {
+		return err
+	}
+	s.status("the server is on the new build; close the window and open it again")
 	return nil
 }

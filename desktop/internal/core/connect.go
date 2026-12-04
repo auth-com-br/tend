@@ -25,25 +25,49 @@ import (
 var ErrNoTend = errors.New("tend is not installed: the desktop needs the tend binary to start a session (make install)")
 
 // FindTend is the tend binary the desktop starts servers with: the one given,
-// else the one beside the desktop's own binary, else the one on PATH.
+// else (in an AppImage) the copy in the data directory, else the one beside
+// the desktop's own binary, else the one on PATH.
 //
-// Beside first, because a desktop and a tend installed together should be
+// The AppImage's own comes before "beside", though it is the one beside the
+// window: that file is inside a mount that goes away when the window
+// closes, and a server started from it would be running from nothing. The
+// data directory's copy is the same tend, kept where it stays.
+//
+// Beside next, because a desktop and a tend installed together should be
 // the same version; a tend found on PATH may be an older one, whose server
 // would then be talking to a newer client.
 func FindTend(given string) (string, error) {
+	path, _, err := FindTendNoted(given)
+	return path, err
+}
+
+// FindTendNoted is FindTend and, when the window is an AppImage whose
+// ~/.local/bin/tend is the user's own, what to tell them once: the agents
+// run that one, not the window's.
+func FindTendNoted(given string) (path, note string, err error) {
 	if given != "" {
-		return given, nil
+		return given, "", nil
+	}
+	if os.Getenv("APPIMAGE") != "" {
+		path, user, err := appImageTend()
+		if err != nil {
+			return "", "", err
+		}
+		if user != "" {
+			note = "the agents will use " + user + ", not the tend the window runs"
+		}
+		return path, note, nil
 	}
 	if self, err := os.Executable(); err == nil {
 		beside := filepath.Join(filepath.Dir(self), "tend")
 		if info, err := os.Stat(beside); err == nil && !info.IsDir() {
-			return beside, nil
+			return beside, "", nil
 		}
 	}
 	if p, err := exec.LookPath("tend"); err == nil {
-		return p, nil
+		return p, "", nil
 	}
-	return "", ErrNoTend
+	return "", "", ErrNoTend
 }
 
 // OpenSession connects to the named session, starting its server with the
