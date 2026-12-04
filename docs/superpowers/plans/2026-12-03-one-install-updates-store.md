@@ -127,6 +127,39 @@ func LinkUserTend(target, home string) (linked bool, err error)
 - [ ] **Step 4: Run** tests — PASS; `make desktop-check`.
 - [ ] **Step 5: Commit** `feat(desktop): the AppImage's tend is copied where it outlives the window`.
 
+### Task 4b: The browser's sandbox, allowed once (Ubuntu 24.04+)
+
+Spec §1b. Run after Task 4.
+
+**Files:**
+- Create: `desktop/internal/core/sandbox.go`, `desktop/internal/core/sandbox_test.go`
+- Modify: `desktop/internal/core/state.go` (`Sandbox *SandboxState`), `desktop/cmd/tend-desktop/main.go` (`dispatch "sandbox.allow"`), `desktop/cmd/tend-desktop/qml/Browser.qml` (when the state says the sandbox is blocked: a notice in the tab "Ubuntu blocks the browser's protection for programs it does not know. Allow it once — your password is asked — and the browser keeps it." with "Allow the browser" / "Cancel"), `qml/main.qml` (palette entry "Allow the browser"), `docs/DESKTOP.md`
+
+**Interfaces — Produces:**
+```go
+type SandboxState struct { Blocked, Busy bool; Error string }
+var restrictFile = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns"  // seam
+var profilePath = "/etc/apparmor.d/tend-desktop-webengine"                    // seam
+func SandboxBlocked(kind InstallKind) bool   // AppImage && restrictFile reads "1" && profilePath missing
+func SandboxProfile(helper string) string    // the profile text for the helper's path glob
+func (s *Session) AllowSandbox() error        // pkexec sh -c 'write profile && apparmor_parser -r <path>' via runCommand
+```
+The profile, as written (the mount is `$TMPDIR/.mount_tend-d<random>`, so the attachment is a glob on that):
+```
+abi <abi/4.0>,
+include <tunables/global>
+profile tend-desktop-webengine /{,var/}tmp/.mount_tend-d*/usr/libexec/QtWebEngineProcess flags=(unconfined) {
+  userns,
+  include if exists <local/tend-desktop-webengine>
+}
+```
+Before the window starts QtWebEngine on a blocked system, it must not crash: Browser.qml shows the notice instead of creating the WebEngineView.
+
+- [ ] **Step 1: Write the failing tests**: `TestTheBrowserIsOfferedTheSandboxWhereUbuntuBlocksIt` (restrict "1", no profile, AppImage → blocked; "0" or profile present or `.deb` → not blocked); `TestTheProfileGrantsNamespacesToTheBrowserHelperOnly` (text contains `userns,`, the helper glob, and nothing granting other paths); `TestAllowingTheBrowserAsksForThePasswordOnce` (fake `runCommand` receives `pkexec` with a script writing exactly `profilePath` and running `apparmor_parser -r`); `TestARefusedPasswordKeepsTheTabClosed` (exit 126 → `Error` "Not allowed", still blocked).
+- [ ] **Step 2–4:** run in `desktop/` — FAIL; implement; PASS; `make desktop-check`.
+- [ ] **Step 5:** check on Xvfb with the seams pointed at temp files that the notice shows in a browser tab and that pressing "Allow the browser" calls the fake runner; report that the real AppArmor path is untested here.
+- [ ] **Step 6: Commit** `feat(desktop): the browser's sandbox allowed once where Ubuntu blocks it`.
+
 ### Task 5: `internal/addons` — install, remove and update plugins
 
 **Files:**

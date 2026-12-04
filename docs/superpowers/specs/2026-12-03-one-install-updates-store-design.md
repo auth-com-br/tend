@@ -131,6 +131,25 @@ with each release: `tend-desktop-<v>-x86_64.AppImage`.
   on the owner's machine is not used). Its smoke test there: the AppImage
   starts offscreen, opens a session, and a browser tab loads a local page.
 
+### 1b. The browser's sandbox on Ubuntu 24.04 and newer
+
+Ubuntu 24.04+ restricts unprivileged user namespaces through AppArmor
+(`/proc/sys/kernel/apparmor_restrict_unprivileged_userns` = 1), which
+Chromium's sandbox — QtWebEngine's — needs; no profile covers a program in an
+AppImage's mount, so the browser tab would not open there. The owner's choice
+(2026-12-03), of three: **ask for the password once**. When the AppImage's
+window opens a browser tab on such a system and the sandbox is not allowed
+yet, it says why and offers "Allow the browser" (and Cancel); the button runs
+`pkexec` to write one AppArmor profile, `/etc/apparmor.d/tend-desktop-webengine`,
+granting `userns` to the AppImage's `QtWebEngineProcess` only, and loads it
+(`apparmor_parser -r`). The sandbox stays on. Rejected: turning the sandbox
+off silently (a page exploiting a Chromium bug would reach the user's account,
+in tabs signed in as them), and asking the customer to choose between the two.
+Cancelling leaves the tab closed, with the offer available again from the
+palette. The `.deb` uses Ubuntu's own QtWebEngine and is checked separately.
+Not testable on the owner's machine (Pop!_OS 22.04 has no such restriction):
+unit-tested, and verified on a 24.04+ system when one is available.
+
 ### 2. The manifest
 
 `latest.json` gains, beside `assets`/`sha256` (unchanged, so older tends keep
