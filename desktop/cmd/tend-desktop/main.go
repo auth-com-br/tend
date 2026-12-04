@@ -356,6 +356,47 @@ func main() {
 // thread only.
 var systemTray *tray
 
+// callArgs are the arguments most calls share. ID is kept raw: a task's or a
+// pane's is a number, but an agent's, a session's and a plugin's is a name,
+// and the screens that take one decode their own action (AgentsAction,
+// SessionsAction, StoreAction). Decoding it as a number here refused every
+// call that sent a name, before the switch was reached.
+type callArgs struct {
+	Pane      uint64          `json:"pane"`
+	Tab       uint64          `json:"tab"`
+	Workspace uint64          `json:"workspace"`
+	Group     string          `json:"group"`
+	Direction string          `json:"direction"`
+	Agent     string          `json:"agent"`
+	Text      string          `json:"text"`
+	Side      string          `json:"side"`
+	Cells     int             `json:"cells"`
+	Kind      string          `json:"kind"`
+	X         int             `json:"x"`
+	Y         int             `json:"y"`
+	Index     int             `json:"index"`
+	Delta     int             `json:"delta"`
+	Name      string          `json:"name"`
+	ID        json.RawMessage `json:"id"`
+	Status    string          `json:"status"`
+	Focused   bool            `json:"focused"`
+	Light     bool            `json:"light"`
+	Cols      int             `json:"cols"`
+	Rows      int             `json:"rows"`
+	Path      string          `json:"path"`
+	Rel       string          `json:"rel"`
+	Dir       bool            `json:"dir"`
+}
+
+// numericID is the call's id as a number, for the methods that take one.
+func (a callArgs) numericID() (uint64, error) {
+	var n uint64
+	if err := json.Unmarshal(a.ID, &n); err != nil {
+		return 0, fmt.Errorf("the id %s is not a number", a.ID)
+	}
+	return n, nil
+}
+
 // dispatch is every action the window can take, by the name QML calls it
 // with (Bridge.call). It runs off the main thread: each one talks to the
 // server.
@@ -368,32 +409,7 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		}
 		return err
 	}
-	var a struct {
-		Pane      uint64 `json:"pane"`
-		Tab       uint64 `json:"tab"`
-		Workspace uint64 `json:"workspace"`
-		Group     string `json:"group"`
-		Direction string `json:"direction"`
-		Agent     string `json:"agent"`
-		Text      string `json:"text"`
-		Side      string `json:"side"`
-		Cells     int    `json:"cells"`
-		Kind      string `json:"kind"`
-		X         int    `json:"x"`
-		Y         int    `json:"y"`
-		Index     int    `json:"index"`
-		Delta     int    `json:"delta"`
-		Name      string `json:"name"`
-		ID        uint64 `json:"id"`
-		Status    string `json:"status"`
-		Focused   bool   `json:"focused"`
-		Light     bool   `json:"light"`
-		Cols      int    `json:"cols"`
-		Rows      int    `json:"rows"`
-		Path      string `json:"path"`
-		Rel       string `json:"rel"`
-		Dir       bool   `json:"dir"`
-	}
+	var a callArgs
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &a); err != nil {
 			return fmt.Errorf("%s: %w", method, err)
@@ -617,9 +633,17 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		}
 		return sess.CreateTask(n)
 	case "task.status":
-		return sess.SetTaskStatus(a.ID, a.Status)
+		id, err := a.numericID()
+		if err != nil {
+			return err
+		}
+		return sess.SetTaskStatus(id, a.Status)
 	case "task.delete":
-		return sess.DeleteTask(a.ID)
+		id, err := a.numericID()
+		if err != nil {
+			return err
+		}
+		return sess.DeleteTask(id)
 	case "status":
 		setStatus(a.Text)
 		return nil

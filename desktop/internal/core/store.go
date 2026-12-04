@@ -46,12 +46,10 @@ type StoreState struct {
 
 // StoreAction is what the screen asks for: Do one of "open", "reload",
 // "install", "remove" and "update", on the plugin ID. Accept says the
-// person has seen the plugin's warning. ID travels as "plugin": dispatch
-// reads every call's "id" as a number first (a task's, a pane's), which a
-// plugin's name is not.
+// person has seen the plugin's warning.
 type StoreAction struct {
 	Do     string `json:"do"`
-	ID     string `json:"plugin"`
+	ID     string `json:"id"`
 	Accept bool   `json:"accept"`
 }
 
@@ -119,9 +117,10 @@ func (s *Session) storeStateLocked() *StoreState {
 	return st
 }
 
-// loadStore reads the catalog and the record again; message, when set, is said once it has (red when alert). The network is read
-// with no lock held, off the window's thread (every dispatched action and
-// the screen's own load run there), and the screen says it is reading.
+// loadStore reads the catalog and the record again; message, when set, is
+// said once it has been (in red when alert). The network is read with no
+// lock held, off the window's thread (every dispatched action and the
+// screen's own load run there), and the screen says it is reading.
 func (s *Session) loadStore(message string, alert bool) {
 	s.mu.Lock()
 	v := s.tools.store
@@ -215,8 +214,14 @@ func (s *Session) Store(a StoreAction) error {
 func (s *Session) storeBegin(id string) (*storeScreen, bool) {
 	s.mu.Lock()
 	v := s.tools.store
-	if v == nil || v.busy != "" {
+	if v == nil {
 		s.mu.Unlock()
+		return nil, false
+	}
+	if v.busy != "" {
+		v.message, v.alert = "Another plugin is being installed or removed; wait for it", true
+		s.mu.Unlock()
+		s.stateChanged()
 		return nil, false
 	}
 	v.busy = id
@@ -236,7 +241,11 @@ func (s *Session) storeInstall(a StoreAction) error {
 	s.mu.Lock()
 	v := s.tools.store
 	var plug *update.Plugin
+	have := false
 	if v != nil {
+		for _, in := range v.installed {
+			have = have || in.ID == a.ID
+		}
 		for i := range v.catalog {
 			if v.catalog[i].ID == a.ID {
 				p := v.catalog[i]
@@ -252,9 +261,13 @@ func (s *Session) storeInstall(a StoreAction) error {
 		s.storeSay(fmt.Sprintf("The store has no plugin called %q", a.ID), true)
 		return nil
 	}
+	// An update of what is not installed is an install, and gets the same
+	// gate: only an installed plugin's warning was accepted already.
+	if !have {
+		a.Do = "install"
+	}
 	// The warning is a cost the person accepts knowingly: said, and the
-	// install waits for the screen to ask again with it accepted. An update
-	// of what is installed already was accepted when it was installed.
+	// install waits for the screen to ask again with it accepted.
 	if plug.Warning != "" && !a.Accept && a.Do == "install" {
 		s.storeSay(plug.Warning, false)
 		return nil
@@ -327,8 +340,6 @@ func storeFailure(err error) string {
 		return "An update or install is already running; try again when it has finished"
 	case errors.Is(err, addons.ErrNoChecksum):
 		return "The release gives no checksum for this plugin, so it cannot be verified"
-	case errors.Is(err, addons.ErrCorruptRecord):
-		return err.Error()
 	}
 	return err.Error()
 }
