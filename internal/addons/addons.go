@@ -19,11 +19,22 @@ var ErrBusy = errors.New("an update or install is already running")
 // TEND_RELEASE_BASE so tests (and mirrors) can serve a manifest of their own.
 const ReleaseBase = "https://github.com/auth-com-br/tend/releases/download"
 
+// ErrNoChecksum is an asset the manifest gave without a SHA-256. Every
+// download is verified, so one with nothing to verify against is refused.
+var ErrNoChecksum = errors.New("addons: the manifest gives no checksum for this download")
+
+// ErrCorruptRecord is installed.json that cannot be read. Nothing is
+// installed over a record that cannot say what is already there.
+var ErrCorruptRecord = errors.New("addons: the record of installed plugins is unreadable")
+
 // MCPEntry is one agent's server that installing a plugin added, and so the
-// only one removing it may take out.
+// only one removing it may take out. Command is the tend it was pointed at:
+// a server of that name that runs something else is the person's own now
+// (empty in records written before it was kept, which count as ours).
 type MCPEntry struct {
-	Agent string `json:"agent"`
-	Name  string `json:"name"`
+	Agent   string `json:"agent"`
+	Name    string `json:"name"`
+	Command string `json:"command,omitempty"`
 }
 
 // Installed is the record of one plugin on this machine.
@@ -136,7 +147,7 @@ func List() ([]Installed, error) {
 	}
 	var out []Installed
 	if err := json.Unmarshal(data, &out); err != nil {
-		return nil, fmt.Errorf("addons: reading %s: %w", path, err)
+		return nil, fmt.Errorf("%w: %s: %v", ErrCorruptRecord, path, err)
 	}
 	return out, nil
 }
@@ -171,12 +182,27 @@ func plain(s string) bool {
 // that name. tend is the absolute path of the tend the agents are to run.
 func Install(p update.Plugin, version, tend string, agents Agents) (Result, error) {
 	var res Result
+	// What a plugin is (its binary, its name, how agents start it) is fixed
+	// in tend; the caller's Plugin, which may have been decoded from a
+	// manifest, contributes only where the binaries are.
+	known, ok := update.KnownPlugins[p.ID]
+	if !ok {
+		return res, fmt.Errorf("addons: %q is not a plugin this tend knows", p.ID)
+	}
+	known.Assets = p.Assets
+	p = known
 	if !plain(p.ID) || !plain(p.Binary) {
 		return res, fmt.Errorf("addons: %q/%q is not a plugin name", p.ID, p.Binary)
+	}
+	if !filepath.IsAbs(tend) {
+		return res, fmt.Errorf("addons: %q is not an absolute path to tend", tend)
 	}
 	asset, ok := p.Assets[update.Platform()]
 	if !ok || asset.URL == "" {
 		return res, fmt.Errorf("%w: %s has no build for %s", update.ErrNoAsset, p.Name, update.Platform())
+	}
+	if asset.SHA256 == "" {
+		return res, fmt.Errorf("%w: %s", ErrNoChecksum, p.Name)
 	}
 	unlock, err := Lock("plugins")
 	if err != nil {
@@ -184,6 +210,12 @@ func Install(p update.Plugin, version, tend string, agents Agents) (Result, erro
 	}
 	defer unlock()
 
+	// Read before anything is placed, so a record that cannot be read stops
+	// the install while there is still nothing to undo.
+	list, err := List()
+	if err != nil {
+		return res, err
+	}
 	target := Path(p.ID, p.Binary)
 	if target == "" {
 		return res, ErrNoDataDir
@@ -215,10 +247,6 @@ func Install(p update.Plugin, version, tend string, agents Agents) (Result, erro
 		return res, err
 	}
 
-	list, err := List()
-	if err != nil {
-		return res, err
-	}
 	var prev Installed
 	rest := list[:0:0]
 	for _, in := range list {
@@ -262,18 +290,18 @@ func register(p update.Plugin, tend string, agents Agents, prev Installed, res *
 				break
 			}
 		}
-		entry := MCPEntry{Agent: a.ID, Name: p.MCP.Name}
+		entry := MCPEntry{Agent: a.ID, Name: p.MCP.Name, Command: tend}
 		if existing != nil {
 			if !ours[a.ID+"\x00"+mcp.Key(existing.Name)] {
 				continue
 			}
 			if existing.Def.Command == tend && strings.Join(existing.Def.Args, "\x00") == strings.Join(def.Args, "\x00") {
-				out = append(out, MCPEntry{Agent: a.ID, Name: existing.Name})
+				out = append(out, MCPEntry{Agent: a.ID, Name: existing.Name, Command: tend})
 				continue
 			}
 			if err := agents.Remove(a.ID, existing.Name); err != nil {
 				addFailure(res, a.ID, err)
-				out = append(out, MCPEntry{Agent: a.ID, Name: existing.Name})
+				out = append(out, MCPEntry{Agent: a.ID, Name: existing.Name, Command: existing.Def.Command})
 				continue
 			}
 		}
@@ -306,8 +334,19 @@ func Remove(id string, agents Agents) error {
 	}
 	defer unlock()
 	list, err := List()
+	var errs []error
 	if err != nil {
-		return err
+		if !errors.Is(err, ErrCorruptRecord) {
+			return err
+		}
+		// With no record there is no telling which servers were ours, so
+		// the agents' configuration is left alone; the directory goes, and
+		// the unreadable file is set aside so the store works again.
+		if path, perr := recordPath(); perr == nil {
+			_ = os.Rename(path, path+".corrupt")
+		}
+		errs = append(errs, err, errors.New("addons: the plugin's files were removed; its servers in the agents' configuration were left, as nothing says which are tend's"))
+		list = nil
 	}
 	var mine Installed
 	found := false
@@ -319,10 +358,16 @@ func Remove(id string, agents Agents) error {
 		}
 		rest = append(rest, in)
 	}
-	var errs []error
-	if agents != nil {
+	if agents != nil && len(mine.MCP) > 0 {
+		snap := agents.List()
 		for _, e := range mine.MCP {
-			if err := agents.Remove(e.Agent, e.Name); err != nil {
+			// Only a server still running the tend we pointed it at: one
+			// the person has since replaced with their own is theirs.
+			cur, ok := lookup(snap, e)
+			if !ok || (e.Command != "" && cur.Def.Command != e.Command) {
+				continue
+			}
+			if err := agents.Remove(e.Agent, cur.Name); err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", e.Agent, err))
 			}
 		}
@@ -340,4 +385,14 @@ func Remove(id string, agents Agents) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// lookup finds a recorded entry in what the agents list now.
+func lookup(snap mcp.Snapshot, e MCPEntry) (mcp.Entry, bool) {
+	for _, cur := range snap.Entries {
+		if cur.Agent == e.Agent && mcp.Key(cur.Name) == mcp.Key(e.Name) {
+			return cur, true
+		}
+	}
+	return mcp.Entry{}, false
 }
