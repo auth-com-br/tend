@@ -38,9 +38,17 @@ func TestAnAgentThatStopsIsAnnounced(t *testing.T) {
 // TestReloadingSettingsAppliesThemWithoutARestart: the alternative is
 // restarting the server, which closes every pane — a heavy price for a value
 // in a file.
+//
+// Each file it writes starts from quietSettings, as every other test's does.
+// Without it the files panel opened by itself, running `tend files`, which a
+// CI runner does not have on its PATH: the pane died at once, and when that
+// fell between the reload's layout and its resize the "no such pane" took
+// the place of "settings reloaded". It failed that way on CI three runs in
+// four and never on a machine with tend installed.
 func TestReloadingSettingsAppliesThemWithoutARestart(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "tend.toml")
-	if err := os.WriteFile(configPath, []byte("[ui]\nsidebar = true\n"), 0o600); err != nil {
+	settings := func(ui string) []byte { return []byte(quietSettings + "\n[ui]\n" + ui + "\n") }
+	if err := os.WriteFile(configPath, settings("sidebar = true"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	withConfig(t, configPath)
@@ -49,7 +57,7 @@ func TestReloadingSettingsAppliesThemWithoutARestart(t *testing.T) {
 	a.waitForScreen(t, "the sidebar", func(s string) bool { return strings.Contains(s, "spaces") })
 
 	// Edited from outside, as somebody editing their settings would.
-	if err := os.WriteFile(configPath, []byte("[ui]\nsidebar = false\n"), 0o600); err != nil {
+	if err := os.WriteFile(configPath, settings("sidebar = false"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	a.send(t, "\x02R")
@@ -58,7 +66,7 @@ func TestReloadingSettingsAppliesThemWithoutARestart(t *testing.T) {
 	})
 
 	// A broken file says so and changes nothing.
-	if err := os.WriteFile(configPath, []byte("[ui]\nsidebar = \"yes please\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(configPath, settings(`sidebar = "yes please"`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	a.send(t, "\x02R")
