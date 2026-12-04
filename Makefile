@@ -153,7 +153,8 @@ install: toolchain
 		echo "         run: install -m 755 \"$(INSTALL_DIR)/tend\" \"$$found\"  (or set INSTALL_DIR)"; \
 	fi
 
-## dist: cross-compile release binaries into dist/.
+## dist: cross-compile release binaries into dist/: tend, and tend-whatsapp
+## (its own module) for the plugin store, for the four platforms.
 dist: toolchain
 	@rm -rf dist && mkdir -p dist
 	@for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do \
@@ -161,6 +162,8 @@ dist: toolchain
 		echo "  $$os/$$arch"; \
 		$(STATIC) GOOS=$$os GOARCH=$$arch $(GO) build -ldflags "$(LDFLAGS)" \
 			-o "dist/tend-$$os-$$arch" ./cmd/tend || exit 1; \
+		(cd whatsapp && $(STATIC) GOOS=$$os GOARCH=$$arch $(GO) build -ldflags "$(LDFLAGS)" \
+			-o "../dist/tend-whatsapp-$$os-$$arch" ./cmd/tend-whatsapp) || exit 1; \
 	done
 	@cd dist && sha256sum tend-* > SHA256SUMS
 	@ls -1 dist
