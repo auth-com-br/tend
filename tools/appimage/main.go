@@ -194,7 +194,7 @@ func assemble(appDir, binary, tend string, qt qtDirs) ([]string, error) {
 			elves = append(elves, dst)
 		}
 	}
-	for _, module := range slices.Concat(qmlModules, webModules) {
+	for _, module := range slices.Concat(qmlModules, webModules, dialogModules) {
 		got, err := copyModule(filepath.Join(qt.qml, module), filepath.Join(usr, "qml", module))
 		if err != nil {
 			return nil, err
@@ -236,6 +236,26 @@ var qmlModules = []string{"QtQml", "QtQml/Models", "QtQml/WorkerScript", "QtQuic
 // webModules are the QML modules of the browser tab: QtWebEngine, which the
 // window imports, and the two its qmldir depends on.
 var webModules = []string{"QtWebEngine", "QtWebChannel", "QtPositioning"}
+
+// dialogModules are what is loaded only when a dialog opens, so a window
+// that merely starts never shows them missing. Found with
+// QML_IMPORT_TRACE=1 on the AppDir against Qt 6.8.3, opening a folder
+// prompt's "Choose…" (FolderPick.qml: QtQuick.Dialogs, whose non-native
+// FolderDialog is drawn with Controls in the Basic style and lists folders
+// with folderlistmodel) and a page's alert() (QtWebEngine.ControlsDelegates,
+// the default UI of alerts, confirms, file pickers and sign-ins, which
+// QtWebEngine draws with Controls in the Fusion style). Each module's .qml
+// files are compiled into its plugin (its qmldir's "prefer :/…"), so the
+// flat copy copyModule makes is whole. A style other than these two, asked
+// for with QT_QUICK_CONTROLS_STYLE, is not carried.
+var dialogModules = []string{
+	"QtQuick/Dialogs", "QtQuick/Dialogs/quickimpl", "Qt/labs/folderlistmodel",
+	"QtQuick/Controls", "QtQuick/Controls/impl",
+	"QtQuick/Controls/Basic", "QtQuick/Controls/Basic/impl",
+	"QtQuick/Controls/Fusion", "QtQuick/Controls/Fusion/impl",
+	"QtQuick/Templates", "QtQuick/Layouts",
+	"QtWebEngine/ControlsDelegates",
+}
 
 // qtDirs are the directories of the Qt the window was built against, as
 // qtpaths names them.

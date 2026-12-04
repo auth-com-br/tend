@@ -127,10 +127,12 @@ not with `tend update`, which says so.
 
 `make appimage` (`tools/appimage`) links tend-desktop again with an rpath to
 its own `lib/`, and assembles an AppDir with the Qt libraries, platform
-plugins and QML modules it loads, QtWebEngine whole (its QML modules with
-QtWebChannel and QtPositioning, the `QtWebEngineProcess` helper, its
-resources and locales, pointed at by a `qt.conf` beside the window and
-beside the helper), tend at `usr/bin/tend`, the launcher entry and the icon;
+plugins and QML modules it loads (those of its dialogs too: QtQuick.Dialogs
+and the Controls the folder chooser is drawn with, found with
+`QML_IMPORT_TRACE=1`), QtWebEngine whole (its QML modules with
+QtWebChannel, QtPositioning and the dialogs a page opens, the
+`QtWebEngineProcess` helper, its resources and locales, pointed at by a
+`qt.conf` beside the window and beside the helper), tend at `usr/bin/tend`, the launcher entry and the icon;
 then `appimagetool` — the AppImage project's packer, a download, set with
 `APPIMAGETOOL=/path` — makes the file. It needs a Qt with QtWebEngine whose
 `qtpaths6` is on PATH (Qt's own binaries, from aqtinstall: apt's Qt is
@@ -147,8 +149,9 @@ agents in the panes would inherit it): the window has a DT_RPATH to its
 `lib/`, and so does the helper (Qt ships it with a DT_RUNPATH, which serves
 only its own libraries; `tools/appimage` changes the tag). It leaves glibc,
 the C++ runtime and the graphics stack to the host, so it runs on systems at
-least as new as the one that built it: CI builds it on Ubuntu 22.04. It is
-about 250–300 MB packed, most of it Chromium.
+least as new as the one that built it: CI builds it on Ubuntu 22.04. Its
+size is an estimate until CI makes the file: about 250–300 MB packed (the
+AppDir is 478 MB unpacked with Qt 6.8.3), most of it Chromium.
 
 CI (`.github/workflows/ci.yml`) runs `make check`, and in an Ubuntu 26.04
 container with Qt from apt, `make desktop-check` offscreen and `make deb`,
