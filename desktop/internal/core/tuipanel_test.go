@@ -31,9 +31,11 @@ func TestTheTUIsFilesPanelIsLeftOutOfTheWindow(t *testing.T) {
 			for _, p := range s.State().Panes {
 				t.Logf("pane %+v", p)
 			}
+			s.mu.Lock()
 			for _, p := range s.snap.Panes {
 				t.Logf("snap %d title=%q named=%v", p.ID, p.Title, p.Named)
 			}
+			s.mu.Unlock()
 		}
 	}()
 	waitFor(t, "the tab laid out without the panel", func() bool {
@@ -47,10 +49,15 @@ func TestTheTUIsFilesPanelIsLeftOutOfTheWindow(t *testing.T) {
 	if s.Focused() == pane {
 		t.Error("the focus is on the panel the window does not draw")
 	}
+	// Under the lock: the server's events refresh the snapshot from the
+	// client's goroutine while the test reads it (the race detector
+	// caught the unlocked read).
 	alive := false
+	s.mu.Lock()
 	for _, p := range s.snap.Panes {
 		alive = alive || p.ID == pane
 	}
+	s.mu.Unlock()
 	if !alive {
 		t.Error("the TUI's panel was closed")
 	}
