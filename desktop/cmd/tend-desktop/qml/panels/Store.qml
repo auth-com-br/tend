@@ -10,6 +10,10 @@ ToolFrame {
     readonly property var s: Object.assign({}, st.store || {}, { plugins: (st.store && st.store.plugins) || [] })
     // The plugin whose warning was shown and now waits for a second press.
     property string asked: ""
+    // One plugin at a time: the store refuses a second, so no button offers it.
+    readonly property bool anyBusy: s.plugins.some(function (p) { return !!p.busy })
+    // A failed install starts over from the first press.
+    onMessageChanged: if (alert) asked = ""
     boxHeight: 480
     title: "Plugins"
     subtitle: "tend's plugins, installed here and registered with your agents"
@@ -19,7 +23,7 @@ ToolFrame {
     onClosed: Bridge.call("panel", { name: "" })
 
     function act(what, id, accept) {
-        Bridge.call("store", { do: what, plugin: id, accept: !!accept })
+        Bridge.call("store", { do: what, id: id, accept: !!accept })
     }
 
     ListView {
@@ -75,8 +79,8 @@ ToolFrame {
                 ToolButton {
                     visible: !card.modelData.installed
                     primary: true
-                    active: !card.modelData.busy
-                    label: card.modelData.busy ? "Installing…" : (card.modelData.warning && screen.asked !== card.modelData.id ? "Install" : (card.modelData.warning ? "Accept and install" : "Install"))
+                    active: !screen.anyBusy
+                    label: card.modelData.busy ? "Installing…" : (screen.asked === card.modelData.id ? "Accept and install" : "Install")
                     onClicked: {
                         if (card.modelData.warning && screen.asked !== card.modelData.id) {
                             screen.asked = card.modelData.id
@@ -90,14 +94,14 @@ ToolFrame {
                 ToolButton {
                     visible: card.modelData.installed && !!card.modelData.updatable
                     primary: true
-                    active: !card.modelData.busy
+                    active: !screen.anyBusy
                     label: card.modelData.busy ? "Working…" : "Update"
                     onClicked: screen.act("update", card.modelData.id, true)
                 }
                 ToolButton {
                     visible: card.modelData.installed
                     danger: true
-                    active: !card.modelData.busy
+                    active: !screen.anyBusy
                     label: "Remove"
                     onClicked: screen.act("remove", card.modelData.id)
                 }

@@ -156,6 +156,9 @@ func TestInstallingAPluginWithAWarningNeedsItAccepted(t *testing.T) {
 		t.Fatal(err)
 	}
 	st = storeOf(s)
+	if c := card(t, st, "whatsapp"); c.Busy {
+		t.Errorf("card still busy after the install: %+v", c)
+	}
 	if !card(t, st, "whatsapp").Installed || st.Message != "WhatsApp is installed; link your phone from the WhatsApp tab" || st.Alert {
 		t.Errorf("with Accept: %+v", st)
 	}
@@ -222,6 +225,9 @@ func TestAPluginWhoseBuildChangedOffersTheUpdate(t *testing.T) {
 	if c := card(t, storeOf(s), "whatsapp"); c.Updatable {
 		t.Errorf("still updatable after Update: %+v", c)
 	}
+	if in, _ := addons.List(); len(in) != 1 || in[0].SHA256 != w.manifest.Plugins[0].Assets[update.Platform()].SHA256 {
+		t.Errorf("the record still has the old build: %+v", in)
+	}
 }
 
 // TestADevelopmentBuildSaysItHasNoStore: a build from a checkout has no
@@ -234,6 +240,42 @@ func TestADevelopmentBuildSaysItHasNoStore(t *testing.T) {
 	s := storeSession(t)
 	st := storeOf(s)
 	if !strings.Contains(st.Message, "development build") || !st.Alert || len(st.Plugins) != 0 {
+		t.Errorf("state = %+v", st)
+	}
+}
+
+// TestUpdatingAPluginThatIsNotInstalledStillAsksForTheWarning: "update" on
+// an uninstalled plugin is an install, and gets the install's gate. If it
+// regresses, a call with do=update installs WhatsApp without its warning
+// ever being accepted.
+func TestUpdatingAPluginThatIsNotInstalledStillAsksForTheWarning(t *testing.T) {
+	w := storeSeams(t)
+	s := storeSession(t)
+	if err := s.Store(StoreAction{Do: "update", ID: "whatsapp"}); err != nil {
+		t.Fatal(err)
+	}
+	if st := storeOf(s); st.Message != update.KnownPlugins["whatsapp"].Warning || card(t, st, "whatsapp").Installed {
+		t.Errorf("state = %+v", st)
+	}
+	if _, err := os.Stat(filepath.Join(w.data, "plugins")); err == nil {
+		t.Error("installed without the warning accepted")
+	}
+}
+
+// TestASecondActionWhileOneRunsSaysSo: the store does one plugin at a time,
+// and a refused click says why instead of doing nothing. If it regresses,
+// the person clicks and sees no reaction.
+func TestASecondActionWhileOneRunsSaysSo(t *testing.T) {
+	storeSeams(t)
+	s := storeSession(t)
+	s.mu.Lock()
+	s.tools.store.busy = "other"
+	s.mu.Unlock()
+	if err := s.Store(StoreAction{Do: "install", ID: "whatsapp", Accept: true}); err != nil {
+		t.Fatal(err)
+	}
+	st := storeOf(s)
+	if !st.Alert || !strings.Contains(st.Message, "Another plugin") || card(t, st, "whatsapp").Installed {
 		t.Errorf("state = %+v", st)
 	}
 }
