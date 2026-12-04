@@ -175,7 +175,7 @@ func TestTheAppImagesWindowRunsTheCopyInTheDataDir(t *testing.T) {
 	t.Setenv("TEND_DATA_DIR", data)
 	t.Setenv("HOME", home)
 
-	path, user, err := appImageTend()
+	path, user, err := appImageTend(os.Getenv("APPDIR"))
 	if err != nil || path != filepath.Join(data, "bin", "tend") || user != "" {
 		t.Fatalf("first start: %q, %q, %v", path, user, err)
 	}
@@ -188,7 +188,7 @@ func TestTheAppImagesWindowRunsTheCopyInTheDataDir(t *testing.T) {
 	if err := os.WriteFile(own, []byte("mine"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, user, err = appImageTend(); err != nil || user != own {
+	if _, user, err = appImageTend(os.Getenv("APPDIR")); err != nil || user != own {
 		t.Errorf("the user's own tend: %q, %v; want it named", user, err)
 	}
 

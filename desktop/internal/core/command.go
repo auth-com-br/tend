@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 )
 
 // runCommand runs a program to its end, and is a variable so a test can
@@ -22,18 +25,16 @@ var runCommand = func(name string, args ...string) error {
 // runCommandInput is runCommand with stdin given: what root is to write
 // goes this way, not as a file of the user's, which another process of
 // theirs could swap for a link while the password dialog is open (pkexec
-// passes stdin through). The browser's sandbox profile (sandbox.go) runs
+// passes stdin through). The browser's copy in /opt (sandbox.go) runs
 // through it. A variable for the same reason as runCommand.
-var runCommandInput = func(stdin []byte, name string, args ...string) error {
+var runCommandInput = func(stdin io.Reader, name string, args ...string) error {
 	return runWith(stdin, name, args...)
 }
 
-func runWith(stdin []byte, name string, args ...string) error {
+func runWith(stdin io.Reader, name string, args ...string) error {
 	var out bytes.Buffer
 	cmd := exec.Command(name, args...)
-	if stdin != nil {
-		cmd.Stdin = bytes.NewReader(stdin)
-	}
+	cmd.Stdin = stdin
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
 		if said := strings.TrimSpace(out.String()); said != "" {
@@ -62,4 +63,21 @@ func exitCode(err error) int {
 func pkexecRefused(err error) bool {
 	c := exitCode(err)
 	return c == 126 || c == 127
+}
+
+// execSelf replaces this process with the program at path, given args
+// (args[0] included) and this process's environment. It returns only when
+// the exec failed. A variable so a test can stand in for it: the browser's
+// copy in /opt is re-executed through it (sandbox.go), and the updater
+// restarts the window through it.
+var execSelf = func(path string, args []string) error {
+	return syscall.Exec(path, args, os.Environ())
+}
+
+// runDetached starts a command that outlives the window and is not its
+// child (systemd-run), waiting only for the starting: the server of a
+// window run from /opt (connect.go). A variable so a test can stand in for
+// it and see the command line.
+var runDetached = func(name string, args ...string) error {
+	return runWith(nil, name, args...)
 }

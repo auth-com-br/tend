@@ -158,22 +158,41 @@ sandbox needs unprivileged user namespaces, which Ubuntu grants only to
 programs an AppArmor profile names
 (`/proc/sys/kernel/apparmor_restrict_unprivileged_userns` = 1), and nothing
 names a program in an AppImage's mount. There, a browser tab shows why and
-"Allow the browser" (the palette offers it too); that runs `pkexec` once,
-which installs `/etc/apparmor.d/tend-desktop-webengine` and loads it with
-`apparmor_parser -r` (`core/sandbox.go`). The profile grants `userns` and
-nothing else to two programs in the mount: `usr/bin/tend-desktop`, which is
-Chromium's browser process and makes the zygote's namespace, and
-`usr/libexec/QtWebEngineProcess` — Ubuntu's own profiles for QtWebEngine
-programs (plasmashell, digikam) name the program, not only the helper. It
-matches the mount by `$TMPDIR/.mount_*`, not by the file's name, which the
-runtime puts in the mount's and which changes when the file is renamed. The
-sandbox stays on; turning it off was rejected, the tabs being signed in as
-the person. Until it is allowed no QtWebEngine object is made, so the window
-does not crash. The profile reaches pkexec on stdin, never as a file of the
-user's; one the parser refuses is removed; and the installed file is
-compared with the one the mount needs, so a stale one is offered again. To undo it: `sudo apparmor_parser -R
-/etc/apparmor.d/tend-desktop-webengine`, then remove the file. Checked with
-its files pointed elsewhere; not yet on a 24.04 system.
+"Allow the browser" (the palette offers it too). That runs `pkexec` once,
+which copies the AppImage's contents to `/opt/tend-desktop/` (root's, its
+version in `VERSION`) and installs `/etc/apparmor.d/tend-desktop-webengine`,
+loaded with `apparmor_parser -r` (`core/sandbox.go`). The profile grants
+`userns`, nothing else, to `/opt/tend-desktop/usr/bin/tend-desktop` (Chromium's
+browser process, which makes the zygote's namespace) and
+`/opt/tend-desktop/usr/libexec/QtWebEngineProcess` — root-owned paths nobody
+else can make. The window then re-executes itself from the copy, and does so
+at every start while the copy is its version; after the AppImage is updated
+the tab offers "Update the browser's copy", the same password. The sandbox
+stays on; turning it off was rejected, the tabs being signed in as the
+person. Until it is allowed no QtWebEngine object is made, so the window
+does not crash.
+
+How it is done, and why: root cannot read the AppImage's mount (a user's
+FUSE mount without `allow_other`), so the window streams the tree as a tar on
+pkexec's stdin; root unpacks it into a fresh `/opt/tend-desktop.new`, refuses
+anything that is not a file, a directory or a link and any link that leaves
+the tree, makes it root's and unwritable by others, and renames it over the
+old copy. The profile is the script's own text. The script is a constant,
+its paths arguments. A profile the parser refuses is removed, and the
+installed one is compared with the one the build writes, so a stale one is
+offered again. The window run from `/opt` starts a session's server through
+`systemd-run --user --collect`, so the server — and every shell and agent in
+its panes — is not the window's child and does not inherit its profile;
+where `systemd-run --user` fails, it starts the server as before and says
+once that agents may create namespaces.
+
+The cost: about 470 MB in `/opt`, and a password at each AppImage update on
+these systems. To undo it: `sudo apparmor_parser -R
+/etc/apparmor.d/tend-desktop-webengine`, then remove that file and
+`/opt/tend-desktop`. Checked on Xvfb with every path pointed at temp
+directories and the root script run as the user; the real AppArmor
+behaviour, the label's inheritance and `systemd-run --user` on a 24.04 system
+are not yet verified.
 
 CI (`.github/workflows/ci.yml`) runs `make check`, and in an Ubuntu 26.04
 container with Qt from apt, `make desktop-check` offscreen and `make deb`,

@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -48,8 +49,15 @@ func FindTendNoted(given string) (path, note string, err error) {
 	if given != "" {
 		return given, "", nil
 	}
-	if self, err := os.Executable(); err == nil && InAppImage(self) {
-		path, user, err := appImageTend()
+	if self, err := os.Executable(); err == nil && (InAppImage(self) || InSandboxCopy(self)) {
+		// The copy in /opt is the AppImage's, and its tend is handled the
+		// same way: copied out to the data directory, which the updater
+		// manages, rather than run from a directory the next copy replaces.
+		mount := os.Getenv("APPDIR")
+		if InSandboxCopy(self) {
+			mount = optDir
+		}
+		path, user, err := appImageTend(mount)
 		if err != nil {
 			return "", "", err
 		}
@@ -175,6 +183,20 @@ func startServer(tendPath, name, socket string) (<-chan struct{}, error) {
 		return nil, fmt.Errorf("opening the server log: %w", err)
 	}
 	defer log.Close()
+	if self, err := os.Executable(); err == nil && InSandboxCopy(self) {
+		// The window run from /opt carries the AppArmor profile that lets
+		// it make namespaces, and what it starts inherits it: a server
+		// started as below, and every shell and agent in its panes, would
+		// have the right Ubuntu took away. systemd starts it instead, so
+		// it is the user manager's child, not the window's.
+		err := runDetached("systemd-run", detachedServerArgs(tendPath, name, serverLog(socket), serverEnv(os.Environ()))...)
+		if err == nil {
+			// Not this process's child: nothing to wait for, as for a
+			// server found running.
+			return nil, nil
+		}
+		serverNote.Store("the session's server could not be started through systemd (" + err.Error() + "): it runs as the window's child, so its agents may create namespaces")
+	}
 	cmd := exec.Command(tendPath, "serve", "-s", name)
 	cmd.Env = serverEnv(os.Environ())
 	cmd.Stdout, cmd.Stderr = log, log
@@ -188,6 +210,32 @@ func startServer(tendPath, name, socket string) (<-chan struct{}, error) {
 		close(exited)
 	}()
 	return exited, nil
+}
+
+// serverNote is what a start of a server had to say once (startServer), for
+// the window's status line: TakeServerNote.
+var serverNote atomic.Value
+
+// TakeServerNote is what starting the session's server had to say, once,
+// and "" when it had nothing to say.
+func TakeServerNote() string {
+	n, _ := serverNote.Swap("").(string)
+	return n
+}
+
+// detachedServerArgs is systemd-run's command line for a server started
+// through the user's systemd: a transient unit, removed when it ends
+// (--collect), in this directory, with the server's environment (a user
+// unit starts with the manager's, not the caller's, and the server's is
+// every pane's) and its output appended to the server's log, which
+// startServer has just emptied.
+func detachedServerArgs(tendPath, name, log string, env []string) []string {
+	args := []string{"--user", "--collect", "--quiet", "--same-dir",
+		"-p", "StandardOutput=append:" + log, "-p", "StandardError=append:" + log}
+	for _, kv := range env {
+		args = append(args, "--setenv="+kv)
+	}
+	return append(args, "--", tendPath, "serve", "-s", name)
 }
 
 // appRuntimeVars are what an AppImage's runtime exports to the window: where
