@@ -260,7 +260,17 @@ func (s *Session) BrowserCall(method string, raw []byte) (said string, ok bool, 
 		if err != nil {
 			return "", true, err
 		}
-		return fmt.Sprintf("%d picked — in the context buffer; send it to an agent from there", n), true, nil
+		// Any send, one element or all: the context screen opens on it, as
+		// the terminal's
+		// panel does when the extension sends: it is where it is looked
+		// over and handed to an agent. Without it the send went and nothing
+		// said so but the status line, and the owner sent one element
+		// three times (2026-12-03) — and again, one element sent on its own,
+		// when only Send all opened it. It is this window's own send, so the
+		// keyboard is not taken from a pane being typed in — the reason a
+		// capture from elsewhere does not open it (EventContextArrived).
+		s.OpenPanel("context")
+		return fmt.Sprintf("%d picked — in the context screen; send it to an agent from there", n), true, nil
 	}
 	return "", false, nil
 }

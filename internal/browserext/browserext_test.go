@@ -191,3 +191,21 @@ func TestTheWindowGetsTheExtensionsPickingScript(t *testing.T) {
 		}
 	}
 }
+
+// TestThePickerSendsAtOnceAndItsPanelCloses: a picked element can be sent
+// on its own as it is picked, and the panel has a close button and closes
+// on a press outside it. The script runs only in a browser, so this holds
+// the pieces in place; the behaviour was checked in the real window. If it
+// regresses, an element has to be stacked and the panel opened to send it,
+// and the panel stays over the page (the owner's, 2026-12-03).
+func TestThePickerSendsAtOnceAndItsPanelCloses(t *testing.T) {
+	js, err := ContentScript()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`data-act="sendnow"`, "function sendNow()", `data-act="close"`, "function closePanel()", `addEventListener("pointerdown"`} {
+		if !strings.Contains(string(js), want) {
+			t.Errorf("content.js has no %s", want)
+		}
+	}
+}

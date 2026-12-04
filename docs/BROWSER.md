@@ -26,11 +26,13 @@ profile are not touched.
   key, so its ID is always `kafdikfjfbpngnlobakdlnepmciniffa`.
 - **Picking and notes**: its toolbar icon or Alt+Shift+T turns picking on in
   the page. The element under the pointer is outlined with its selector over
-  it; a click takes it and opens a note on it (Enter saves, Shift+Enter a new
-  line, Esc skips), and picking goes on, so several are taken in a row, each
-  numbered on the page. Esc, or Done picking, stops. A floating chat button
-  holds them all: each with its note, editable there, sent to tend on its
-  own or removed. Over them is a message box, for what is wanted of all of
+  it; a click takes it and opens a note on it, with Stack (Enter: kept with
+  the others), Send to tend (Ctrl+Enter: this one, now) and Skip (Esc), and
+  picking goes on, so several are taken in a row, each numbered on the page.
+  Esc, or Done picking, stops. A floating chat button holds them all: each
+  with its note, editable there, sent to tend on its own or removed. Its
+  panel closes with its ×, Esc, or a press anywhere outside it, and the
+  button brings it back with all it held. Over them is a message box, for what is wanted of all of
   them together; Copy all copies the message and them, in the text tend
   hands an agent, and Send all to tend puts the message (as a `text` item)
   and them into the session's context. A note still being written when

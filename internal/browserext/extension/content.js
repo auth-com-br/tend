@@ -50,7 +50,7 @@
            font-weight: 700; font-size: 11px; line-height: 20px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
   .badge.sent { background: #9ece6a; }
   .ring { position: fixed; border: 2px dashed rgba(122,162,247,.8); border-radius: 3px; }
-  .note { position: fixed; display: none; width: 300px; background: #1a1b26; color: #c0caf5; border: 1px solid #7aa2f7; border-radius: 8px;
+  .note { position: fixed; display: none; width: 340px; background: #1a1b26; color: #c0caf5; border: 1px solid #7aa2f7; border-radius: 8px;
           padding: 8px; pointer-events: auto; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
   .note .what { color: #7aa2f7; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   textarea { width: 100%; min-height: 64px; resize: vertical; background: #16161e; color: #c0caf5; border: 1px solid #3b4261;
@@ -62,6 +62,7 @@
   button:hover { border-color: #7aa2f7; }
   button.primary { background: #7aa2f7; color: #1a1b26; border-color: #7aa2f7; font-weight: 600; }
   button.danger { color: #f7768e; }
+  button.close { padding: 2px 8px; font-size: 15px; line-height: 1; }
   .hint { color: #565f89; font-size: 11px; }
   .fab { position: fixed; right: 18px; bottom: 18px; width: 48px; height: 48px; border-radius: 24px; background: #7aa2f7;
          color: #1a1b26; display: none; align-items: center; justify-content: center; font-size: 22px; cursor: pointer;
@@ -91,16 +92,18 @@
 <div class="marks"></div>
 <div class="note">
   <div class="what mono"></div>
-  <textarea placeholder="Add a note for the agent… (Enter saves, Shift+Enter a new line, Esc skips)"></textarea>
-  <div class="row"><span class="hint grow">picking goes on — Esc or Done to stop</span>
-    <button data-act="skip">Skip</button><button class="primary" data-act="save">Save</button></div>
+  <textarea placeholder="Add a note for the agent…"></textarea>
+  <div class="hint" style="margin-top:4px">Enter stacks it · Ctrl+Enter sends it now · Esc skips the note · picking goes on until Done</div>
+  <div class="row"><span class="grow"></span>
+    <button data-act="skip">Skip</button><button data-act="save" title="Keep it with the others, and pick more (Enter)">Stack</button>
+    <button class="primary" data-act="sendnow" title="Send this one to tend now (Ctrl+Enter)">Send to tend</button></div>
 </div>
 <button class="done primary">Done picking</button>
 <div class="fab" title="tend: the elements picked and their notes"><span>💬</span><span class="count">0</span></div>
 <div class="panel">
   <div class="head">
     <div class="row" style="margin-top:0"><span class="title grow">tend · <span class="n">0</span> elements</span>
-      <button data-act="pick">Pick more</button></div>
+      <button data-act="pick">Pick more</button><button class="close" data-act="close" title="Close (Esc, or click outside)">×</button></div>
     <textarea class="message" placeholder="Message for the agent — goes first when you copy or send all…"></textarea>
     <div class="row"><button data-act="copy">Copy all</button><button class="primary" data-act="sendall">Send all to tend</button>
       <span class="grow"></span><button class="danger" data-act="clear">Clear</button></div>
@@ -372,6 +375,27 @@
     panelOpen = !panelOpen;
     render();
   });
+  $('[data-act="close"]').addEventListener("click", () => closePanel());
+
+  // The panel closes when it loses the focus — a press anywhere else on the
+  // page, or Esc — as a popover does: left open, it sat over the page and
+  // in the way (the owner's, 2026-12-03). What is in it is kept; the
+  // button brings it back. The press goes on to the page: closing is not
+  // a reason to swallow it. On window, in the capture phase, so it runs
+  // before picking's own listeners, which stop the event on the document.
+  function closePanel() {
+    if (!panelOpen) return;
+    commit();
+    save();
+    panelOpen = false;
+    render();
+  }
+  window.addEventListener("pointerdown", (e) => {
+    if (panelOpen && !ours(e)) closePanel();
+  }, true);
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && panelOpen && !picking && !editing) closePanel();
+  }, true);
   doneBtn.addEventListener("click", () => stop(true));
 
   // --- picking ---------------------------------------------------------------
@@ -418,9 +442,9 @@
 
   function placeNote(el) {
     const r = el.getBoundingClientRect();
-    const left = Math.min(Math.max(r.left, 8), innerWidth - 316);
-    const below = r.bottom + 8 + 150 < innerHeight;
-    Object.assign(note.style, { display: "block", left: left + "px", top: (below ? r.bottom + 8 : Math.max(r.top - 158, 8)) + "px" });
+    const left = Math.min(Math.max(r.left, 8), innerWidth - 356);
+    const below = r.bottom + 8 + 170 < innerHeight;
+    Object.assign(note.style, { display: "block", left: left + "px", top: (below ? r.bottom + 8 : Math.max(r.top - 178, 8)) + "px" });
   }
 
   function ask(it, el) {
@@ -443,7 +467,10 @@
 
   noteText.addEventListener("keydown", (e) => {
     e.stopPropagation();
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      sendNow();
+    } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       finishNote(true);
     } else if (e.key === "Escape") {
@@ -452,6 +479,17 @@
     }
   });
   $('[data-act="save"]').addEventListener("click", () => finishNote(true));
+  $('[data-act="sendnow"]').addEventListener("click", () => sendNow());
+
+  // sendNow sends the element just picked, with its note, on its own — for
+  // one thing to point an agent at, without stacking it first and opening
+  // the panel to send (the owner asked for both, 2026-12-03). It stays in
+  // the stack, marked sent, and picking goes on.
+  function sendNow() {
+    const it = editing;
+    finishNote(true);
+    if (it) send([it]);
+  }
   $('[data-act="skip"]').addEventListener("click", () => finishNote(false));
 
   function onKey(e) {

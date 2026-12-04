@@ -276,6 +276,13 @@ Rectangle {
         anchors.right: parent.right
         anchors.top: toolbar.bottom
         anchors.bottom: parent.bottom
+        // A page may write to the clipboard, as it may in a browser when
+        // clicked: QtWebEngine's default refuses it, and the picker's "Copy
+        // all" did nothing (the owner's, 2026-12-03) — execCommand("copy")
+        // answered false, and navigator.clipboard.writeText waited forever
+        // on a permission nothing asked about. Reading the clipboard
+        // (javascriptCanPaste) stays off: a page has no business with it.
+        settings.javascriptCanAccessClipboard: true
         // One profile for the window, kept between runs, so a sign-in
         // survives closing the tab: an agent's dashboard stays signed in.
         // main.qml makes it the way the Qt it runs on can, and hands it in

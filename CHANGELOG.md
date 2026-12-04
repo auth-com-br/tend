@@ -5,6 +5,14 @@ release's notes on GitHub and what "what's new" shows inside tend.
 
 ## Unreleased
 
+#### Changed
+- **A picked element is stacked or sent at once.** The note that opens on an element picked in the browser has Stack (Enter), which keeps it with the others and picks on, and Send to tend (Ctrl+Enter), which sends that one now — without opening the panel.
+- **The picker's panel closes.** It has a × and closes with Esc or a click anywhere outside it, instead of staying over the page; the floating button opens it again with all it held.
+
+#### Fixed
+- **"Copy all" in the window's browser copies.** The picker's "Copy all" did nothing in tend-desktop's tabs: the page was not let write to the clipboard. It may now, as a page may in a browser when clicked; reading the clipboard stays off.
+- **What the window's browser sends to tend is shown.** "Send to tend" and "Send all to tend" open the window's context screen on what arrived, where it is looked over and sent to an agent, as the terminal's panel opens when the extension sends. It went, and only a line in the status bar said so.
+
 ## v0.21.0 — 2026-12-02
 
 #### New

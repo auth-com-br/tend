@@ -828,3 +828,31 @@ func TestWhatIsPickedInTheWindowGoesToTheContextBuffer(t *testing.T) {
 		t.Error("an empty send was taken")
 	}
 }
+
+// TestWhatIsSentFromTheWindowsBrowserIsShown: "Send all to tend" in the
+// window's own browser opens its context screen, where what arrived is
+// looked over and sent on. If it regresses, the send works and nothing says
+// so: the owner sent one element three times, thinking it had not gone
+// (2026-12-03). An empty send, refused, opens nothing.
+func TestWhatIsSentFromTheWindowsBrowserIsShown(t *testing.T) {
+	s := openTest(t)
+	if _, _, err := s.BrowserCall("browser.context", []byte(`{"items":[],"message":" "}`)); err == nil {
+		t.Fatal("an empty send was taken")
+	}
+	if s.panel == "context" {
+		t.Fatal("a refused send opened the context screen")
+	}
+	// One element sent on its own (Send to tend) is shown too: when only
+	// Send all opened the screen, the owner took one that went for one
+	// that did not (2026-12-03).
+	one := []byte(`{"items":[{"id":1,"kind":"element","url":"https://example.com/","selector":"h1","tag":"h1","text":"Example"}],"message":""}`)
+	if _, _, err := s.BrowserCall("browser.context", one); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	panel := s.panel
+	s.mu.Unlock()
+	if panel != "context" {
+		t.Errorf("after a send the panel is %q, want the context screen", panel)
+	}
+}
