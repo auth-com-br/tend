@@ -13,6 +13,7 @@
 package update
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -23,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync/atomic"
 	"time"
 )
 
@@ -47,11 +49,20 @@ var (
 	ErrChecksum = errors.New("update: the download does not match its checksum")
 )
 
-// fetchTimeout bounds reading a manifest, and downloadTimeout a binary. An
-// update that hangs must fail rather than hold the terminal it was run from.
-const (
-	fetchTimeout    = 30 * time.Second
-	downloadTimeout = 10 * time.Minute
+// fetchTimeout bounds reading a manifest. An update that hangs must fail
+// rather than hold the terminal (or the window) it was run from.
+const fetchTimeout = 30 * time.Second
+
+// A download is not bounded as a whole: the window's AppImage is a few
+// hundred megabytes, and on a slow link it takes longer than any fixed
+// limit (ten minutes, the first one, failed every update below about half
+// a megabyte a second). What is bounded is the wait for the server to
+// answer, downloadHeaderTimeout, and the wait for the next bytes,
+// downloadStall: a download that keeps coming finishes, one that stops
+// fails. Variables so a test can make them short.
+var (
+	downloadHeaderTimeout = 30 * time.Second
+	downloadStall         = 60 * time.Second
 )
 
 // maxDownload bounds a download. tend's binary is tens of megabytes, but
@@ -161,8 +172,21 @@ func Download(release Release, target string) (string, error) {
 	name := tmp.Name()
 	remove := func() { _ = os.Remove(name) }
 
-	client := &http.Client{Timeout: downloadTimeout}
-	resp, err := client.Get(release.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// Cancelled when nothing has arrived for downloadStall, which ends a
+	// read waiting on the body as well as a dial or a request in flight.
+	var stalled atomic.Bool
+	watchdog := time.AfterFunc(downloadHeaderTimeout+downloadStall, func() { stalled.Store(true); cancel() })
+	defer watchdog.Stop()
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.ResponseHeaderTimeout = downloadHeaderTimeout
+	client := &http.Client{Transport: transport}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, release.URL, nil)
+	var resp *http.Response
+	if err == nil {
+		resp, err = client.Do(req)
+	}
 	if err != nil {
 		tmp.Close()
 		remove()
@@ -179,7 +203,18 @@ func Download(release Release, target string) (string, error) {
 	// One byte past the bound is read, to tell a file that is too large
 	// from one that is exactly as large as allowed: cut short, it would
 	// fail its checksum, which reads as tampering.
-	written, err := io.Copy(io.MultiWriter(tmp, sum), io.LimitReader(resp.Body, maxDownload+1))
+	watchdog.Reset(downloadStall)
+	body := readFunc(func(p []byte) (int, error) {
+		n, err := resp.Body.Read(p)
+		if n > 0 {
+			watchdog.Reset(downloadStall)
+		}
+		return n, err
+	})
+	written, err := io.Copy(io.MultiWriter(tmp, sum), io.LimitReader(body, maxDownload+1))
+	if err != nil && stalled.Load() {
+		err = fmt.Errorf("update: %s stopped sending for %s", release.URL, downloadStall)
+	}
 	closeErr := tmp.Close()
 	if err == nil {
 		err = closeErr
@@ -230,3 +265,8 @@ func Install(downloaded, target string) error {
 	_ = os.Remove(backup)
 	return nil
 }
+
+// readFunc is a function as an io.Reader.
+type readFunc func([]byte) (int, error)
+
+func (f readFunc) Read(p []byte) (int, error) { return f(p) }

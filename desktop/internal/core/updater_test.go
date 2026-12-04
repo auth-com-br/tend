@@ -71,7 +71,7 @@ func updateSeams(t *testing.T, kind InstallKind) *updateWorld {
 	w := &updateWorld{files: map[string][]byte{}, sums: map[string]string{}}
 	w.srv = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")
-		if name == "latest.json" {
+		if name == "latest.json" || name == "releases/latest/download/latest.json" {
 			_ = json.NewEncoder(rw).Encode(w.manifest)
 			return
 		}
@@ -524,5 +524,92 @@ func TestAnUpdateFromTheBrowsersCopyRestartsTheNewAppImage(t *testing.T) {
 	}
 	if note := s.SandboxNote(); note != "" {
 		t.Errorf("a window with nothing blocked says %q", note)
+	}
+}
+
+// defaultManifestURL is the window's own manifestURL, before any test
+// stands in for it.
+var defaultManifestURL = manifestURL
+
+// TestTheCheckReadsAMirrorLaidOutAsGitHub: with TEND_RELEASE_BASE naming a
+// mirror's releases/download, as the store reads it, the window's check
+// reads the newest release where GitHub puts it beside that base. If it
+// regresses, a mirror (and the window's real-window check) offers nothing.
+func TestTheCheckReadsAMirrorLaidOutAsGitHub(t *testing.T) {
+	w := updateSeams(t, KindAppImage)
+	manifestURL = defaultManifestURL
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("TEND_CONFIG", filepath.Join(t.TempDir(), "absent.toml"))
+	t.Setenv("TEND_RELEASE_BASE", w.url("releases/download"))
+	s := bareSession()
+	s.CheckUpdate()
+	if u := updateOf(s); u == nil || u.Version != "0.23.0" {
+		t.Errorf("after the check: %+v; want the mirror's 0.23.0", u)
+	}
+}
+
+// TestARefusedPasswordSaysWhatWasAlreadyDone: before the password, a
+// tend-whatsapp package has the store's WhatsApp installed in its place;
+// refusing the password then leaves that done, and the window must say so
+// rather than "nothing changed".
+func TestARefusedPasswordSaysWhatWasAlreadyDone(t *testing.T) {
+	w := updateSeams(t, KindDeb)
+	mustWrite(t, filepath.Join(dpkgInfo, "tend-whatsapp.list"), "/usr/bin/tend-whatsapp\n", 0o644)
+	useFakeRunner(t, func(string, ...string) error { return exitStatus(126) })
+	s := bareSession()
+	s.CheckUpdate()
+	if err := s.RunUpdate(); err == nil {
+		t.Fatal("no error")
+	}
+	if u := updateOf(s); u == nil || u.Error != "Update cancelled (WhatsApp now runs from the store's copy)" {
+		t.Errorf("state: %+v", u)
+	}
+	if len(w.executed) != 0 || len(w.handoffs) != 0 {
+		t.Errorf("handed off %q, restarted %q", w.handoffs, w.executed)
+	}
+}
+
+// TestACheckAskedForSaysWhatItFound: the check on its timer is quiet, but
+// one the person asked for (the palette) must answer: the release is out,
+// tend is up to date, or the release server could not be reached.
+func TestACheckAskedForSaysWhatItFound(t *testing.T) {
+	w := updateSeams(t, KindAppImage)
+	s := bareSession()
+	var said []string
+	s.Status = func(m string) { said = append(said, m) }
+	s.CheckUpdateNow()
+	Version = "v0.23.0"
+	s.CheckUpdateNow()
+	w.srv.Close()
+	s.CheckUpdateNow()
+	if len(said) != 3 || said[0] != "tend 0.23.0 is out" || said[1] != "tend v0.23.0 is up to date" || !strings.HasPrefix(said[2], "could not reach the release server") {
+		t.Errorf("said %q", said)
+	}
+}
+
+// TestAFailedUpdateIsSaidOnce: what stopped an update is in the update's
+// own line; the window's general status line must not say it again, while
+// what stopped it before it started (no update, one running) is said there.
+func TestAFailedUpdateIsSaidOnce(t *testing.T) {
+	w := updateSeams(t, KindAppImage)
+	w.manifest.Desktop.AppImage[update.Platform()] = update.Asset{URL: w.url("tend-desktop.AppImage"), SHA256: sum([]byte("not this"))}
+	s := bareSession()
+	if err := s.RunUpdate(); err == nil || UpdateFailed(err) {
+		t.Errorf("before a check: %v; want it said in the status line", err)
+	}
+	s.CheckUpdate()
+	err := s.RunUpdate()
+	if err == nil || !UpdateFailed(err) || !errors.Is(err, update.ErrChecksum) {
+		t.Errorf("a failed download: %v; want it shown in the update's line only", err)
+	}
+}
+
+// TestTheRestartWaitsLongerThanAReconnectCanTake: the restart waits for
+// the reconnect the handoff starts, whose last dial may start a server and
+// wait for it past the reconnect's own deadline; waiting less reported a
+// restart as failed just before it succeeded.
+func TestTheRestartWaitsLongerThanAReconnectCanTake(t *testing.T) {
+	if handOffWait <= reconnectWindow+serverStartWait {
+		t.Errorf("handOffWait %s, a reconnect can take %s", handOffWait, reconnectWindow+serverStartWait)
 	}
 }

@@ -496,12 +496,17 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 	case "server.restart":
 		return sess.RestartServer()
 	case "update.check":
-		sess.CheckUpdate()
+		// Asked for: it says what it found, unlike the check on its timer.
+		sess.CheckUpdateNow()
 		return nil
 	case "update.run":
 		// It returns only when the window was not restarted on the new
-		// version: the error says which step stopped it.
-		return sess.RunUpdate()
+		// version. A step that failed is said in the update's own line,
+		// once; what stopped it before it began is said here.
+		if err := sess.RunUpdate(); err != nil && !core.UpdateFailed(err) {
+			return err
+		}
+		return nil
 	case "sandbox.allow":
 		// text is the address the browser tab was opened at, for the copy
 		// in /opt the window becomes to open it.

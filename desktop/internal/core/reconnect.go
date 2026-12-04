@@ -168,6 +168,12 @@ func (s *Session) reconnected(err error) {
 	close(done)
 }
 
+// handOffWait is how long a handoff waits for the reconnect it starts: as
+// long as that can take, which is its window plus the wait for a server its
+// last dial may have started, and a margin, so a reconnect about to succeed
+// is not reported as failed.
+const handOffWait = reconnectWindow + serverStartWait + 5*time.Second
+
 // handOff asks the server to replace itself with the tend at path, keeping
 // the programs in its panes, and waits for the reconnect the drop starts.
 // The old server's connection ends once it has handed over, and that drop
@@ -185,7 +191,7 @@ func (s *Session) handOff(path string) error {
 	}
 	select {
 	case <-replaced:
-	case <-time.After(reconnectWindow + 10*time.Second):
+	case <-time.After(handOffWait):
 		return errors.New("the server was replaced but the window did not reconnect")
 	}
 	s.mu.Lock()

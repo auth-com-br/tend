@@ -42,10 +42,15 @@ var (
 // debManager is the .deb that installed tend, by its package: tend's own or
 // the window's, which carries tend too. There is no apt repository: the
 // .deb is a file of the release's (`make deb`), installed over the old
-// one, which the window's Update does for its package.
+// one, which the window's Update does for its package. Only the window's
+// package is pointed at the window: where tend's own is the one installed,
+// there may be no window to update it from, and its command is the advice.
 func debManager(pkg string) Manager {
-	return Manager{Name: ".deb", Command: "sudo apt install ./" + pkg + "_<version>_<arch>.deb",
-		Advice: "update it from tend-desktop's Update, or install the new .deb"}
+	m := Manager{Name: ".deb", Command: "sudo apt install ./" + pkg + "_<version>_<arch>.deb"}
+	if pkg == "tend-desktop" {
+		m.Advice = "update it from tend-desktop's Update, or install the new .deb"
+	}
+	return m
 }
 
 // dpkgInfo is where dpkg records the files of each installed package; a
