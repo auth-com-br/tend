@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/auth-com-br/tend/internal/addons"
 )
 
 // `tend whatsapp …` is tend-whatsapp, a binary of its own: whatsmeow and the
@@ -17,9 +19,16 @@ import (
 // errNoWhatsApp is tend-whatsapp not being installed.
 var errNoWhatsApp = errors.New("tend-whatsapp is not installed: build it from the repository with `make whatsapp-install` (see docs/TOOLS.md, WhatsApp)")
 
-// findWhatsApp is the tend-whatsapp to run: beside this tend, else on PATH.
+// findWhatsApp is the tend-whatsapp to run: the one the store installed, else
+// beside this tend, else on PATH. The store's comes first because it is the
+// one the person chose to install and update from the window.
 func findWhatsApp() (string, error) {
 	name := "tend-whatsapp"
+	if p := addons.Path("whatsapp", name); p != "" {
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p, nil
+		}
+	}
 	if self, err := os.Executable(); err == nil {
 		if real, err := filepath.EvalSymlinks(self); err == nil {
 			self = real
