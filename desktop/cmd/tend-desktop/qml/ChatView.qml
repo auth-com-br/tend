@@ -121,6 +121,9 @@ Rectangle {
         property bool following: true
         onMovementEnded: following = atYEnd
         onCountChanged: if (following) Qt.callLater(positionViewAtEnd)
+        // A chat pane's answer grows in place, which adds no row: the list
+        // follows its height too, or a streamed answer runs out of sight.
+        onContentHeightChanged: if (following && !glide.running) Qt.callLater(positionViewAtEnd)
 
         // A wheel's notch glides rather than jumps: Qt moves a list by the
         // whole step at once, which on a mouse wheel reads as the view
