@@ -156,3 +156,21 @@ func TestNoClaudeIsNoConversations(t *testing.T) {
 		t.Errorf("list = %v, %v", list, err)
 	}
 }
+
+// TestAClaudeConversationIsFoundByID: a conversation's file is found by its
+// id in whichever project folder holds it; an id that is not one, or that
+// is nowhere, is ErrNoSuchSession. If it regresses, the chat view cannot
+// find the conversation a hook named only by id.
+func TestAClaudeConversationIsFoundByID(t *testing.T) {
+	root := t.TempDir()
+	want := writeSession(t, root, "-home-u-proj", idA, `{"type":"user","message":{"content":"hi"}}`)
+	c := NewClaude(root)
+	if got, err := c.Path(idA); err != nil || got != want {
+		t.Errorf("Path(idA) = %q, %v; want %q", got, err, want)
+	}
+	for _, id := range []string{idB, "../x", ""} {
+		if _, err := c.Path(id); !errors.Is(err, ErrNoSuchSession) {
+			t.Errorf("Path(%q): %v", id, err)
+		}
+	}
+}

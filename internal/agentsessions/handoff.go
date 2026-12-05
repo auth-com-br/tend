@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -49,25 +48,19 @@ var editTools = map[string]string{
 
 // Handoff reads a conversation for another agent to carry on.
 func (c *Claude) Handoff(id string) (Handoff, error) {
-	if !idPattern.MatchString(id) {
-		return Handoff{}, fmt.Errorf("%w: %q", ErrNoSuchSession, id)
-	}
-	files, err := filepath.Glob(filepath.Join(c.root, "*", id+".jsonl"))
+	path, err := c.Path(id)
 	if err != nil {
 		return Handoff{}, err
 	}
-	if len(files) == 0 {
-		return Handoff{}, fmt.Errorf("%w: %s", ErrNoSuchSession, id)
-	}
-	s, err := readClaude(files[0])
+	s, err := readClaude(path)
 	if err != nil {
 		return Handoff{}, err
 	}
-	h, err := readHandoff(files[0])
+	h, err := readHandoff(path)
 	if err != nil {
 		return Handoff{}, err
 	}
-	h.ID, h.Title, h.Path = id, s.Title, files[0]
+	h.ID, h.Title, h.Path = id, s.Title, path
 	if h.Dir == "" {
 		h.Dir = s.Dir
 	}

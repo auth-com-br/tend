@@ -46,6 +46,7 @@ var Methods = []string{
 	proto.MethodPaneResize,
 	proto.MethodPaneSubscribe,
 	proto.MethodPaneScreen,
+	proto.MethodPaneTranscript,
 	proto.MethodPaneText,
 	proto.MethodPanePaste,
 	proto.MethodPaneAdjust,
@@ -726,6 +727,13 @@ func (c *clientConn) dispatch(req proto.Request) (any, error) {
 			return nil, err
 		}
 		return c.srv.PaneText(session.PaneID(p.Pane), p)
+
+	case proto.MethodPaneTranscript:
+		var p proto.PaneTranscriptParams
+		if err := decodeParams(req.Params, &p); err != nil {
+			return nil, err
+		}
+		return c.srv.PaneTranscript(p)
 
 	case proto.MethodPanePaste:
 		var p proto.PanePasteParams

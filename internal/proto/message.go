@@ -32,6 +32,9 @@ const (
 	MethodPaneSubscribe = "pane.subscribe"
 	MethodPaneScreen    = "pane.screen"
 	MethodPaneText      = "pane.text"
+	// MethodPaneTranscript reads the conversation a pane's agent writes,
+	// as chat messages (internal/transcript): the window's chat view.
+	MethodPaneTranscript = "pane.transcript"
 
 	MethodPaneAdjust = "pane.adjust"
 
@@ -266,6 +269,7 @@ var KnownMethods = []string{
 	MethodPaneResize,
 	MethodPaneSubscribe,
 	MethodPaneScreen,
+	MethodPaneTranscript,
 	MethodPaneText,
 	MethodPaneAdjust,
 	MethodServerShutdown,
@@ -1932,4 +1936,26 @@ type ChatHunk struct {
 	NewStart int      `json:"newStart"`
 	NewLines int      `json:"newLines"`
 	Lines    []string `json:"lines"`
+}
+
+// PaneTranscriptParams asks for a pane's conversation. Cursor 0 asks for
+// its newest Limit messages; a cursor from a previous answer asks for what
+// was appended since.
+type PaneTranscriptParams struct {
+	Pane   uint64 `json:"pane"`
+	Cursor int64  `json:"cursor,omitempty"`
+	Limit  int    `json:"limit,omitempty"`
+}
+
+// PaneTranscript is a pane's conversation, or Available false when the
+// pane has none that can be read: no agent, a conversation not named yet,
+// or an agent whose conversations are not read so far (only Claude Code's
+// are).
+type PaneTranscript struct {
+	Agent     string        `json:"agent,omitempty"`
+	Available bool          `json:"available"`
+	Messages  []ChatMessage `json:"messages,omitempty"`
+	Cursor    int64         `json:"cursor,omitempty"`
+	Reset     bool          `json:"reset,omitempty"`
+	More      bool          `json:"more,omitempty"`
 }
