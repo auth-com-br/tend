@@ -512,14 +512,19 @@ shell's kill-to-end-of-line in every pane.
 
 - **Command palette** (Ctrl+Shift+P): every action and every space, tab and
   agent by name.
-- **A tab beside the main area** (`internal/core/split.go`): a browser or
-  file tab dragged from the tab bar onto an edge of the content (within 35%
-  of it, a shadow showing the half it would take) is docked there, and the
-  main area — the terminals, laid out in what is left, or another tab —
-  keeps the rest. One split per space; the divider is dragged (20%–80%);
-  the × on the side's header, dragging the tab back onto the tab bar, or
-  closing it undocks. The split is what one person is looking at: the
-  window's, never sent to the server, and not kept across restarts.
+- **A tab beside the main area** (`internal/core/split.go`): a terminal,
+  browser or file tab dragged from the tab bar onto an edge of the content
+  (within 35% of it, a shadow showing the half it would take) is docked
+  there, and the main area — the tab shown, its terminals laid out in what
+  is left — keeps the rest. A docked terminal tab is laid out by the server
+  in the side's area (`split.area`), as the tab shown is in the main one,
+  both live and typed into. Docking the tab shown shows another in its
+  place; going to the docked tab takes it back. One split per space; the
+  divider is dragged (20%–80%); the × on the side's header, dragging the
+  tab back onto the tab bar, or closing it undocks. The split is what one
+  person is looking at: the window's, never sent to the server, and not
+  kept across restarts. A terminal tab dragged out of the window still
+  opens in one of its own.
 - **Links and file paths in a pane** (`internal/core/links.go`): ctrl+click
   on a web link opens a menu with tend's browser, the system browser and
   copy; on a file path an agent printed (`src/main.go:12`), the editor at
