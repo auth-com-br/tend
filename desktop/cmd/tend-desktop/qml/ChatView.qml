@@ -5,6 +5,7 @@
 // Orca's "Chat UI and terminal, switch any time". Plain QtQuick, as the
 // rest of the window (docs/DESKTOP.md): no Controls module.
 import QtQuick
+import Tend 1.0
 // Qualified: panels/Keys.qml would hide the Keys attached object.
 import "panels" as Panels
 
