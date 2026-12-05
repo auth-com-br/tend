@@ -1945,6 +1945,10 @@ type PaneTranscriptParams struct {
 	Pane   uint64 `json:"pane"`
 	Cursor int64  `json:"cursor,omitempty"`
 	Limit  int    `json:"limit,omitempty"`
+	// Source is the file the cursor was read from, as the last answer
+	// named it: a cursor is an offset into one file, and the pane's agent
+	// may since have moved to another conversation.
+	Source string `json:"source,omitempty"`
 }
 
 // PaneTranscript is a pane's conversation, or Available false when the
@@ -1958,4 +1962,6 @@ type PaneTranscript struct {
 	Cursor    int64         `json:"cursor,omitempty"`
 	Reset     bool          `json:"reset,omitempty"`
 	More      bool          `json:"more,omitempty"`
+	// Source is the file read, to be sent back with the cursor.
+	Source string `json:"source,omitempty"`
 }

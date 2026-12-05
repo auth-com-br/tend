@@ -241,7 +241,15 @@ func (s *Server) PaneTranscript(p proto.PaneTranscriptParams) (proto.PaneTranscr
 		limit = 150
 	}
 	limit = min(limit, 500)
-	page, err := transcript.Read(path, p.Cursor, limit, transcript.DecodeClaude)
+	cursor := p.Cursor
+	moved := p.Source != "" && p.Source != path
+	if moved {
+		// The agent is in another conversation now (/resume, claude -r):
+		// the cursor is an offset into the old file and means nothing in
+		// this one, which may well be longer.
+		cursor = 0
+	}
+	page, err := transcript.Read(path, cursor, limit, transcript.DecodeClaude)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return out, nil
@@ -249,7 +257,8 @@ func (s *Server) PaneTranscript(p proto.PaneTranscriptParams) (proto.PaneTranscr
 		return out, err
 	}
 	out.Available = true
-	out.Messages, out.Cursor, out.Reset, out.More = page.Messages, page.Cursor, page.Reset, page.More
+	out.Messages, out.Cursor, out.Reset, out.More = page.Messages, page.Cursor, page.Reset || moved, page.More
+	out.Source = path
 	return out, nil
 }
 
