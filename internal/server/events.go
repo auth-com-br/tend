@@ -86,6 +86,11 @@ const (
 	EventContextArrived
 	// EventTasksChanged says the session's tasks changed (tasks.go).
 	EventTasksChanged
+	// EventPaneChat says a chat pane's chat changed (chatpanes.go).
+	EventPaneChat
+	// EventPaneChatInput says a window said something to a chat pane: its
+	// helper takes it (pane.chat_take). Not sent to windows.
+	EventPaneChatInput
 )
 
 func (k EventKind) String() string {
@@ -124,6 +129,10 @@ func (k EventKind) String() string {
 		return "context-arrived"
 	case EventTasksChanged:
 		return "tasks-changed"
+	case EventPaneChat:
+		return "pane-chat"
+	case EventPaneChatInput:
+		return "pane-chat-input"
 	default:
 		return "unknown"
 	}

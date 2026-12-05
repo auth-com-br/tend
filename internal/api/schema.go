@@ -60,6 +60,8 @@ var methodParams = map[string]any{
 	MethodPaneReportAgent:         PaneReportAgentParams{},
 	MethodPaneReportAgentSession:  PaneReportAgentSessionParams{},
 	MethodPaneReportMetadata:      PaneReportMetadataParams{},
+	MethodPaneChatReport:          PaneChatReportParams{},
+	MethodPaneChatTake:            PaneChatTakeParams{},
 	MethodPaneResize:              PaneResizeParams{},
 	MethodPaneScroll:              PaneScrollParams{},
 	MethodPaneCurrent:             PaneCurrentParams{},

@@ -215,6 +215,10 @@ func (s *Server) AgentHandoff(p proto.AgentHandoffParams) (proto.AgentHandoff, e
 // for the window's chat view. The file is read after the pane's lock is let
 // go: it is I/O, and can be megabytes.
 func (s *Server) PaneTranscript(p proto.PaneTranscriptParams) (proto.PaneTranscript, error) {
+	// A chat pane's chat is what its helper reported, not a file.
+	if out, ok := s.chatTranscript(p, transcriptLimit(p.Limit)); ok {
+		return out, nil
+	}
 	a, ok, err := s.AgentSession(session.PaneID(p.Pane))
 	if err != nil {
 		return proto.PaneTranscript{}, err

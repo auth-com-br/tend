@@ -23,6 +23,7 @@ import (
 	"github.com/auth-com-br/tend/internal/agent"
 	"github.com/auth-com-br/tend/internal/detect"
 	"github.com/auth-com-br/tend/internal/integration"
+	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/server"
 	"github.com/auth-com-br/tend/internal/session"
 )
@@ -107,9 +108,13 @@ const (
 	MethodPaneReleaseAgent        = "pane.release_agent"
 	MethodPaneClearAgentAuthority = "pane.clear_agent_authority"
 	MethodPaneReportMetadata      = "pane.report_metadata"
-	MethodIntegrationList         = "integration.list"
-	MethodIntegrationInstall      = "integration.install"
-	MethodIntegrationUninstall    = "integration.uninstall"
+	// MethodPaneChatReport and MethodPaneChatTake are a chat pane's helper
+	// (`tend acp`) telling its chat and taking what windows said.
+	MethodPaneChatReport       = "pane.chat_report"
+	MethodPaneChatTake         = "pane.chat_take"
+	MethodIntegrationList      = "integration.list"
+	MethodIntegrationInstall   = "integration.install"
+	MethodIntegrationUninstall = "integration.uninstall"
 )
 
 // PaneID is how a pane is named on this socket: "p_7". A bare number is taken
@@ -485,6 +490,35 @@ func (a *API) call(req Request, p *pending) (any, error) {
 			return nil, paneErr(p.PaneID, err)
 		}
 		return ok(), nil
+
+	case MethodPaneChatReport:
+		var p PaneChatReportParams
+		if err := decode(req.Params, &p); err != nil {
+			return nil, err
+		}
+		id, err := a.pane(p.PaneID)
+		if err != nil {
+			return nil, err
+		}
+		if err := a.srv.ChatReport(id, p.Report); err != nil {
+			return nil, paneErr(p.PaneID, err)
+		}
+		return ok(), nil
+
+	case MethodPaneChatTake:
+		var p PaneChatTakeParams
+		if err := decode(req.Params, &p); err != nil {
+			return nil, err
+		}
+		id, err := a.pane(p.PaneID)
+		if err != nil {
+			return nil, err
+		}
+		in := a.srv.ChatTake(id)
+		if in == nil {
+			in = []proto.ChatInput{}
+		}
+		return map[string]any{"inputs": in}, nil
 
 	case MethodPaneReportMetadata:
 		var p PaneReportMetadataParams

@@ -208,6 +208,12 @@ func (c *Client) PaneTranscript(p proto.PaneTranscriptParams) (proto.PaneTranscr
 	return out, err
 }
 
+// PaneChatSend says something to a chat pane's agent: a prompt, an
+// answer to its question, or Stop.
+func (c *Client) PaneChatSend(p proto.PaneChatSendParams) error {
+	return c.Call(proto.MethodPaneChatSend, p, nil)
+}
+
 // SendInput sends keystrokes to a pane. It does not wait for an answer: input
 // is a stream, and a round trip per keystroke would be felt.
 func (c *Client) SendInput(pane uint64, data []byte) error {

@@ -127,6 +127,11 @@ func (s *Server) PluginContext(pane session.PaneID) plugin.Context {
 // reaches plugins without anybody remembering to tell them, which is exactly
 // the kind of thing that is forgotten.
 func (s *Server) publish(ev Event) {
+	if ev.Kind == EventPaneClosed {
+		// A closed pane's chat goes with it, here rather than beside each
+		// of the ways a pane closes.
+		s.chats.drop(ev.Pane)
+	}
 	s.events.publish(ev)
 	s.notifyPlugins(ev)
 }
@@ -196,7 +201,7 @@ func (s *Server) notifyPlugins(ev Event) {
 // are not told about: herdr's hook events, and tend's clipboard.
 func PluginEventName(k EventKind) string {
 	switch k {
-	case EventPaneOutput, EventNotify, EventSessionChanged, EventFocusRequest:
+	case EventPaneOutput, EventNotify, EventSessionChanged, EventFocusRequest, EventPaneChat, EventPaneChatInput:
 		return "" // too frequent, or not a lifecycle event
 	}
 	return EventName(k)
@@ -255,6 +260,10 @@ func EventName(k EventKind) string {
 		return "session.changed"
 	case EventTasksChanged:
 		return "task.changed"
+	case EventPaneChat:
+		return "pane.chat"
+	case EventPaneChatInput:
+		return "pane.chat_input"
 	}
 	return ""
 }

@@ -47,6 +47,7 @@ var Methods = []string{
 	proto.MethodPaneSubscribe,
 	proto.MethodPaneScreen,
 	proto.MethodPaneTranscript,
+	proto.MethodPaneChatSend,
 	proto.MethodPaneText,
 	proto.MethodPanePaste,
 	proto.MethodPaneAdjust,
@@ -362,6 +363,8 @@ func (c *clientConn) forward(ev Event) error {
 		out.Body = ev.Body
 	case EventTasksChanged:
 		out.Kind = proto.EventTasksChanged
+	case EventPaneChat:
+		out.Kind = proto.EventPaneChat
 	default:
 		// An event kind this build does not map is dropped rather than sent
 		// half-formed, so a client never sees a message it cannot interpret.
@@ -734,6 +737,13 @@ func (c *clientConn) dispatch(req proto.Request) (any, error) {
 			return nil, err
 		}
 		return c.srv.PaneTranscript(p)
+
+	case proto.MethodPaneChatSend:
+		var p proto.PaneChatSendParams
+		if err := decodeParams(req.Params, &p); err != nil {
+			return nil, err
+		}
+		return nil, c.srv.ChatSend(p)
 
 	case proto.MethodPanePaste:
 		var p proto.PanePasteParams
@@ -1188,6 +1198,7 @@ func (s *Server) snapshot() proto.SessionSnapshot {
 						Muted:    p.Muted,
 						Command:  p.Command,
 						Dir:      p.Dir,
+						Chat:     s.chats.isChat(p.ID),
 					})
 				}
 			}

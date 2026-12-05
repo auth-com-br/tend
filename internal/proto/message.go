@@ -35,6 +35,9 @@ const (
 	// MethodPaneTranscript reads the conversation a pane's agent writes,
 	// as chat messages (internal/transcript): the window's chat view.
 	MethodPaneTranscript = "pane.transcript"
+	// MethodPaneChatSend gives a chat pane's agent what a window said: a
+	// prompt, an answer to its question, or Stop.
+	MethodPaneChatSend = "pane.chat_send"
 
 	MethodPaneAdjust = "pane.adjust"
 
@@ -270,6 +273,7 @@ var KnownMethods = []string{
 	MethodPaneSubscribe,
 	MethodPaneScreen,
 	MethodPaneTranscript,
+	MethodPaneChatSend,
 	MethodPaneText,
 	MethodPaneAdjust,
 	MethodServerShutdown,
@@ -460,6 +464,10 @@ const (
 	// agents at their time, and says when they change with
 	// EventTasksChanged.
 	FeatureTasks = "tasks"
+	// FeatureACPChat: chat panes, whose helper speaks ACP to an agent
+	// (`tend acp`): PaneInfo.Chat, EventPaneChat, and pane.transcript
+	// answering them with plan, question and turn.
+	FeatureACPChat = "acp-chat"
 	// FeatureAgenda: a task keeps the agenda's fields — duration,
 	// priority, project, tags, parent, repeat, link — and doing a
 	// repeating one plans the next. A server without it takes task.* and
@@ -475,7 +483,7 @@ var KnownFeatures = []string{
 	FeatureFocusRequest, FeatureScrollRequest, FeatureKittyKeyboard, FeatureAgentView, FeatureServerShell, FeaturePopup, FeatureUpdate,
 	FeatureDockUnless, FeatureContext, FeatureContextArrived, FeatureBrowserControl, FeatureFollowCwd, FeatureGitHubFolders,
 	FeatureGroups, FeatureWheelKeys, FeatureDormant, FeatureMarkUnread, FeatureUsage,
-	FeatureTasks, FeatureAgenda,
+	FeatureTasks, FeatureAgenda, FeatureACPChat,
 }
 
 // --- session ---------------------------------------------------------------
@@ -498,6 +506,9 @@ type PaneInfo struct {
 	// Muted is a pane whose agent is not announced: no card, no system
 	// notification, no sound, no push to a phone.
 	Muted bool `json:"muted,omitempty"`
+	// Chat is a chat pane: its helper speaks ACP to an agent, and its chat
+	// is read with pane.transcript (FeatureACPChat).
+	Chat bool `json:"chat,omitempty"`
 
 	Running bool `json:"running"`
 	Pid     int  `json:"pid,omitempty"`
@@ -1829,6 +1840,9 @@ const (
 	// edited, deleted, or started by the scheduler. It carries nothing: a
 	// client that shows them reads task.list again.
 	EventTasksChanged = "tasks-changed"
+	// EventPaneChat says a chat pane's chat changed: read pane.transcript
+	// again for it.
+	EventPaneChat = "pane-chat"
 )
 
 // Event is something that happened, sent unsolicited.
@@ -1957,6 +1971,8 @@ type ChatOption struct {
 // changed since its last report (all of them, with Reset, after it
 // reconnects), and the plan, question and turn as they are now.
 type ChatReport struct {
+	// Agent is who the helper speaks to: claude, codex.
+	Agent    string          `json:"agent,omitempty"`
 	Reset    bool            `json:"reset,omitempty"`
 	Messages []ChatMessage   `json:"messages,omitempty"`
 	Plan     []ChatPlanEntry `json:"plan,omitempty"`
@@ -2006,4 +2022,27 @@ type PaneTranscript struct {
 	More      bool          `json:"more,omitempty"`
 	// Source is the file read, to be sent back with the cursor.
 	Source string `json:"source,omitempty"`
+	// Plan, Question and Working are a chat pane's, as they are now.
+	Plan     []ChatPlanEntry `json:"plan,omitempty"`
+	Question *ChatQuestion   `json:"question,omitempty"`
+	Working  bool            `json:"working,omitempty"`
+}
+
+// PaneChatSendParams is what a window says to a chat pane's agent: Text as
+// a prompt, Option as the answer to Question, or Cancel.
+type PaneChatSendParams struct {
+	Pane     uint64 `json:"pane"`
+	Text     string `json:"text,omitempty"`
+	Question string `json:"question,omitempty"`
+	Option   string `json:"option,omitempty"`
+	Cancel   bool   `json:"cancel,omitempty"`
+}
+
+// ChatInput is one thing a window said, kept for the pane's helper until
+// it takes it. Kind is prompt, answer or cancel.
+type ChatInput struct {
+	Kind     string `json:"kind"`
+	Text     string `json:"text,omitempty"`
+	Question string `json:"question,omitempty"`
+	Option   string `json:"option,omitempty"`
 }
