@@ -616,6 +616,26 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 	case "doc.close":
 		sess.CloseDoc(a.Index)
 		return nil
+	case "split.dock", "split.ratio":
+		// A tab docked beside the main area (core/split.go). Read apart:
+		// the common arguments' "id" is a name or a number, kept raw.
+		var d struct {
+			Kind  string  `json:"kind"`
+			ID    int     `json:"id"`
+			Edge  string  `json:"edge"`
+			Ratio float64 `json:"ratio"`
+		}
+		if err := json.Unmarshal(raw, &d); err != nil {
+			return fmt.Errorf("%s: %w", method, err)
+		}
+		if method == "split.ratio" {
+			sess.SetSplitRatio(d.Ratio)
+			return nil
+		}
+		return sess.Dock(d.Kind, d.ID, d.Edge)
+	case "split.undock":
+		sess.Undock()
+		return nil
 	case "spending":
 		sess.OpenSpending(a.Name)
 		return nil

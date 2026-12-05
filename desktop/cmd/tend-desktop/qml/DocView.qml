@@ -9,7 +9,9 @@ import Tend 1.0
 Rectangle {
     id: view
     color: theme.base
-    readonly property var d: st.doc || ({})
+    // The document shown: the main area's, or the one docked beside it.
+    property var doc: st.doc
+    readonly property var d: doc || ({})
     readonly property real mono: 13
     function tokenColor(k) {
         switch (k) {

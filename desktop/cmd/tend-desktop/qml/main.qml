@@ -192,10 +192,13 @@ Window {
         }
     }
     function showBrowser(id) {
+        // The docked tab is shown beside, never in the main area as well.
+        if (id !== 0 && id === dockedBrowser()) { focusSide(); return }
         activeBrowser = id
-        for (var k in browsers) browsers[k].visible = (Number(k) === id)
+        for (var k in browsers) browsers[k].visible = (Number(k) === id) || Number(k) === dockedBrowser()
     }
     function closeBrowser(id) {
+        if (id === dockedBrowser()) Bridge.call("split.undock", {})
         for (var i = 0; i < browserModel.count; i++)
             if (browserModel.get(i).bid === id) { browserModel.remove(i); break }
         if (browsers[id]) { browsers[id].destroy(); delete browsers[id] }
@@ -206,6 +209,96 @@ Window {
             if (browserModel.get(i).bid === id) browserModel.setProperty(i, "title", title || "New tab")
     }
     ListModel { id: browserModel }
+
+    // --- a tab docked beside the main area (core/split.go) -----------------
+    //
+    // A browser or file tab dragged onto an edge of the content is shown
+    // there, the main area (terminals, or another tab) in the space left.
+    // Which tab is docked where is the core's, per space; this moves the
+    // docked tab's page or editor into the side and back.
+
+    readonly property var split: st.split || null
+    // ratio while the divider is dragged, sent when it is let go: a state
+    // for every pixel would remake the window's state as often.
+    property real dragRatio: -1
+    readonly property real splitRatio: dragRatio >= 0 ? dragRatio : (split ? split.ratio : 0)
+    readonly property bool splitAcross: !!split && (split.edge === "left" || split.edge === "right")
+    readonly property int splitGap: 6
+    readonly property real sideSpan: !split ? 0 : Math.round((splitAcross ? contentArea.width : contentArea.height) * splitRatio)
+
+    function dockedBrowser() { return split && split.kind === "browser" ? split.id : 0 }
+    function dockedDoc() { return split && split.kind === "doc" ? split.id : 0 }
+
+    // applySplit puts each browser page and editor where the split says.
+    function applySplit() {
+        var b = dockedBrowser()
+        if (b !== 0 && !browsers[b]) {
+            // Closed by an agent, or from another space's tab bar.
+            Bridge.call("split.undock", {})
+            return
+        }
+        if (b !== 0 && activeBrowser === b) activeBrowser = 0
+        for (var k in browsers) {
+            var page = browsers[k], docked = Number(k) === b
+            var into = docked ? sideBody : browserLayer
+            if (page.parent !== into) { page.parent = into; page.anchors.fill = into }
+            page.visible = docked || Number(k) === activeBrowser
+        }
+        for (var i = 0; i < editorRepeater.count; i++) {
+            var ed = editorRepeater.itemAt(i)
+            if (!ed) continue
+            var there = ed.eid === dockedDoc() ? sideBody : editorLayer
+            if (ed.parent !== there) ed.parent = there
+        }
+    }
+    function focusSide() {
+        var b = dockedBrowser()
+        if (b !== 0 && browsers[b]) { browsers[b].forceActiveFocus(); return }
+        var e = editorFor(dockedDoc())
+        if (e) e.forceActiveFocus()
+    }
+    function sideTitle() {
+        var b = dockedBrowser()
+        for (var i = 0; b !== 0 && i < browserModel.count; i++)
+            if (browserModel.get(i).bid === b) return browserModel.get(i).title
+        return st.sideDoc ? st.sideDoc.title : ""
+    }
+
+    // A tab being dragged from the tab bar ({kind, id}), and the edge of the
+    // content it would be docked on if let go now ("" for none).
+    property var dragTab: null
+    property string dropEdge: ""
+    // edgeAt is the edge nearest a point of the content, if it is within
+    // 35% of the content's size from it: the middle docks nothing.
+    function edgeAt(p) {
+        var w = contentArea.width, h = contentArea.height
+        if (p.x < 0 || p.y < 0 || p.x > w || p.y > h || w <= 0 || h <= 0) return ""
+        var d = { left: p.x / w, right: 1 - p.x / w, top: p.y / h, bottom: 1 - p.y / h }
+        var best = "", near = 0.35
+        for (var e in d) if (d[e] <= near) { near = d[e]; best = e }
+        return best
+    }
+    // tabDragMoved and tabDragEnded are what a browser or file tab's mouse
+    // area calls while it is dragged: src is that area, x and y in it.
+    function tabDragMoved(src, x, y) {
+        dropEdge = edgeAt(src.mapToItem(contentArea, x, y))
+    }
+    function tabDragEnded(src, x, y) {
+        var t = dragTab, edge = edgeAt(src.mapToItem(contentArea, x, y))
+        dragTab = null
+        dropEdge = ""
+        if (!t) return
+        if (edge !== "") {
+            if (t.kind === "browser" && activeBrowser === t.id) showBrowser(0)
+            Bridge.call("split.dock", { kind: t.kind, id: t.id, edge: edge })
+            return
+        }
+        // Back onto the tab bar: the docked tab goes back to being a tab.
+        var bar = src.mapToItem(tabBar, x, y)
+        var docked = (t.kind === "browser" && t.id === dockedBrowser()) || (t.kind === "doc" && t.id === dockedDoc())
+        if (docked && bar.x >= 0 && bar.y >= 0 && bar.x <= tabBar.width && bar.y <= tabBar.height)
+            Bridge.call("split.undock", {})
+    }
 
     // --- agents driving the browser tabs (browser.do) ---------------------
     //
@@ -573,15 +666,34 @@ Window {
                     height: 30
                     width: Math.min(220, dtRow.width + 24)
                     radius: 5
+                    readonly property bool docked: root.dockedDoc() === modelData.id
                     color: shown ? theme.surface0 : (dtHover.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
+                    border.color: theme.accent
+                    border.width: docked ? 1 : 0
                     MouseArea {
                         id: dtHover
                         z: -1
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        // Dragged onto an edge of the content, the tab is
+                        // docked there (core/split.go).
+                        property point from
+                        property bool dragged: false
+                        onPressed: (mouse) => { from = Qt.point(mouse.x, mouse.y); dragged = false }
+                        onPositionChanged: (mouse) => {
+                            if (!pressed || mouse.buttons !== Qt.LeftButton) return
+                            if (!dragged && Math.abs(mouse.x - from.x) + Math.abs(mouse.y - from.y) > 8) {
+                                dragged = true
+                                root.dragTab = { kind: "doc", id: dtab.modelData.id }
+                            }
+                            if (dragged) root.tabDragMoved(dtHover, mouse.x, mouse.y)
+                        }
+                        onReleased: (mouse) => { if (dragged) root.tabDragEnded(dtHover, mouse.x, mouse.y) }
                         onClicked: (mouse) => {
+                            if (dragged) return
                             if (mouse.button === Qt.MiddleButton) root.closeDoc(dtab.modelData.id)
+                            else if (dtab.docked) root.focusSide()
                             else { root.showBrowser(0); Bridge.call("doc.show", { index: dtab.modelData.id }) }
                         }
                     }
@@ -633,15 +745,34 @@ Window {
                     height: 30
                     width: visible ? Math.min(220, btRow.width + 24) : 0
                     radius: 5
+                    readonly property bool docked: root.dockedBrowser() === bid
                     color: root.activeBrowser === bid ? theme.surface0 : (btHover.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
+                    border.color: theme.accent
+                    border.width: docked ? 1 : 0
                     MouseArea {
                         id: btHover
                         z: -1
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        // Dragged onto an edge of the content, the tab is
+                        // docked there: the browser beside the terminals.
+                        property point from
+                        property bool dragged: false
+                        onPressed: (mouse) => { from = Qt.point(mouse.x, mouse.y); dragged = false }
+                        onPositionChanged: (mouse) => {
+                            if (!pressed || mouse.buttons !== Qt.LeftButton) return
+                            if (!dragged && Math.abs(mouse.x - from.x) + Math.abs(mouse.y - from.y) > 8) {
+                                dragged = true
+                                root.dragTab = { kind: "browser", id: btab.bid }
+                            }
+                            if (dragged) root.tabDragMoved(btHover, mouse.x, mouse.y)
+                        }
+                        onReleased: (mouse) => { if (dragged) root.tabDragEnded(btHover, mouse.x, mouse.y) }
                         onClicked: (mouse) => {
+                            if (dragged) return
                             if (mouse.button === Qt.MiddleButton) root.closeBrowser(btab.bid)
+                            else if (btab.docked) root.focusSide()
                             else { Bridge.call("doc.show", { index: 0 }); root.showBrowser(btab.bid) }
                         }
                     }
@@ -803,14 +934,27 @@ Window {
 
     // ---- panes -----------------------------------------------------------
 
+    // The content: the main area, and the docked tab's side when there is
+    // one (root.split).
     Item {
-        id: paneArea
-        visible: root.activeBrowser === 0
+        id: contentArea
         anchors.left: st.sidebarRight ? parent.left : sidebar.right
         anchors.right: dockSide.left
         anchors.top: tabBar.bottom
         anchors.bottom: statusBar.top
         anchors.margins: 4
+    }
+
+    Item {
+        id: paneArea
+        visible: root.activeBrowser === 0
+        // The content less the side: the terminals are laid out in what is
+        // left, as when the window is made smaller.
+        anchors.fill: contentArea
+        anchors.leftMargin: root.split && root.split.edge === "left" ? root.sideSpan + root.splitGap : 0
+        anchors.rightMargin: root.split && root.split.edge === "right" ? root.sideSpan + root.splitGap : 0
+        anchors.topMargin: root.split && root.split.edge === "top" ? root.sideSpan + root.splitGap : 0
+        anchors.bottomMargin: root.split && root.split.edge === "bottom" ? root.sideSpan + root.splitGap : 0
 
         // The area in cells, which the server lays the tab out in. Sent
         // once the size settles, not for every pixel of a drag.
@@ -1236,9 +1380,11 @@ Window {
         Repeater {
             id: editorRepeater
             model: editorModel
+            // The docked one is moved into the side (applySplit), and shown
+            // there whatever the main area shows.
             delegate: Editor {
                 anchors.fill: parent
-                visible: editorLayer.visible && st.doc.id === eid
+                visible: eid === root.dockedDoc() || (editorLayer.visible && !!st.doc && st.doc.id === eid)
             }
         }
     }
@@ -1353,12 +1499,118 @@ Window {
         visible: root.activeBrowser !== 0
     }
 
+    // The docked tab's side, on root.split's edge of the content.
+    Rectangle {
+        id: sideArea
+        visible: !!root.split
+        color: theme.base
+        x: contentArea.x + (root.split && root.split.edge === "right" ? contentArea.width - root.sideSpan : 0)
+        y: contentArea.y + (root.split && root.split.edge === "bottom" ? contentArea.height - root.sideSpan : 0)
+        width: root.splitAcross ? root.sideSpan : contentArea.width
+        height: root.splitAcross ? contentArea.height : root.sideSpan
+        Rectangle {
+            id: sideHeader
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 24
+            color: theme.mantle
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 8
+                anchors.right: undockButton.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.sideTitle()
+                elide: Text.ElideRight
+                color: theme.subtext
+                font.pixelSize: 12
+            }
+            Text {
+                id: undockButton
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                text: "×"
+                color: undockArea.containsMouse ? theme.red : theme.overlay0
+                font.pixelSize: 14
+                MouseArea {
+                    id: undockArea
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    hoverEnabled: true
+                    onClicked: Bridge.call("split.undock", {})
+                }
+            }
+        }
+        Item {
+            id: sideBody
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: sideHeader.bottom
+            anchors.bottom: parent.bottom
+            clip: true
+            Loader {
+                anchors.fill: parent
+                active: !!st.sideDoc && !st.sideDoc.editable
+                sourceComponent: Component { DocView { doc: root.st.sideDoc } }
+            }
+        }
+    }
+    // The divider between the main area and the side, dragged to resize.
+    Rectangle {
+        visible: !!root.split
+        color: splitDrag.containsMouse || splitDrag.pressed ? theme.surface1 : "transparent"
+        x: !root.split ? 0 : root.split.edge === "left" ? sideArea.x + sideArea.width
+            : root.split.edge === "right" ? sideArea.x - root.splitGap : contentArea.x
+        y: !root.split ? 0 : root.split.edge === "top" ? sideArea.y + sideArea.height
+            : root.split.edge === "bottom" ? sideArea.y - root.splitGap : contentArea.y
+        width: root.splitAcross ? root.splitGap : contentArea.width
+        height: root.splitAcross ? contentArea.height : root.splitGap
+        MouseArea {
+            id: splitDrag
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            cursorShape: root.splitAcross ? Qt.SplitHCursor : Qt.SplitVCursor
+            onPositionChanged: (mouse) => {
+                if (!pressed || !root.split) return
+                var p = mapToItem(contentArea, mouse.x, mouse.y), r
+                switch (root.split.edge) {
+                case "left": r = p.x / contentArea.width; break
+                case "right": r = 1 - p.x / contentArea.width; break
+                case "top": r = p.y / contentArea.height; break
+                default: r = 1 - p.y / contentArea.height
+                }
+                root.dragRatio = Math.min(0.8, Math.max(0.2, r))
+            }
+            onReleased: {
+                if (root.dragRatio >= 0) Bridge.call("split.ratio", { ratio: root.dragRatio })
+                root.dragRatio = -1
+            }
+        }
+    }
+    // Where a dragged tab would be docked if let go now.
+    Rectangle {
+        visible: root.dropEdge !== ""
+        z: 50
+        color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.18)
+        border.color: theme.accent
+        border.width: 2
+        radius: 4
+        x: contentArea.x + (root.dropEdge === "right" ? contentArea.width / 2 : 0)
+        y: contentArea.y + (root.dropEdge === "bottom" ? contentArea.height / 2 : 0)
+        width: root.dropEdge === "left" || root.dropEdge === "right" ? contentArea.width / 2 : contentArea.width
+        height: root.dropEdge === "top" || root.dropEdge === "bottom" ? contentArea.height / 2 : contentArea.height
+    }
+
     // A browser tab belongs to its space: going to another space shows
     // that space's terminals.
     Connections {
         target: root
         function onStChanged() {
             root.sandboxSettled()
+            // After the editors are synced with this state.
+            Qt.callLater(root.applySplit)
             var b = root.activeBrowser
             if (b === 0) return
             for (var i = 0; i < browserModel.count; i++)
