@@ -206,3 +206,22 @@ func TestADiffBecomesHunks(t *testing.T) {
 		t.Errorf("two changes far apart: %d hunks", len(p.Hunks))
 	}
 }
+
+// TestSaidIsTheTurnsAnswer: Said is the text of the answer being given,
+// without its thinking, for the pane's plain log. If it regresses, the log
+// that the TUI shows of a chat pane is empty, or full of thinking.
+func TestSaidIsTheTurnsAnswer(t *testing.T) {
+	c := NewChat()
+	c.User("q")
+	update(t, c, chunk("agent_thought_chunk", "hmm"))
+	update(t, c, chunk("agent_message_chunk", "one "))
+	update(t, c, `{"sessionUpdate":"tool_call","toolCallId":"t","title":"Bash","status":"completed"}`)
+	update(t, c, chunk("agent_message_chunk", "two"))
+	if s := c.Said(); s != "one \ntwo" {
+		t.Errorf("said %q", s)
+	}
+	c.User("next")
+	if s := c.Said(); s != "" {
+		t.Errorf("a new turn has said %q", s)
+	}
+}
