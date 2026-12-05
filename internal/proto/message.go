@@ -1886,3 +1886,50 @@ func compare(advertised, mine []string, skip string) (serverAhead, clientAhead b
 	}
 	return serverAhead, clientAhead
 }
+
+// ChatMessage is one message of an agent's conversation as the window's chat
+// view draws it, read from the transcript the agent itself writes
+// (internal/transcript). The shape is Orca's native chat's
+// (shared/native-chat-types.ts), cut to what tend draws.
+type ChatMessage struct {
+	ID string `json:"id"`
+	// Role is user, assistant, reasoning (an answer that is only thinking),
+	// tool (the results of tool calls) or system (a quiet note, as an
+	// interruption).
+	Role string `json:"role"`
+	// Time is when it was written, in Unix milliseconds; 0 when the
+	// transcript did not say.
+	Time   int64       `json:"time,omitempty"`
+	Blocks []ChatBlock `json:"blocks"`
+}
+
+// ChatBlock is one part of a message: text, a tool called, or what a tool
+// answered.
+type ChatBlock struct {
+	Type string `json:"type"` // text, tool-use, tool-result
+	Text string `json:"text,omitempty"`
+	// Tool and Input are a call's tool and its input, as compact JSON cut
+	// to a summary.
+	Tool  string `json:"tool,omitempty"`
+	Input string `json:"input,omitempty"`
+	// CallID ties a result to its call.
+	CallID  string     `json:"callId,omitempty"`
+	IsError bool       `json:"isError,omitempty"`
+	Patch   *ChatPatch `json:"patch,omitempty"`
+}
+
+// ChatPatch is what an edit changed, as the hunks the agent resolved
+// against the file.
+type ChatPatch struct {
+	File  string     `json:"file,omitempty"`
+	Hunks []ChatHunk `json:"hunks"`
+}
+
+// ChatHunk is one hunk of a ChatPatch; Lines carry their -, + or space.
+type ChatHunk struct {
+	OldStart int      `json:"oldStart"`
+	OldLines int      `json:"oldLines"`
+	NewStart int      `json:"newStart"`
+	NewLines int      `json:"newLines"`
+	Lines    []string `json:"lines"`
+}
