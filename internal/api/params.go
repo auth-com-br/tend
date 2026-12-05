@@ -580,3 +580,15 @@ type CompanyAssignParams struct {
 	CompanyID   string `json:"company_id" schema:"required"`
 	WorkspaceID string `json:"workspace_id" schema:"required"`
 }
+
+// PaneChatReportParams is what MethodPaneChatReport takes: a chat pane's
+// chat as its helper tells it (proto.ChatReport).
+type PaneChatReportParams struct {
+	PaneID string           `json:"pane_id" schema:"required"`
+	Report proto.ChatReport `json:"report"`
+}
+
+// PaneChatTakeParams is what MethodPaneChatTake takes.
+type PaneChatTakeParams struct {
+	PaneID string `json:"pane_id" schema:"required"`
+}

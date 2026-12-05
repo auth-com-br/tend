@@ -380,6 +380,9 @@ type Server struct {
 	catalog *detect.Catalog
 	events  *eventHub
 
+	// chats are the chat panes' chats (chatpanes.go), under their own lock.
+	chats chatPanes
+
 	// sessionsOnce makes claudeSessions, the conversations Claude Code
 	// keeps on this machine, read when the sessions list first asks.
 	sessionsOnce   sync.Once
