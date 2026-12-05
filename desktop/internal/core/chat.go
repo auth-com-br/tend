@@ -19,9 +19,12 @@ import (
 // The limits on a chat. chatKeep is what the window is given of a
 // conversation; chatEvery is how often a busy pane's output may make the
 // chat look again.
+// chatPaneEvery is how soon a chat pane's chat is read once its helper has
+// told the server more.
 const (
-	chatKeep  = 150
-	chatEvery = 300 * time.Millisecond
+	chatKeep      = 150
+	chatEvery     = 300 * time.Millisecond
+	chatPaneEvery = 50 * time.Millisecond
 )
 
 // chatPane is one pane's chat.
@@ -44,6 +47,43 @@ type chatPane struct {
 	timer    *time.Timer
 	fetching bool
 	again    bool
+
+	// acp is a chat pane (`tend acp`): its chat is the helper's, told to
+	// the server, and what the window says goes to the helper rather than
+	// being typed into the pane. The plan, question and turn come with it.
+	acp      bool
+	plan     []proto.ChatPlanEntry
+	question *proto.ChatQuestion
+	working  bool
+}
+
+// mergeChat adds what a read brought to the chat: a message already shown
+// (the same id) is replaced where it is, as a chat pane's streamed answer
+// is told again each time it grows; a new one is added at the end.
+func mergeChat(have, news []proto.ChatMessage) []proto.ChatMessage {
+	at := make(map[string]int, len(have))
+	for i, m := range have {
+		at[m.ID] = i
+	}
+	for _, m := range news {
+		if i, ok := at[m.ID]; ok && m.ID != "" {
+			have[i] = m
+			continue
+		}
+		at[m.ID] = len(have)
+		have = append(have, m)
+	}
+	return have
+}
+
+// isACP is a pane shown as a chat pane's chat. Called with s.mu held.
+func (s *Session) isACPLocked(pane uint64) bool {
+	for _, p := range s.snap.Panes {
+		if p.ID == pane {
+			return p.Chat
+		}
+	}
+	return false
 }
 
 // SetChat shows a pane as its agent's chat, or as its terminal again.
@@ -71,34 +111,55 @@ func (s *Session) SetChat(pane uint64, on bool) error {
 // ChatSend types what was written in the chat into the pane and enters it:
 // a paste, bracketed when the program asked, so several lines are one
 // message to an agent, then Enter.
+//
+// In a chat pane, it is a prompt to the pane's agent, through the server.
 func (s *Session) ChatSend(pane uint64, text string) error {
+	s.mu.Lock()
+	acp, c := s.isACPLocked(pane), s.client
+	s.mu.Unlock()
+	if acp {
+		return c.PaneChatSend(proto.PaneChatSendParams{Pane: pane, Text: text})
+	}
 	if err := s.Paste(pane, text); err != nil {
 		return err
 	}
-	s.mu.Lock()
-	c := s.client
-	s.mu.Unlock()
 	return c.SendInput(pane, []byte("\r"))
 }
 
-// ChatStop is Esc in the pane, which is how an agent's turn is stopped.
+// ChatStop is Esc in the pane, which is how an agent's turn is stopped; in
+// a chat pane, a cancel sent to its agent.
 func (s *Session) ChatStop(pane uint64) error {
+	s.mu.Lock()
+	acp, c := s.isACPLocked(pane), s.client
+	s.mu.Unlock()
+	if acp {
+		return c.PaneChatSend(proto.PaneChatSendParams{Pane: pane, Cancel: true})
+	}
+	return c.SendInput(pane, []byte{0x1b})
+}
+
+// ChatAnswer answers a chat pane's question with one of its options.
+func (s *Session) ChatAnswer(pane uint64, question, option string) error {
 	s.mu.Lock()
 	c := s.client
 	s.mu.Unlock()
-	return c.SendInput(pane, []byte{0x1b})
+	return c.PaneChatSend(proto.PaneChatSendParams{Pane: pane, Question: question, Option: option})
 }
 
 // scheduleChat makes a chat pane look again soon, at most once per
 // chatEvery however much output comes.
-func (s *Session) scheduleChat(pane uint64) {
+func (s *Session) scheduleChat(pane uint64) { s.scheduleChatIn(pane, chatEvery) }
+
+// scheduleChatIn makes a chat look again after d, unless a look is already
+// due.
+func (s *Session) scheduleChatIn(pane uint64, d time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cp := s.chats[pane]
 	if cp == nil || cp.timer != nil {
 		return
 	}
-	cp.timer = time.AfterFunc(chatEvery, func() {
+	cp.timer = time.AfterFunc(d, func() {
 		s.mu.Lock()
 		if s.chats[pane] == cp {
 			cp.timer = nil
@@ -110,13 +171,30 @@ func (s *Session) scheduleChat(pane uint64) {
 
 // scheduleChatsLocked makes every chat look again, after a snapshot, and
 // forgets those of panes that are gone. Called with s.mu held.
+//
+// A chat pane seen for the first time is shown as its chat: that is what
+// it is for, and its terminal is only the helper's log.
 func (s *Session) scheduleChatsLocked() []uint64 {
-	if len(s.chats) == 0 {
-		return nil
-	}
 	live := make(map[uint64]bool, len(s.snap.Panes))
 	for _, p := range s.snap.Panes {
 		live[p.ID] = true
+		if p.Chat && !s.chatSeen[p.ID] {
+			if s.chatSeen == nil {
+				s.chatSeen = map[uint64]bool{}
+			}
+			s.chatSeen[p.ID] = true
+			if s.chats == nil {
+				s.chats = map[uint64]*chatPane{}
+			}
+			if s.chats[p.ID] == nil {
+				s.chats[p.ID] = &chatPane{}
+			}
+		}
+	}
+	for pane := range s.chatSeen {
+		if !live[pane] {
+			delete(s.chatSeen, pane)
+		}
 	}
 	var due []uint64
 	for pane, cp := range s.chats {
@@ -149,6 +227,7 @@ func (s *Session) fetchChat(pane uint64) error {
 	}
 	cp.fetching = true
 	cursor, source, c := cp.cursor, cp.source, s.client
+	acp := s.isACPLocked(pane)
 	s.mu.Unlock()
 
 	res, err := c.PaneTranscript(proto.PaneTranscriptParams{Pane: pane, Cursor: cursor, Source: source, Limit: chatKeep})
@@ -167,9 +246,15 @@ func (s *Session) fetchChat(pane uint64) error {
 			cp.messages, cp.more = res.Messages, res.More
 			changed = true
 		} else if len(res.Messages) > 0 {
-			cp.messages = append(cp.messages, res.Messages...)
+			cp.messages = mergeChat(cp.messages, res.Messages)
 			changed = true
 		}
+		// The plan, question and turn are as the server has them now; a
+		// change of only these is a change too (a question answered).
+		if acp != cp.acp || res.Working != cp.working || !sameQuestion(res.Question, cp.question) || !samePlan(res.Plan, cp.plan) {
+			changed = true
+		}
+		cp.acp, cp.plan, cp.question, cp.working = acp, res.Plan, res.Question, res.Working
 		if n := len(cp.messages); n > chatKeep {
 			cp.messages = append([]proto.ChatMessage(nil), cp.messages[n-chatKeep:]...)
 			cp.more = true
@@ -179,11 +264,15 @@ func (s *Session) fetchChat(pane uint64) error {
 	if changed || cp.raw == nil {
 		cp.rev++
 		cp.raw, _ = json.Marshal(struct {
-			Rev       int                 `json:"rev"`
-			Messages  []proto.ChatMessage `json:"messages"`
-			More      bool                `json:"more"`
-			Available bool                `json:"available"`
-		}{cp.rev, cp.messages, cp.more, err == nil && res.Available})
+			Rev       int                   `json:"rev"`
+			Messages  []proto.ChatMessage   `json:"messages"`
+			More      bool                  `json:"more"`
+			Available bool                  `json:"available"`
+			ACP       bool                  `json:"acp,omitempty"`
+			Plan      []proto.ChatPlanEntry `json:"plan,omitempty"`
+			Question  *proto.ChatQuestion   `json:"question,omitempty"`
+			Working   bool                  `json:"working,omitempty"`
+		}{cp.rev, cp.messages, cp.more, err == nil && res.Available, cp.acp, cp.plan, cp.question, cp.working})
 	}
 	s.mu.Unlock()
 	if changed {
@@ -193,4 +282,23 @@ func (s *Session) fetchChat(pane uint64) error {
 		s.scheduleChat(pane)
 	}
 	return err
+}
+
+func sameQuestion(a, b *proto.ChatQuestion) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.ID == b.ID
+}
+
+func samePlan(a, b []proto.ChatPlanEntry) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }

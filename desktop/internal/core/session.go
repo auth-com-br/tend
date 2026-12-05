@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -200,6 +201,10 @@ type Session struct {
 	// chats are the panes shown as their agent's chat (chat.go), this
 	// window's choice.
 	chats map[uint64]*chatPane
+	// chatSeen are the chat panes already opened as chat once: one is
+	// shown as its chat when first seen, and stays on its log if switched
+	// to it.
+	chatSeen map[uint64]bool
 }
 
 // paneView is one pane the window shows: its terminal, kept at the size the
@@ -793,6 +798,45 @@ func (s *Session) NewTab() error {
 	return s.ShowTab(tab)
 }
 
+// NewChatTab opens a tab whose pane is a chat with an agent: `tend acp`
+// speaking ACP to it, where the pane in focus is working. The pane opens as
+// its chat when it is first seen. It runs under resumeScript, so a helper
+// that ends — an adapter not installed, an agent that exited — leaves its
+// pane, and the chat saying why, instead of a tab that vanishes.
+func (s *Session) NewChatTab(agent string) error {
+	s.mu.Lock()
+	c, ws, focus, tend := s.client, s.workspace, s.focus, s.tendPath
+	s.mu.Unlock()
+	if ws == 0 {
+		if err := s.ensurePane(); err != nil {
+			return err
+		}
+		s.mu.Lock()
+		ws, focus = s.workspace, s.focus
+		s.mu.Unlock()
+	}
+	if tend == "" {
+		tend = "tend"
+	}
+	spec := proto.PaneSpec{DirOf: focus, Command: []string{"/bin/sh", "-c", resumeScript, "tend-acp", tend, "acp", agent}}
+	tab, _, err := c.NewTab(ws, chatTabTitle(agent), spec)
+	if err != nil {
+		return err
+	}
+	return s.ShowTab(tab)
+}
+
+// chatTabTitle names a chat tab after its agent.
+func chatTabTitle(agent string) string {
+	switch agent {
+	case "claude":
+		return "Claude chat"
+	case "codex":
+		return "Codex chat"
+	}
+	return filepath.Base(agent) + " chat"
+}
+
 // LoadAgents reads which agents the server's machine has, for the new-tab
 // menu. It runs once, off the main thread: the catalog asks each agent for
 // its version.
@@ -1122,6 +1166,18 @@ func (s *Session) Event(ev proto.Event) {
 		s.reloadDockIf("tasks")
 		s.reloadAgendaIf()
 		return
+	case proto.EventPaneChat:
+		// A chat pane's helper told the server more. Read soon: it tells
+		// at most every 50 ms, and a streamed answer should read as one.
+		// A pane not yet known as a chat pane is read from a snapshot
+		// first, which says it is one.
+		s.mu.Lock()
+		known := s.chats[ev.Pane] != nil || s.chatSeen[ev.Pane]
+		s.mu.Unlock()
+		if known {
+			s.scheduleChatIn(ev.Pane, chatPaneEvery)
+			return
+		}
 	}
 	if !s.eventRefresh.CompareAndSwap(false, true) {
 		return // one is on its way, and will read this change too
