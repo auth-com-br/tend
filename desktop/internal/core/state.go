@@ -129,6 +129,9 @@ type State struct {
 	// SideDoc the document docked there, in full (split.go).
 	Split   *Split `json:"split,omitempty"`
 	SideDoc *Doc   `json:"sideDoc,omitempty"`
+	// Chats are the conversations of the panes shown as chat, by the
+	// pane's id as text: {messages, more, available} (chat.go).
+	Chats map[string]json.RawMessage `json:"chats,omitempty"`
 	// Editors are the file editors open in every space (editor.go).
 	Editors []EditorTab `json:"editors,omitempty"`
 }
@@ -272,6 +275,10 @@ type PaneBox struct {
 	History int `json:"history,omitempty"`
 	// Images are the images its program drew, to lay over it (graphics.go).
 	Images []PaneImage `json:"images,omitempty"`
+	// ChatAble is a pane whose agent's conversation can be shown as a
+	// chat (only Claude Code's so far); Chat is it shown so (chat.go).
+	ChatAble bool `json:"chatAble,omitempty"`
+	Chat     bool `json:"chat,omitempty"`
 }
 
 var rowKinds = map[ui.SidebarKind]string{
@@ -466,6 +473,13 @@ func (s *Session) State() State {
 			Pane: r.Pane, X: r.X, Y: r.Y, Cols: r.Cols, Rows: r.Rows,
 			Title: title, Agent: p.Agent, State: sidebar.DisplayState(p),
 			Focused: r.Pane == s.focus, Side: sideOf[r.Pane],
+			ChatAble: p.Agent == "claude", Chat: s.chats[r.Pane] != nil,
+		}
+		if cp := s.chats[r.Pane]; cp != nil && cp.raw != nil {
+			if st.Chats == nil {
+				st.Chats = map[string]json.RawMessage{}
+			}
+			st.Chats[strconv.FormatUint(r.Pane, 10)] = cp.raw
 		}
 		if pv := s.panes[r.Pane]; pv != nil && pv.scroll != nil {
 			box.Scroll, box.History = pv.offset, pv.history

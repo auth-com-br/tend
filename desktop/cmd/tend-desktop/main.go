@@ -507,6 +507,17 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return openTabWindow(sess, a.Tab)
 	case "pane.paste":
 		return sess.Paste(a.Pane, a.Text)
+	case "chat.toggle":
+		// A pane shown as its agent's chat or as its terminal (core/chat.go).
+		var c struct {
+			On bool `json:"on"`
+		}
+		_ = json.Unmarshal(raw, &c)
+		return sess.SetChat(a.Pane, c.On)
+	case "chat.send":
+		return sess.ChatSend(a.Pane, a.Text)
+	case "chat.stop":
+		return sess.ChatStop(a.Pane)
 	case "pane.zoom":
 		return sess.ToggleZoom(a.Pane)
 	case "appearance":
