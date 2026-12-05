@@ -21,8 +21,19 @@ the agent's terminal, both in view.
 
 ## Non-goals
 
-- A terminal tab docked beside another (pane splits do that); nested or
-  several splits; keeping the split across restarts; the TUI.
+- Nested or several splits; keeping the split across restarts; the TUI.
+
+## Revised after trying it
+
+The owner's tabs are terminal tabs, and dragging one moved the whole
+window (the window-moving drag handler took the drag). Terminal tabs dock
+too: the server lays the docked tab out in the side's area (`split.area`,
+`SetSideArea`), its panes drawn from paneArea offset into the side, both
+tabs subscribed. Docking the tab shown shows another in its place; going
+to the docked tab (`ShowTab`) takes it back; a refresh that finds it gone
+undocks it. Docking a terminal tab happens inside the refresh that lays
+it out: done before it, a refresh from the server in between still saw
+the tab as the one shown and undocked it.
 
 ## Approaches
 
