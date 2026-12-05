@@ -1419,6 +1419,25 @@ func (a *attached) lineContaining(t *testing.T, want string) int {
 	return 0
 }
 
+// menuButtonRow is the row of the sidebar's "menu" button: the last line
+// with "menu" on it, since the button is at the sidebar's foot and a space
+// above it may have the word in its name — these tests' sessions start in
+// the checkout, whose space is named after the branch, and on a branch
+// called feat/link-menu the first "menu" was the space's.
+func (a *attached) menuButtonRow(t *testing.T) int {
+	t.Helper()
+	lines := a.lines()
+	for i := len(lines) - 1; i >= 0; i-- {
+		// Only the sidebar's columns: the status line, below it, names
+		// the space too.
+		if cells := []rune(lines[i]); strings.Contains(string(cells[:min(len(cells), ui.SidebarWidth)]), "menu") {
+			return i + 1
+		}
+	}
+	t.Fatalf("no menu button:\n%s", a.text())
+	return 0
+}
+
 // TestAttachSidebarIsShownByDefault: the list of what needs attention is the
 // reason to run tend, and a list behind a keystroke is one nobody presses.
 func TestAttachSidebarIsShownByDefault(t *testing.T) {

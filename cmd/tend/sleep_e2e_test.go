@@ -108,7 +108,7 @@ func TestAgentsComeBackAsleepAndWakeWhenGoneTo(t *testing.T) {
 		lines := a.lines()
 		return !strings.Contains(lines[len(lines)-1], "given back")
 	})
-	row = a.lineContaining(t, "menu")
+	row = a.menuButtonRow(t)
 	a.clickAt(t, columnOf(a.lines()[row-1], 'm')+1, row)
 	a.waitForScreen(t, "the main menu", func(s string) bool { return strings.Contains(s, "sleep an agent...") })
 	row = a.lineContaining(t, "sleep an agent...")
