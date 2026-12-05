@@ -45,32 +45,47 @@ Rectangle {
         // have not been evaluated again yet, and messages is still the last
         // state's — every change then showed the one before it.
         var msgs = conv.messages || []
-        var from = -1
-        if (msgModel.count > 0) {
-            var last = msgModel.get(msgModel.count - 1).mid
-            for (var i = msgs.length - 1; i >= 0; i--)
-                if (msgs[i].id === last) { from = i; break }
+        var at = {}
+        for (var i = 0; i < msgs.length; i++) at[msgs[i].id] = i
+        // Rows no longer in the conversation go: the oldest, past the
+        // core's newest 150, or all of them when it is another one.
+        for (var r = msgModel.count - 1; r >= 0; r--)
+            if (!(msgModel.get(r).mid in at)) msgModel.remove(r)
+        // What is left must be the conversation's first messages, in order;
+        // anything else is built again.
+        for (r = 0; r < msgModel.count; r++)
+            if (at[msgModel.get(r).mid] !== r) { msgModel.clear(); break }
+        // A message told again — a chat pane's streamed answer, grown — is
+        // replaced where it is, only when it changed, so the rows before it
+        // keep their place and what is opened in them.
+        for (r = 0; r < msgModel.count; r++) {
+            var s = JSON.stringify(msgs[r])
+            if (msgModel.get(r).m !== s) msgModel.setProperty(r, "m", s)
         }
-        if (from < 0) msgModel.clear()
-        for (var j = from + 1; j < msgs.length; j++)
+        for (var j = msgModel.count; j < msgs.length; j++)
             msgModel.append({ mid: msgs[j].id, m: JSON.stringify(msgs[j]) })
-        // Kept to the core's newest 150: the oldest go from the top.
-        while (msgModel.count > msgs.length) msgModel.remove(0)
         // What the agent is in the middle of, as far as the conversation
         // says: Claude writes each block as it is done, so a tool call last
         // with no result after it is a tool running; anything else while it
         // works is it thinking.
         var last = msgs.length ? msgs[msgs.length - 1] : null
         var b = last && last.blocks && last.blocks.length ? last.blocks[last.blocks.length - 1] : null
-        pendingCall = b && b.type === "tool-use" ? (b.callId || "") : ""
-        pendingTool = b && b.type === "tool-use" ? b.tool + (b.input ? " · " + b.input : "") : ""
+        var running = b && b.type === "tool-use" && b.status !== "completed" && b.status !== "failed"
+        pendingCall = running ? (b.callId || "") : ""
+        pendingTool = running ? b.tool + (b.input ? " · " + b.input : "") : ""
     }
+
+    // A chat pane (`tend acp`): its turn, plan and question are its
+    // helper's, told with the chat; what is sent goes to its agent.
+    readonly property bool acp: !!(conv && conv.acp)
+    readonly property var plan: conv && conv.plan ? conv.plan : []
+    readonly property var question: conv && conv.question ? conv.question : null
 
     // The tool call running now (its callId) and how to name it; empty when
     // none. Shown only while the agent works.
     property string pendingCall: ""
     property string pendingTool: ""
-    readonly property bool working: pstate === "working"
+    readonly property bool working: acp ? !!(conv && conv.working) : pstate === "working"
     // When this turn began, for the time shown beside what it is doing.
     property double workingSince: 0
     property int elapsed: 0
@@ -94,7 +109,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.bottom: composer.top
+        anchors.bottom: planBox.top
         anchors.margins: 10
         // Clear of the Chat | Terminal switch over the pane's corner.
         anchors.topMargin: 32
@@ -214,7 +229,8 @@ Rectangle {
             }
             Rectangle {
                 id: waiting
-                visible: chat.pstate === "blocked"
+                // A chat pane's question is its own card, over the box.
+                visible: chat.pstate === "blocked" && !chat.acp
                 y: 10
                 width: list.width
                 height: 44
@@ -330,6 +346,7 @@ Rectangle {
             title: block.tool + (block.input ? "  " + block.input : "")
             detail: block.input || ""
             mono: true
+            status: block.status || ""
             running: chat.working && block.callId !== "" && block.callId === chat.pendingCall
         }
     }
@@ -422,6 +439,15 @@ Rectangle {
         property bool open: false
         // A tool call still running: a dot pulses before its name.
         property bool running: false
+        // A chat pane's call says where it is: pending grey, in progress
+        // pulsing yellow, completed green, failed red.
+        property string status: ""
+        readonly property bool dot: running || status !== ""
+        // Only while a turn is under way: a call the agent left in progress
+        // when it was stopped is not running any more.
+        readonly property bool pulsing: running || (status === "in_progress" && chat.working)
+        // A pulse stopped halfway would leave the finished dot faded.
+        onPulsingChanged: if (!pulsing) statusDot.opacity = 1
         width: parent ? parent.width : 0
         height: head.height + (open ? det.height + 8 : 0) + 8
         radius: 6
@@ -429,7 +455,7 @@ Rectangle {
         border.color: error ? theme.red : theme.surface0
         Text {
             id: head
-            x: fold.running ? 24 : 10; y: 4
+            x: fold.dot ? 24 : 10; y: 4
             width: parent.width - x - 10
             text: (fold.open ? "▾ " : "▸ ") + fold.title
             elide: Text.ElideRight
@@ -440,13 +466,15 @@ Rectangle {
             font.pixelSize: 12
         }
         Rectangle {
-            visible: fold.running
+            id: statusDot
+            visible: fold.dot
             x: 10
             y: 4 + (head.height - height) / 2
             width: 7; height: 7; radius: 4
-            color: theme.yellow
+            color: fold.status === "completed" ? theme.green : fold.status === "failed" ? theme.red
+                 : fold.pulsing ? theme.yellow : theme.overlay0
             SequentialAnimation on opacity {
-                running: fold.running
+                running: fold.pulsing
                 loops: Animation.Infinite
                 NumberAnimation { to: 0.3; duration: 600; easing.type: Easing.InOutQuad }
                 NumberAnimation { to: 1; duration: 600; easing.type: Easing.InOutQuad }
@@ -486,8 +514,86 @@ Rectangle {
         MouseArea { id: cba; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: parent.clicked() }
     }
 
+    // Above the box: a chat pane's question, one button per option, and its
+    // agent's plan, a line per step.
+    Column {
+        id: planBox
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: composer.top
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
+        anchors.bottomMargin: askCard.visible || chat.plan.length > 0 ? 6 : 0
+        spacing: 6
+        Rectangle {
+            id: askCard
+            visible: chat.question !== null
+            width: parent.width
+            height: visible ? askCol.height + 20 : 0
+            radius: 6
+            color: Qt.rgba(theme.yellow.r, theme.yellow.g, theme.yellow.b, 0.12)
+            border.color: theme.yellow
+            Column {
+                id: askCol
+                x: 12; y: 10
+                width: parent.width - 24
+                spacing: 8
+                Text {
+                    width: parent.width
+                    text: chat.question ? "Allow " + (chat.question.title || chat.question.tool || "this") + "?" : ""
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    color: theme.text
+                    font.family: chat.sans
+                    font.pixelSize: 13
+                }
+                Flow {
+                    width: parent.width
+                    spacing: 6
+                    Repeater {
+                        model: chat.question ? chat.question.options || [] : []
+                        delegate: ChatButton {
+                            required property var modelData
+                            label: modelData.name || modelData.id
+                            primary: (modelData.kind || "").indexOf("allow") === 0
+                            onClicked: Bridge.call("chat.answer", { pane: chat.pane, question: chat.question.id, option: modelData.id })
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            visible: chat.plan.length > 0
+            width: parent.width
+            height: visible ? planCol.height + 12 : 0
+            radius: 6
+            color: theme.mantle
+            border.color: theme.surface0
+            Column {
+                id: planCol
+                x: 10; y: 6
+                width: parent.width - 20
+                spacing: 2
+                Repeater {
+                    model: chat.plan
+                    delegate: Text {
+                        required property var modelData
+                        width: planCol.width
+                        text: (modelData.status === "completed" ? "☑ " : modelData.status === "in_progress" ? "◐ " : "☐ ") + modelData.content
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        color: modelData.status === "completed" ? theme.overlay0 : modelData.status === "in_progress" ? theme.text : theme.subtext
+                        font.strikeout: modelData.status === "completed"
+                        font.family: chat.sans
+                        font.pixelSize: 12
+                    }
+                }
+            }
+        }
+    }
+
     // What is written here is typed into the pane: Enter sends, Shift+Enter
-    // is a new line.
+    // is a new line. In a chat pane, it is a prompt to its agent.
     Rectangle {
         id: composer
         anchors.left: parent.left
@@ -534,7 +640,7 @@ Rectangle {
             anchors.rightMargin: 6
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 6
-            label: chat.pstate === "working" && input.text === "" ? "Stop" : "Send"
+            label: chat.working && input.text === "" ? "Stop" : "Send"
             primary: label === "Send"
             onClicked: label === "Stop" ? Bridge.call("chat.stop", { pane: chat.pane }) : chat.send()
         }

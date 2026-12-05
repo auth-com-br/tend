@@ -4,7 +4,8 @@
 // cancel. It is not evidence of how a real agent behaves.
 //
 // A prompt containing "write" calls a tool that asks leave first; "slow"
-// streams until cancelled; "die" exits mid-turn; anything else is echoed.
+// streams until cancelled, and "plan" does too after a plan and a call in
+// progress; "die" exits mid-turn; anything else is echoed.
 package main
 
 import (
@@ -84,22 +85,35 @@ func prompt(id json.RawMessage, text string) {
 		chunk("do")
 		chunk("ne")
 		reply(id, map[string]string{"stopReason": "end_turn"})
+	case strings.Contains(text, "plan"):
+		update(map[string]any{"sessionUpdate": "plan", "entries": []map[string]string{
+			{"content": "Read the code", "priority": "high", "status": "completed"},
+			{"content": "Write the change", "priority": "high", "status": "in_progress"},
+			{"content": "Run the tests", "priority": "medium", "status": "pending"},
+		}})
+		update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "t2", "title": "Run make check", "kind": "execute", "status": "in_progress"})
+		slow(id)
 	case strings.Contains(text, "slow"):
-		for {
-			select {
-			case <-cancelled:
-				reply(id, map[string]string{"stopReason": "cancelled"})
-				return
-			case <-time.After(30 * time.Millisecond):
-				chunk(".")
-			}
-		}
+		slow(id)
 	case strings.Contains(text, "die"):
 		chunk("bye")
 		os.Exit(3)
 	default:
 		chunk("echo: " + text)
 		reply(id, map[string]string{"stopReason": "end_turn"})
+	}
+}
+
+// slow streams until the turn is cancelled.
+func slow(id json.RawMessage) {
+	for {
+		select {
+		case <-cancelled:
+			reply(id, map[string]string{"stopReason": "cancelled"})
+			return
+		case <-time.After(30 * time.Millisecond):
+			chunk(".")
+		}
 	}
 }
 
