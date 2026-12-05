@@ -512,6 +512,17 @@ shell's kill-to-end-of-line in every pane.
 
 - **Command palette** (Ctrl+Shift+P): every action and every space, tab and
   agent by name.
+- **Links and file paths in a pane** (`internal/core/links.go`): ctrl+click
+  on a web link opens a menu with tend's browser, the system browser and
+  copy; on a file path an agent printed (`src/main.go:12`), the editor at
+  that line, "Show in folder" (the file manager, the file selected) and
+  copy. A path counts only if it is on this machine: a relative one is
+  looked for from the folder the pane started in, then its space's (not a
+  shell's later `cd`), and git diff's `a/`/`b/` are dropped when that finds
+  nothing; none on a window over ssh. Ctrl held
+  underlines what a click would act on. It is taken before the program,
+  which holds the mouse in agents' panes; a ctrl+click on nothing still
+  reaches the program.
 - **The window's own keys**, as a desktop terminal's (Ctrl+Shift and
   Ctrl+PgUp/PgDn, which programs in a pane do not read): new tab, close
   pane, next and previous tab, split, the files tab. The global menu's
