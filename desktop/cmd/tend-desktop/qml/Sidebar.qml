@@ -205,6 +205,11 @@ Rectangle {
             trailingOn: !!st.company
             trailingAlert: st.waitingElsewhere > 0
             onTrailingClicked: st.panel === "companies" ? Bridge.call("panel", { name: "" }) : Bridge.call("companies.open", {})
+            // "+": add a project — a folder, a clone, a new one — into a
+            // group chosen in the menu (core/addproject.go). Not on a window
+            // on another machine, whose folders are not this one's.
+            adds: !st.machine
+            onAddClicked: (x, y) => Bridge.call("menu.open", { kind: "add-project", x: Math.round(x), y: Math.round(y) })
         }
         ListView {
             id: spaceList
@@ -768,15 +773,46 @@ Rectangle {
         property bool trailingOn: false
         property bool trailingAlert: false
         signal trailingClicked()
+        // adds is a "+" at the heading's end, said with where it was clicked
+        // in the window, for the menu it opens.
+        property bool adds: false
+        signal addClicked(real x, real y)
         width: parent ? parent.width : 0
         height: 30
         Rectangle {
+            id: addButton
+            visible: section.adds
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            width: visible ? 22 : 0
+            height: 22
+            radius: 6
+            color: addArea.containsMouse ? theme.surface1 : "transparent"
+            Text {
+                anchors.centerIn: parent
+                text: "+"
+                color: addArea.containsMouse ? theme.text : theme.subtext
+                font.pixelSize: 16
+            }
+            MouseArea {
+                id: addArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    var p = addButton.mapToItem(null, 0, addButton.height + 4)
+                    section.addClicked(p.x, p.y)
+                }
+            }
+        }
+        Rectangle {
             id: trailingChip
             visible: section.trailing !== ""
-            anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.right: addButton.left
+            anchors.rightMargin: section.adds ? 6 : 2
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(trailingText.implicitWidth + 16, section.width - label.implicitWidth - 70)
+            width: Math.min(trailingText.implicitWidth + 16, section.width - label.implicitWidth - (section.adds ? 98 : 70))
             height: 22
             radius: 11
             color: trailingArea.containsMouse ? theme.surface1 : (section.trailingOn ? theme.surface0 : "transparent")

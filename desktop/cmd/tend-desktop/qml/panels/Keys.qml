@@ -14,6 +14,7 @@ ToolFrame {
 
     readonly property var keys: [
         { k: "Ctrl+Shift+P", d: "Command palette: every action, by name" },
+        { k: "Ctrl+Shift+N", d: "New space" },
         { k: "Ctrl+Shift+T", d: "New tab" },
         { k: "Ctrl+Shift+W", d: "Close the pane in focus" },
         { k: "Ctrl+PgDown / Ctrl+PgUp", d: "Next tab / previous tab" },

@@ -1015,11 +1015,134 @@ Window {
             })
         }
 
-        Text {
-            visible: paneModel.count === 0 && root.activeBrowser === 0
+        // The welcome screen, as Orca's: what to start with when nothing is
+        // open — no space, or a space with no tab — and the keys for it.
+        // The project buttons are the sidebar's "add project" menu's
+        // (core/addproject.go), not offered on a window on another machine.
+        Column {
+            id: welcome
+            visible: paneModel.count === 0 && root.activeBrowser === 0 && !st.doc && !st.panel
             anchors.centerIn: parent
-            text: "this space has no tabs — + opens one"
-            color: theme.overlay0
+            spacing: 14
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 72
+                height: 72
+                radius: 18
+                color: theme.accent
+                Text {
+                    anchors.centerIn: parent
+                    text: "t"
+                    color: theme.base
+                    font.pixelSize: 40
+                    font.bold: true
+                }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "tend"
+                color: theme.text
+                font.pixelSize: 32
+                font.bold: true
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: st.workspace ? "This space has no tabs yet." : "Open a project or start a space to begin."
+                color: theme.subtext
+                font.pixelSize: 14
+            }
+            Item { width: 1; height: 4 }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 10
+                DialogButton {
+                    visible: !!st.workspace
+                    primary: true
+                    label: "New tab"
+                    onClicked: Bridge.call("tab.new", {})
+                }
+                DialogButton {
+                    visible: !st.workspace
+                    primary: !!st.machine
+                    label: "New space"
+                    onClicked: Bridge.call("workspace.new", {})
+                }
+                DialogButton {
+                    visible: !st.machine
+                    primary: !st.workspace
+                    label: "Open folder…"
+                    onClicked: Bridge.call("project", { do: "open" })
+                }
+                DialogButton {
+                    visible: !st.machine
+                    label: "Clone from URL…"
+                    onClicked: Bridge.call("project", { do: "clone" })
+                }
+                DialogButton {
+                    visible: !st.machine
+                    label: "New project…"
+                    onClicked: Bridge.call("project", { do: "new" })
+                }
+            }
+            Item { width: 1; height: 10 }
+            Column {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 10
+                Repeater {
+                    model: [
+                        { what: "New space", keys: ["Ctrl", "Shift", "N"] },
+                        { what: "New tab", keys: ["Ctrl", "Shift", "T"] },
+                        { what: "Command palette", keys: ["Ctrl", "Shift", "P"] },
+                        { what: "Files", keys: ["Ctrl", "Shift", "B"] }
+                    ]
+                    delegate: Item {
+                        required property var modelData
+                        width: 340
+                        height: 24
+                        Text {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.what
+                            color: theme.subtext
+                            font.pixelSize: 13
+                        }
+                        Row {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+                            Repeater {
+                                model: modelData.keys
+                                delegate: Row {
+                                    required property string modelData
+                                    required property int index
+                                    spacing: 4
+                                    Text {
+                                        visible: index > 0
+                                        text: "+"
+                                        color: theme.overlay0
+                                        font.pixelSize: 11
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                    Rectangle {
+                                        width: Math.max(24, keyText.implicitWidth + 12)
+                                        height: 22
+                                        radius: 4
+                                        color: theme.surface0
+                                        border.color: theme.surface1
+                                        Text {
+                                            id: keyText
+                                            anchors.centerIn: parent
+                                            text: modelData
+                                            color: theme.text
+                                            font.pixelSize: 11
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         Repeater {
@@ -2027,6 +2150,7 @@ Window {
         Bridge.call("tab", { tab: tabModel.get((at + step + tabModel.count) % tabModel.count).tabId })
     }
     Shortcut { sequence: "Ctrl+Shift+T"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("tab.new", {}) }
+    Shortcut { sequence: "Ctrl+Shift+N"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("workspace.new", {}) }
     Shortcut { sequence: "Ctrl+Shift+W"; context: Qt.ApplicationShortcut; onActivated: Bridge.call("pane.close", {}) }
     Shortcut { sequence: "Ctrl+PgDown"; context: Qt.ApplicationShortcut; onActivated: root.tabStep(1) }
     Shortcut { sequence: "Ctrl+PgUp"; context: Qt.ApplicationShortcut; onActivated: root.tabStep(-1) }

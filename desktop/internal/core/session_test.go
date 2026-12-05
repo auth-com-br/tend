@@ -49,9 +49,9 @@ func TestMain(m *testing.M) {
 
 var sessionCount atomic.Int32
 
-// openTest opens a session of its own on a server of its own, stopped when
-// the test ends.
-func openTest(t *testing.T) *Session {
+// openBare opens a session of its own on a server of its own, stopped when
+// the test ends, with nothing in it: what the welcome screen is shown over.
+func openBare(t *testing.T) *Session {
 	t.Helper()
 	// A short directory: a unix socket's path is limited to about a
 	// hundred bytes, and t.TempDir's are long.
@@ -109,6 +109,18 @@ func openTest(t *testing.T) *Session {
 		}
 		_ = os.RemoveAll(run)
 	})
+	return s
+}
+
+// openTest is openBare's session with a space and a shell in it, as the
+// welcome screen's "new space" makes: a window no longer makes one on its
+// own (session.go's Open), and most tests start from one.
+func openTest(t *testing.T) *Session {
+	t.Helper()
+	s := openBare(t)
+	if err := s.ensurePane(); err != nil {
+		t.Fatalf("a first space: %v", err)
+	}
 	return s
 }
 

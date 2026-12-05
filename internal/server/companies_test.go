@@ -125,3 +125,38 @@ func TestAGroupMovesToAnotherCompanyOverTheProtocol(t *testing.T) {
 		}
 	}
 }
+
+// TestAnEmptyGroupIsMadeOverTheProtocol: group.new makes a group with no
+// space in it, in the company given, every client is sent it, and it lasts
+// a restart. If it regresses, the window's "new group…" makes nothing, or
+// the empty group is gone after the server restarts.
+func TestAnEmptyGroupIsMadeOverTheProtocol(t *testing.T) {
+	state := filepath.Join(t.TempDir(), "work.json")
+	first := persistentServer(t, state)
+	res, _ := first.Company(proto.MethodCompanyCreate, proto.CompanyParams{Name: "Auth"})
+	auth := res.(proto.CompanyCreateResult).Company
+	if err := first.Group(proto.MethodGroupNew, proto.GroupParams{Group: "clients", To: auth}); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Group(proto.MethodGroupNew, proto.GroupParams{Group: " "}); err == nil {
+		t.Error("a blank group was made")
+	}
+	has := func(s *Server) bool {
+		for _, g := range s.Snapshot().Groups {
+			if g.Name == "clients" && slices.Equal(g.Companies, []uint64{auth}) {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(first) {
+		t.Fatalf("groups %+v, want clients in Auth", first.Snapshot().Groups)
+	}
+	first.saveStructure()
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if second := persistentServer(t, state); !has(second) {
+		t.Errorf("after a restart, groups %+v", second.Snapshot().Groups)
+	}
+}

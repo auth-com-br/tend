@@ -145,6 +145,10 @@ func TestAWindowOnAnotherMachineWorksThereAndSaysSo(t *testing.T) {
 		t.Fatalf("OpenAt: %v", err)
 	}
 	defer s.Close()
+	// A first space, which a window no longer makes on its own.
+	if err := s.ensurePane(); err != nil {
+		t.Fatal(err)
+	}
 	if st := s.State(); st.Machine != "farbox" || st.Session != "far" {
 		t.Errorf("the window says machine %q, session %q", st.Machine, st.Session)
 	}

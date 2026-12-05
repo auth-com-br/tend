@@ -73,6 +73,28 @@ func (s *Session) noteCompanies(w *Workspace) {
 	}
 }
 
+// NewGroup makes an empty group, for spaces to be put in afterwards: the
+// group comes first, as the owner works. Made while a company is looked at
+// (company non-zero), it is that company's, as a group that had a space of
+// it is — an empty group a company never had is not listed in it. A name a
+// group already has is that group.
+func (s *Session) NewGroup(name string, company CompanyID) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ErrEmptyName
+	}
+	if company != 0 {
+		if _, ok := s.Company(company); !ok {
+			return fmt.Errorf("%w: %d", ErrNoSuchCompany, company)
+		}
+	}
+	g := s.ensureGroup(name)
+	if company != 0 && !slices.Contains(g.Companies, company) {
+		g.Companies = append(g.Companies, company)
+	}
+	return nil
+}
+
 // GroupWorkspace moves a workspace into a group, making the group when it is
 // new, or out of any when the name is empty. The group it leaves stays, even
 // empty.

@@ -512,6 +512,22 @@ shell's kill-to-end-of-line in every pane.
 
 - **Command palette** (Ctrl+Shift+P): every action and every space, tab and
   agent by name.
+- **Add a project** (`internal/core/addproject.go`): the "+" beside
+  "Spaces" opens "add project": `open folder…` (typed or chosen), `clone
+  from URL…` (`git clone` off the main thread, said in the status line) and
+  `new project…` (a folder made a git repository), each opened as a space
+  with a terminal there. Clone and new always ask for the folder to put the
+  project in, the group's folder written in when it has one, with Choose…
+  for the system's picker. `group: … ›` at the top chooses the group it
+  goes in, or names a new one; `new group…` makes an empty group (the
+  server's `group.new`) for spaces to be put in afterwards; a group's own
+  menu has `add project here…`. Not on a window over ssh: the
+  folders and the clone would be this machine's, not the server's.
+- **The welcome screen**: a window on a session with nothing in it, or on a
+  space with no tab, shows the mark, the same three ways of adding a
+  project (and New space / New tab) and the keys to start with. The window
+  no longer opens a shell into an empty session on its own; Ctrl+Shift+N
+  makes a new space.
 - **A tab beside the main area** (`internal/core/split.go`): a terminal,
   browser or file tab dragged from the tab bar onto an edge of the content
   (within 35% of it, a shadow showing the half it would take) is docked

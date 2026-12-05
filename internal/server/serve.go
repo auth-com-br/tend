@@ -99,6 +99,7 @@ var Methods = []string{
 	proto.MethodCompanyDelete,
 	proto.MethodCompanyAssign,
 	proto.MethodCompanyUnassign,
+	proto.MethodGroupNew,
 	proto.MethodGroupRename,
 	proto.MethodGroupDelete,
 	proto.MethodGroupSetDir,
@@ -621,7 +622,7 @@ func (c *clientConn) dispatch(req proto.Request) (any, error) {
 		}
 		return listDirs(p.Path)
 
-	case proto.MethodGroupRename, proto.MethodGroupDelete, proto.MethodGroupSetDir, proto.MethodGroupMoveCompany:
+	case proto.MethodGroupNew, proto.MethodGroupRename, proto.MethodGroupDelete, proto.MethodGroupSetDir, proto.MethodGroupMoveCompany:
 		var p proto.GroupParams
 		if err := decodeParams(req.Params, &p); err != nil {
 			return nil, err

@@ -37,6 +37,9 @@ type Prompt struct {
 	Tab       uint64 `json:"-"`
 	Workspace uint64 `json:"-"`
 	Group     string `json:"-"`
+	// Arg is what an earlier prompt of the same step was answered: the URL
+	// a clone-into prompt clones (addproject.go).
+	Arg string `json:"-"`
 }
 
 // Prompt kinds.
@@ -136,7 +139,17 @@ func (s *Session) menuForLocked(kind string, pane, tab, ws uint64, group string,
 				dir = g.Dir
 			}
 		}
-		return ui.GroupMenu(group, s.folded[group], tildeHome(dir), len(s.snap.Companies) > 0, x, y), true
+		m := ui.GroupMenu(group, s.folded[group], tildeHome(dir), len(s.snap.Companies) > 0, x, y)
+		if !s.place.Remote() {
+			// The window's own: a project added straight into the group.
+			m.Items = append([]ui.MenuItem{{Label: "add project here…", Action: menuProjectHere}}, m.Items...)
+		}
+		return m, true
+	case "add-project":
+		if s.place.Remote() {
+			return ui.Menu{}, false
+		}
+		return addProjectMenu(group, x, y), true
 	case "agent":
 		return decorate(ui.AgentMenu(pane, tab, ws, x, y), pane), true
 	case "tab":
@@ -209,6 +222,9 @@ func (s *Session) runMenu(m ui.Menu, item ui.MenuItem) error {
 	}
 	if strings.HasPrefix(item.Action, "link-") {
 		return s.runLinkMenu(item.Action)
+	}
+	if strings.HasPrefix(item.Action, "project-") {
+		return s.runProjectMenu(m, item)
 	}
 	switch item.Action {
 	case ui.MenuGoTo:
@@ -616,6 +632,8 @@ func (s *Session) SubmitPrompt(text string) error {
 		return s.Files(FilesAction{Do: "finish", Repo: p.Group, Action: action})
 	case fileNew, fileNewFolder, fileRename, fileDelete, fileChangeFolder:
 		return s.fileAnswer(p.Kind, text)
+	case promptProjectGroup, promptMakeGroup, promptProjectOpen, promptProjectClone, promptProjectCloneInto, promptProjectNew, promptProjectNewIn:
+		return s.projectAnswer(p, text)
 	case promptNewWorktree:
 		if text == "" {
 			return nil
