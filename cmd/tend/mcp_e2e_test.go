@@ -118,7 +118,7 @@ func TestTheMCPManagerIsFoundAndUsedWithoutKeys(t *testing.T) {
 	a := startSession(t, 120, 34)
 	a.waitForScreen(t, "the sidebar", func(s string) bool { return strings.Contains(s, "menu") })
 	menu := func() {
-		row := a.lineContaining(t, "menu")
+		row := a.menuButtonRow(t)
 		a.clickAt(t, columnOf(a.lines()[row-1], 'm')+1, row)
 	}
 	menu()
