@@ -1978,6 +1978,9 @@ type ChatReport struct {
 	Plan     []ChatPlanEntry `json:"plan,omitempty"`
 	Question *ChatQuestion   `json:"question,omitempty"`
 	Working  bool            `json:"working,omitempty"`
+	// Ended is the helper's agent gone: the chat stays to be read, and
+	// takes no more input.
+	Ended bool `json:"ended,omitempty"`
 }
 
 // ChatPatch is what an edit changed, as the hunks the agent resolved
@@ -2026,6 +2029,8 @@ type PaneTranscript struct {
 	Plan     []ChatPlanEntry `json:"plan,omitempty"`
 	Question *ChatQuestion   `json:"question,omitempty"`
 	Working  bool            `json:"working,omitempty"`
+	// Ended is a chat pane whose agent is gone (ChatReport.Ended).
+	Ended bool `json:"ended,omitempty"`
 }
 
 // PaneChatSendParams is what a window says to a chat pane's agent: Text as

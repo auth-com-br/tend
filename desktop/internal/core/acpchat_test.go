@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/auth-com-br/tend/internal/proto"
 )
@@ -190,4 +192,67 @@ func TestAStreamedMessageIsReplacedNotRepeated(t *testing.T) {
 	if len(got) != 3 || got[1].Blocks[0].Text != "answer" || got[2].ID != "c" {
 		t.Errorf("merged %+v", got)
 	}
+}
+
+// forgetChat makes the window's snapshot say the pane is not a chat pane,
+// as one read from a new server before the helper has told it again is.
+func forgetChat(s *Session, pane uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.snap.Panes {
+		if s.snap.Panes[i].ID == pane {
+			s.snap.Panes[i].Chat = false
+		}
+	}
+}
+
+// TestAChatPaneUnknownToTheSnapshotIsReadAgain: a chat pane's event for a
+// pane the snapshot does not call a chat pane reads the snapshot again.
+// If it regresses, after a handoff the window treats a chat pane as a
+// terminal until something else refreshes it, and Stop does nothing.
+func TestAChatPaneUnknownToTheSnapshotIsReadAgain(t *testing.T) {
+	s, pane := chatTab(t)
+	forgetChat(s, pane)
+	s.Event(proto.Event{Kind: proto.EventPaneChat, Pane: pane})
+	waitFor(t, "the pane known as a chat pane again", func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.isACPLocked(pane)
+	})
+}
+
+// TestChatSendNeverTypesIntoAChatPane: a chat pane the window is not sure
+// of is never written to as a terminal. If it regresses, after a handoff a
+// chat message is pasted into the shell under the helper and run as a
+// command.
+func TestChatSendNeverTypesIntoAChatPane(t *testing.T) {
+	s, pane := chatTab(t)
+	forgetChat(s, pane)
+	if err := s.ChatSend(pane, "echo typed-into-the-pane"); err == nil {
+		t.Error("sent as if to a terminal")
+	}
+	if err := s.ChatStop(pane); err == nil {
+		t.Error("stopped as if a terminal")
+	}
+	time.Sleep(300 * time.Millisecond)
+	if strings.Contains(screenText(s, pane), "typed-into-the-pane") {
+		t.Error("the text reached the pane")
+	}
+}
+
+// TestAnEndedChatSaysSo: when a chat pane's agent exits, the chat the
+// window is given says it ended. If it regresses, the box goes on taking
+// prompts for an agent that is gone.
+func TestAnEndedChatSaysSo(t *testing.T) {
+	s, pane := chatTab(t)
+	if err := s.ChatSend(pane, "die"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the chat ended", func() bool {
+		raw, ok := s.State().Chats[fmt.Sprint(pane)]
+		var c struct {
+			Ended bool `json:"ended"`
+		}
+		return ok && json.Unmarshal(raw, &c) == nil && c.Ended
+	})
 }

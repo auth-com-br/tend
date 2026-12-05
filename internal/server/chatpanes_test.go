@@ -156,3 +156,49 @@ func TestAChatPaneIsMarkedInTheSnapshot(t *testing.T) {
 		t.Error("a chat pane not marked")
 	}
 }
+
+// TestAnEndedChatRefusesInput: once the helper says its agent has ended,
+// what a window says is refused, and the transcript says it ended. If it
+// regresses, prompts written to a chat whose agent is gone queue for ever
+// and are lost without a word.
+func TestAnEndedChatRefusesInput(t *testing.T) {
+	s, pane := chatPane(t)
+	_ = s.ChatReport(pane, proto.ChatReport{Reset: true, Ended: true})
+	if err := s.ChatSend(proto.PaneChatSendParams{Pane: uint64(pane), Text: "hello"}); !errors.Is(err, ErrChatEnded) {
+		t.Errorf("sent to an ended chat: %v", err)
+	}
+	if tr, ok := s.chatTranscript(proto.PaneTranscriptParams{Pane: uint64(pane)}, 150); !ok || !tr.Ended {
+		t.Errorf("transcript %+v", tr)
+	}
+}
+
+// TestChatInputsAreBounded: inputs nobody takes stop being kept past a
+// bound. If it regresses, a helper that stopped taking lets windows grow
+// the server's memory without end.
+func TestChatInputsAreBounded(t *testing.T) {
+	s, pane := chatPane(t)
+	_ = s.ChatReport(pane, proto.ChatReport{Reset: true})
+	var err error
+	for i := 0; i <= maxChatInputs && err == nil; i++ {
+		err = s.ChatSend(proto.PaneChatSendParams{Pane: uint64(pane), Text: "x"})
+	}
+	if !errors.Is(err, ErrChatBusy) {
+		t.Errorf("the queue took more than %d: %v", maxChatInputs, err)
+	}
+}
+
+// TestAChatsSourceIsTheServers: the transcript's Source differs between
+// two servers at the same epoch. If it regresses, a window that reconnects
+// after a handoff keeps its cursor into the old server's chat and misses
+// what the new one was told at revisions under it.
+func TestAChatsSourceIsTheServers(t *testing.T) {
+	s1, p1 := chatPane(t)
+	s2, p2 := chatPane(t)
+	_ = s1.ChatReport(p1, proto.ChatReport{Reset: true})
+	_ = s2.ChatReport(p2, proto.ChatReport{Reset: true})
+	a, _ := s1.chatTranscript(proto.PaneTranscriptParams{Pane: uint64(p1)}, 150)
+	b, _ := s2.chatTranscript(proto.PaneTranscriptParams{Pane: uint64(p2)}, 150)
+	if a.Source == b.Source {
+		t.Errorf("both servers say %q", a.Source)
+	}
+}

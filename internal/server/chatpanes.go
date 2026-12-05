@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/session"
@@ -26,10 +27,18 @@ var (
 	// ErrNoSuchQuestion is an answer to a question that is not the one
 	// waiting: answered already, from this window or another, or gone.
 	ErrNoSuchQuestion = errors.New("server: that question is no longer waiting")
+	// ErrChatEnded is input for a chat pane whose agent is gone.
+	ErrChatEnded = errors.New("server: the chat's agent has ended")
+	// ErrChatBusy is input past what the helper has left untaken.
+	ErrChatBusy = errors.New("server: the chat's helper is not taking input")
 )
 
 // maxChatMessages is how many messages the server keeps of a chat pane.
 const maxChatMessages = 500
+
+// maxChatInputs is how many inputs wait for a helper that is not taking
+// them; past it a window is told so rather than queued for ever.
+const maxChatInputs = 64
 
 // chatPanes is under its own lock, taken after the server's and never
 // before it: the snapshot asks it which panes are chats while holding the
@@ -37,6 +46,10 @@ const maxChatMessages = 500
 type chatPanes struct {
 	mu    sync.Mutex
 	panes map[session.PaneID]*chatState
+	// nonce is this server's, in every transcript's Source: epochs start
+	// again at each server, and a window's cursor into the server a
+	// handoff replaced must not pass for one into its successor.
+	nonce string
 }
 
 type chatState struct {
@@ -51,6 +64,7 @@ type chatState struct {
 	plan     []proto.ChatPlanEntry
 	question *proto.ChatQuestion
 	working  bool
+	ended    bool
 
 	inputs []proto.ChatInput
 }
@@ -129,7 +143,7 @@ func (s *Server) ChatReport(pane session.PaneID, r proto.ChatReport) error {
 	if n := len(st.msgs); n > maxChatMessages {
 		st.msgs = append([]storedMsg(nil), st.msgs[n-maxChatMessages:]...)
 	}
-	st.plan, st.question, st.working = r.Plan, r.Question, r.Working
+	st.plan, st.question, st.working, st.ended = r.Plan, r.Question, r.Working, r.Ended
 	c.mu.Unlock()
 	s.publish(Event{Kind: EventPaneChat, Pane: pane})
 	return nil
@@ -145,6 +159,14 @@ func (s *Server) ChatSend(p proto.PaneChatSendParams) error {
 	if st == nil {
 		c.mu.Unlock()
 		return ErrNotAChat
+	}
+	if st.ended {
+		c.mu.Unlock()
+		return ErrChatEnded
+	}
+	if len(st.inputs) >= maxChatInputs {
+		c.mu.Unlock()
+		return ErrChatBusy
 	}
 	var in proto.ChatInput
 	switch {
@@ -198,8 +220,8 @@ func (s *Server) chatTranscript(p proto.PaneTranscriptParams, limit int) (proto.
 	}
 	out := proto.PaneTranscript{
 		Agent: st.agent, Available: true, Cursor: st.rev,
-		Source: "acp:" + strconv.Itoa(st.epoch),
-		Plan:   st.plan, Question: st.question, Working: st.working,
+		Source: "acp:" + c.serverNonce() + ":" + strconv.Itoa(st.epoch),
+		Plan:   st.plan, Question: st.question, Working: st.working, Ended: st.ended,
 	}
 	if p.Cursor == 0 || p.Source != out.Source || p.Cursor > st.rev {
 		out.Reset = true
@@ -227,4 +249,13 @@ func transcriptLimit(n int) int {
 		return 150
 	}
 	return min(n, 500)
+}
+
+// serverNonce is this server's mark in Sources, made on first use. Called
+// with c.mu held.
+func (c *chatPanes) serverNonce() string {
+	if c.nonce == "" {
+		c.nonce = strconv.FormatInt(time.Now().UnixNano(), 36)
+	}
+	return c.nonce
 }

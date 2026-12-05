@@ -194,3 +194,25 @@ func TestAnAgentThatDiesEndsItsTurn(t *testing.T) {
 		t.Fatal("Done not closed")
 	}
 }
+
+// TestAnAgentThatNeverAnswersTimesOut: a command that is not an ACP agent
+// and does not exit (cat echoes what it is sent) fails to start after the
+// start timeout. If it regresses, `tend acp vim` hangs with nothing said.
+func TestAnAgentThatNeverAnswersTimesOut(t *testing.T) {
+	defer func(d time.Duration) { StartTimeout = d }(StartTimeout)
+	StartTimeout = 300 * time.Millisecond
+	done := make(chan error, 1)
+	go func() {
+		_, err := Start(context.Background(), []string{"cat"}, t.TempDir(), io.Discard,
+			func(json.RawMessage) {}, func(proto.ChatQuestion, func(string)) {})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("cat started as an agent")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Start did not give up")
+	}
+}

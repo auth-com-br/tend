@@ -225,3 +225,18 @@ func TestSaidIsTheTurnsAnswer(t *testing.T) {
 		t.Errorf("a new turn has said %q", s)
 	}
 }
+
+// TestAnEndIsReported: the chat's end — the agent gone — is in the next
+// report, and in every whole one after. If it regresses, a window goes on
+// offering to write to an agent that is not there.
+func TestAnEndIsReported(t *testing.T) {
+	c := NewChat()
+	report(t, c, true)
+	c.End()
+	if r := report(t, c, false); !r.Ended {
+		t.Errorf("report %+v", r)
+	}
+	if r := report(t, c, true); !r.Ended {
+		t.Errorf("whole report %+v", r)
+	}
+}

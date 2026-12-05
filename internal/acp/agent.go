@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/auth-com-br/tend/internal/proto"
 )
@@ -44,6 +45,12 @@ func Resolve(name string) ([]string, error) {
 	argv[0] = path
 	return argv, nil
 }
+
+// StartTimeout bounds the handshake: a command that is not an ACP agent and
+// does not exit (an editor, cat) would otherwise leave the chat pane
+// starting for ever, with nothing said. npx fetching an adapter takes some
+// seconds, hence the margin.
+var StartTimeout = 60 * time.Second
 
 // Agent is an ACP agent running as a child process, in one session.
 type Agent struct {
@@ -91,6 +98,8 @@ func Start(ctx context.Context, argv []string, dir string, stderr io.Writer,
 		close(a.done)
 	}()
 
+	ctx, cancel := context.WithTimeout(ctx, StartTimeout)
+	defer cancel()
 	if _, err := a.conn.Call(ctx, "initialize", map[string]any{
 		"protocolVersion":    1,
 		"clientCapabilities": map[string]any{},

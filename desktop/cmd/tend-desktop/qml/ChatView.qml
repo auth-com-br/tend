@@ -80,6 +80,9 @@ Rectangle {
     readonly property bool acp: !!(conv && conv.acp)
     readonly property var plan: conv && conv.plan ? conv.plan : []
     readonly property var question: conv && conv.question ? conv.question : null
+    // The chat pane's agent is gone: its chat stays to be read, the box
+    // takes nothing more.
+    readonly property bool ended: !!(conv && conv.ended)
 
     // The tool call running now (its callId) and how to name it; empty when
     // none. Shown only while the agent works.
@@ -620,6 +623,7 @@ Rectangle {
                 id: input
                 width: flick.width
                 wrapMode: TextEdit.Wrap
+                readOnly: chat.ended
                 color: theme.text
                 selectionColor: theme.surface1
                 font.pixelSize: 13
@@ -630,8 +634,8 @@ Rectangle {
                     }
                 }
                 Text {
-                    visible: input.text === "" && !input.activeFocus
-                    text: "Message the agent…"
+                    visible: input.text === "" && (!input.activeFocus || chat.ended)
+                    text: chat.ended ? "The agent has ended. A new chat is in + › Chat." : "Message the agent…"
                     color: theme.overlay0
                     font.pixelSize: 13
                 }
@@ -639,6 +643,7 @@ Rectangle {
         }
         ChatButton {
             id: send
+            visible: !chat.ended
             anchors.right: parent.right
             anchors.rightMargin: 6
             anchors.bottom: parent.bottom
@@ -651,7 +656,7 @@ Rectangle {
 
     function send() {
         var text = input.text.replace(/\s+$/, "")
-        if (text === "") return
+        if (text === "" || chat.ended) return
         Bridge.call("chat.send", { pane: chat.pane, text: text })
         input.text = ""
         list.following = true
