@@ -444,6 +444,9 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return sess.NewTab()
 	case "tab.agent":
 		return sess.NewAgentTab(a.Agent)
+	case "tab.chat":
+		// A chat pane with an agent, over ACP (core.NewChatTab).
+		return sess.NewChatTab(a.Agent)
 	case "tab.close":
 		return sess.CloseTab(a.Tab)
 	case "workspace.new":
@@ -518,6 +521,14 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return sess.ChatSend(a.Pane, a.Text)
 	case "chat.stop":
 		return sess.ChatStop(a.Pane)
+	case "chat.answer":
+		// A chat pane's question answered with one of its options.
+		var c struct {
+			Question string `json:"question"`
+			Option   string `json:"option"`
+		}
+		_ = json.Unmarshal(raw, &c)
+		return sess.ChatAnswer(a.Pane, c.Question, c.Option)
 	case "pane.zoom":
 		return sess.ToggleZoom(a.Pane)
 	case "appearance":

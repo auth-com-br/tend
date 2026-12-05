@@ -279,6 +279,9 @@ type PaneBox struct {
 	// chat (only Claude Code's so far); Chat is it shown so (chat.go).
 	ChatAble bool `json:"chatAble,omitempty"`
 	Chat     bool `json:"chat,omitempty"`
+	// ACP is a chat pane (`tend acp`): its chat is its agent's own, and
+	// its terminal only the helper's log.
+	ACP bool `json:"acp,omitempty"`
 }
 
 var rowKinds = map[ui.SidebarKind]string{
@@ -473,7 +476,7 @@ func (s *Session) State() State {
 			Pane: r.Pane, X: r.X, Y: r.Y, Cols: r.Cols, Rows: r.Rows,
 			Title: title, Agent: p.Agent, State: sidebar.DisplayState(p),
 			Focused: r.Pane == s.focus, Side: sideOf[r.Pane],
-			ChatAble: p.Agent == "claude", Chat: s.chats[r.Pane] != nil,
+			ChatAble: p.Agent == "claude" || p.Chat, Chat: s.chats[r.Pane] != nil, ACP: p.Chat,
 		}
 		if cp := s.chats[r.Pane]; cp != nil && cp.raw != nil {
 			if st.Chats == nil {
