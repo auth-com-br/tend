@@ -197,6 +197,9 @@ type Session struct {
 	splits             map[uint64]Split
 	sideRects          []proto.PaneRect
 	sideCols, sideRows int
+	// chats are the panes shown as their agent's chat (chat.go), this
+	// window's choice.
+	chats map[uint64]*chatPane
 }
 
 // paneView is one pane the window shows: its terminal, kept at the size the
@@ -478,9 +481,15 @@ func (s *Session) refreshOnce() error {
 	}
 	s.mu.Lock()
 	reload := s.followSpaceLocked()
+	// A change of the agent's state is a turn begun or ended, which its
+	// output may not show: the chats look again.
+	chats := s.scheduleChatsLocked()
 	s.mu.Unlock()
 	if reload != "" {
 		go s.loadDock(reload)
+	}
+	for _, pane := range chats {
+		s.scheduleChat(pane)
 	}
 	s.syncGraphics()
 	s.stateChanged()
@@ -1074,6 +1083,9 @@ func (s *Session) PaneOutput(pane uint64, data []byte) {
 	}
 	s.mu.Unlock()
 	s.paneChanged(pane)
+	// An agent writes its conversation as it draws: its output is when a
+	// chat shown for it has something new to read (chat.go).
+	s.scheduleChat(pane)
 }
 
 // Event is part of client.Handler. Anything that changes what the session
