@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/auth-com-br/tend/internal/proto"
@@ -326,4 +327,20 @@ func clip(s string, n int) string {
 		n--
 	}
 	return s[:n] + "…"
+}
+
+// Said is the text of the answer being given this turn, its blocks a line
+// apart, without thinking or tools: what the pane's plain log prints when
+// the turn ends.
+func (c *Chat) Said() string {
+	if c.open == nil {
+		return ""
+	}
+	var parts []string
+	for _, b := range c.open.m.Blocks {
+		if b.Type == "text" && b.Text != "" {
+			parts = append(parts, b.Text)
+		}
+	}
+	return strings.Join(parts, "\n")
 }

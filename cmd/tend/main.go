@@ -220,6 +220,10 @@ func main() {
 		err = runGuard(args[1:])
 	case "whatsapp":
 		err = runWhatsApp(args[1:])
+	case "acp":
+		// A chat pane's program (acp.go), opened by tend-desktop; not in
+		// the usage, as nobody types it.
+		err = runACP(args[1:])
 	case "version":
 		fmt.Printf("tend %s\n", version)
 	case "-h", "--help", "help":
