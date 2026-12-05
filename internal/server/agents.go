@@ -13,6 +13,7 @@ import (
 	"github.com/auth-com-br/tend/internal/integration"
 	"github.com/auth-com-br/tend/internal/proto"
 	"github.com/auth-com-br/tend/internal/session"
+	"github.com/auth-com-br/tend/internal/transcript"
 )
 
 // AgentsCatalog is the agent CLIs tend knows of, as found on this machine,
@@ -207,6 +208,48 @@ func (s *Server) AgentHandoff(p proto.AgentHandoffParams) (proto.AgentHandoff, e
 	if h.Dir != "" {
 		out.Branch, out.Status = gitState(h.Dir)
 	}
+	return out, nil
+}
+
+// PaneTranscript reads the conversation a pane's agent is known to be in,
+// for the window's chat view. The file is read after the pane's lock is let
+// go: it is I/O, and can be megabytes.
+func (s *Server) PaneTranscript(p proto.PaneTranscriptParams) (proto.PaneTranscript, error) {
+	a, ok, err := s.AgentSession(session.PaneID(p.Pane))
+	if err != nil {
+		return proto.PaneTranscript{}, err
+	}
+	if !ok {
+		return proto.PaneTranscript{}, nil
+	}
+	out := proto.PaneTranscript{Agent: a.Agent}
+	if a.Agent != "claude" {
+		return out, nil
+	}
+	path := a.Session.Path
+	if path == "" {
+		c, err := s.claude()
+		if err != nil {
+			return out, nil
+		}
+		if path, err = c.Path(a.Session.ID); err != nil {
+			return out, nil
+		}
+	}
+	limit := p.Limit
+	if limit <= 0 {
+		limit = 150
+	}
+	limit = min(limit, 500)
+	page, err := transcript.Read(path, p.Cursor, limit, transcript.DecodeClaude)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return out, nil
+		}
+		return out, err
+	}
+	out.Available = true
+	out.Messages, out.Cursor, out.Reset, out.More = page.Messages, page.Cursor, page.Reset, page.More
 	return out, nil
 }
 

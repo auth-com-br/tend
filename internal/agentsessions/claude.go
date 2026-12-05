@@ -137,6 +137,23 @@ func (c *Claude) List() ([]Session, error) {
 }
 
 // Delete removes a conversation: its file and its subagents' folder. The
+// Path is the file of a conversation, found by its id in whichever
+// project's folder holds it: a hook names a conversation by id, and the
+// folder is the directory it was started in, which may since have moved.
+func (c *Claude) Path(id string) (string, error) {
+	if !idPattern.MatchString(id) {
+		return "", fmt.Errorf("%w: %q", ErrNoSuchSession, id)
+	}
+	files, err := filepath.Glob(filepath.Join(c.root, "*", id+".jsonl"))
+	if err != nil {
+		return "", err
+	}
+	if len(files) == 0 {
+		return "", fmt.Errorf("%w: %s", ErrNoSuchSession, id)
+	}
+	return files[0], nil
+}
+
 // folder of the project it was in is left, with Claude Code's memory in it.
 func (c *Claude) Delete(id string) error {
 	if !idPattern.MatchString(id) {

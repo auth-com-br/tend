@@ -201,6 +201,13 @@ func (c *Client) Call(method string, params, result any) error {
 	}
 }
 
+// PaneTranscript reads a pane's agent conversation as chat messages.
+func (c *Client) PaneTranscript(p proto.PaneTranscriptParams) (proto.PaneTranscript, error) {
+	var out proto.PaneTranscript
+	err := c.Call(proto.MethodPaneTranscript, p, &out)
+	return out, err
+}
+
 // SendInput sends keystrokes to a pane. It does not wait for an answer: input
 // is a stream, and a round trip per keystroke would be felt.
 func (c *Client) SendInput(pane uint64, data []byte) error {
