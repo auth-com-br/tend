@@ -512,6 +512,21 @@ shell's kill-to-end-of-line in every pane.
 
 - **Command palette** (Ctrl+Shift+P): every action and every space, tab and
   agent by name.
+- **Chat or terminal** (`internal/core/chat.go`, `ChatView.qml`): a pane
+  whose agent's conversation can be read (Claude Code's, so far) has a
+  Chat | Terminal switch in its corner. As chat, the conversation the agent
+  writes — read by the server, `pane.transcript`, through
+  `internal/transcript`, tail first and then what is appended — is drawn
+  over the pane: the user's words, answers in markdown, thinking and tool
+  calls as lines that open, an edit's hunks as a diff card, and a card with
+  "Open in terminal" while the agent waits for an answer. The box at the
+  bottom types into the pane (a paste, then Enter); Stop is Esc. The
+  terminal stays where the agent runs and stays subscribed under the chat;
+  its output is what makes the chat read again (every 300 ms at most).
+  Which panes are chat is this window's, never sent. The newest 150
+  messages are kept. Orca's native chat, phase 1: Codex and answering
+  permissions in the chat come next, ACP after
+  (`docs/superpowers/specs/2026-12-05-agent-chat-design.md`).
 - **Add a project** (`internal/core/addproject.go`): the "+" beside
   "Spaces" opens "add project": `open folder…` (typed or chosen), `clone
   from URL…` (`git clone` off the main thread, said in the status line) and
