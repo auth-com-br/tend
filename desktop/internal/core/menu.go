@@ -207,6 +207,9 @@ func (s *Session) runMenu(m ui.Menu, item ui.MenuItem) error {
 	if strings.HasPrefix(item.Action, "file-") {
 		return s.runFileMenu(item.Action)
 	}
+	if strings.HasPrefix(item.Action, "link-") {
+		return s.runLinkMenu(item.Action)
+	}
 	switch item.Action {
 	case ui.MenuGoTo:
 		return s.JumpToPane(m.Pane)

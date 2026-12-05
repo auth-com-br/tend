@@ -185,6 +185,11 @@ type Session struct {
 	// closes this one: both the program's to do.
 	OpenServerWindow func(Place) error
 	Quit             func()
+
+	// link is what the link menu open is about, and browserCmd the hook
+	// AttachBrowser was given, which opens a page in the window's browser.
+	link       linkTarget
+	browserCmd func(action, url string, on bool)
 }
 
 // paneView is one pane the window shows: its terminal, kept at the size the
@@ -198,6 +203,11 @@ type paneView struct {
 	scroll          *vt.Screen
 	offset, history int
 	sel             selection
+	// hover is the link underlined while ctrl is held over it, and
+	// linkPress a ctrl+press that opened a link's menu, whose drag and
+	// release are not the program's (links.go).
+	hover     *linkHover
+	linkPress bool
 }
 
 // Open connects to the named session, starting it with tendPath if it is not
@@ -675,6 +685,7 @@ func (s *Session) Frame(pane uint64, buf []Cell) (f Frame, ok bool) {
 		f.CursorVisible = false
 	}
 	highlight(&f, pv.sel)
+	underlineHover(&f, pv.hover)
 	return f, true
 }
 
@@ -1024,6 +1035,11 @@ func (s *Session) PaneOutput(pane uint64, data []byte) {
 		return
 	}
 	_, _ = pv.screen.Write(data)
+	if pv.scroll == nil {
+		// New output may have moved the text the underline was over: it
+		// comes back with the pointer's next move, if ctrl is still held.
+		pv.hover = nil
+	}
 	s.mu.Unlock()
 	s.paneChanged(pane)
 }
