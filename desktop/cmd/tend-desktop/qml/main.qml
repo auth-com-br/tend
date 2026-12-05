@@ -486,7 +486,7 @@ Window {
             return { pane: p.pane, cx: p.x, cy: p.y, cols: p.cols, rows: p.rows, side: p.side === true,
                           title: p.title || "", agent: p.agent || "", pstate: p.state || "", focused: p.focused === true,
                      scroll: p.scroll || 0, history: p.history || 0,
-                     chat: p.chat === true, chatAble: p.chatAble === true,
+                     chat: p.chat === true, chatAble: p.chatAble === true, acp: p.acp === true,
                      // A list in a ListModel's role becomes a model of its
                      // own; the images go as text, read by the delegate.
                      images: JSON.stringify(p.images || []) }
@@ -1162,6 +1162,9 @@ Window {
                 required property string images
                 required property bool chat
                 required property bool chatAble
+                // A chat pane (`tend acp`): its terminal is only the
+                // helper's log.
+                required property bool acp
                 required property string pstate
                 // The server's rectangles tile the area exactly; each pane
                 // keeps a pixel of it as its edge, which shows the focus.
@@ -1295,7 +1298,7 @@ Window {
                     anchors.rightMargin: 14
                     z: 5
                     Repeater {
-                        model: [{ label: "Chat", on: true }, { label: "Terminal", on: false }]
+                        model: [{ label: "Chat", on: true }, { label: box.acp ? "Log" : "Terminal", on: false }]
                         delegate: Rectangle {
                             required property var modelData
                             readonly property bool chosen: box.chat === modelData.on
@@ -1485,6 +1488,20 @@ Window {
                     agent: modelData.id
                     text: modelData.name
                     onActivated: { newMenu.open = false; Bridge.call("tab.agent", { agent: modelData.id }) }
+                }
+            }
+            // A chat with an agent, over ACP (`tend acp`): the agent's own
+            // chat, streamed, rather than its terminal read as one.
+            MenuSeparator {}
+            MenuLabel { text: "CHAT" }
+            Repeater {
+                model: [{ id: "claude", name: "Claude" }, { id: "codex", name: "Codex" }]
+                delegate: MenuItem {
+                    required property var modelData
+                    icon: "✦"
+                    agent: modelData.id
+                    text: modelData.name
+                    onActivated: { newMenu.open = false; Bridge.call("tab.chat", { agent: modelData.id }) }
                 }
             }
             MenuSeparator {}
