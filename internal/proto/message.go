@@ -1920,6 +1920,48 @@ type ChatBlock struct {
 	CallID  string     `json:"callId,omitempty"`
 	IsError bool       `json:"isError,omitempty"`
 	Patch   *ChatPatch `json:"patch,omitempty"`
+	// Status is a tool call's, as an ACP agent reports it live: pending,
+	// in_progress, completed or failed. A call read from a transcript has
+	// none: it is history.
+	Status string `json:"status,omitempty"`
+}
+
+// ChatPlanEntry is one step of the plan an ACP agent keeps while it works.
+type ChatPlanEntry struct {
+	Content  string `json:"content"`
+	Priority string `json:"priority,omitempty"` // high, medium, low
+	Status   string `json:"status,omitempty"`   // pending, in_progress, completed
+}
+
+// ChatQuestion is an ACP agent asking leave to run a tool, waiting for an
+// answer: one of Options.
+type ChatQuestion struct {
+	// ID names this question, so an answer to an older one is not taken
+	// for an answer to this.
+	ID      string       `json:"id"`
+	Title   string       `json:"title"`
+	Tool    string       `json:"tool,omitempty"`
+	CallID  string       `json:"callId,omitempty"`
+	Options []ChatOption `json:"options"`
+}
+
+// ChatOption is one answer the agent offers. Kind is allow_once,
+// allow_always, reject_once or reject_always.
+type ChatOption struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+}
+
+// ChatReport is what a chat pane's helper tells the server: the messages
+// changed since its last report (all of them, with Reset, after it
+// reconnects), and the plan, question and turn as they are now.
+type ChatReport struct {
+	Reset    bool            `json:"reset,omitempty"`
+	Messages []ChatMessage   `json:"messages,omitempty"`
+	Plan     []ChatPlanEntry `json:"plan,omitempty"`
+	Question *ChatQuestion   `json:"question,omitempty"`
+	Working  bool            `json:"working,omitempty"`
 }
 
 // ChatPatch is what an edit changed, as the hunks the agent resolved
