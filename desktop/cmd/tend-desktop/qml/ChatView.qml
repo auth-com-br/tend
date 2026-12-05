@@ -56,6 +56,37 @@ Rectangle {
             msgModel.append({ mid: msgs[j].id, m: JSON.stringify(msgs[j]) })
         // Kept to the core's newest 150: the oldest go from the top.
         while (msgModel.count > msgs.length) msgModel.remove(0)
+        // What the agent is in the middle of, as far as the conversation
+        // says: Claude writes each block as it is done, so a tool call last
+        // with no result after it is a tool running; anything else while it
+        // works is it thinking.
+        var last = msgs.length ? msgs[msgs.length - 1] : null
+        var b = last && last.blocks && last.blocks.length ? last.blocks[last.blocks.length - 1] : null
+        pendingCall = b && b.type === "tool-use" ? (b.callId || "") : ""
+        pendingTool = b && b.type === "tool-use" ? b.tool + (b.input ? " · " + b.input : "") : ""
+    }
+
+    // The tool call running now (its callId) and how to name it; empty when
+    // none. Shown only while the agent works.
+    property string pendingCall: ""
+    property string pendingTool: ""
+    readonly property bool working: pstate === "working"
+    // When this turn began, for the time shown beside what it is doing.
+    property double workingSince: 0
+    property int elapsed: 0
+    onWorkingChanged: {
+        workingSince = working ? Date.now() : 0
+        elapsed = 0
+        if (list.following) Qt.callLater(list.positionViewAtEnd)
+    }
+    Timer {
+        interval: 1000
+        repeat: true
+        running: chat.working && chat.visible
+        onTriggered: chat.elapsed = Math.round((Date.now() - chat.workingSince) / 1000)
+    }
+    function since(s) {
+        return s < 60 ? s + "s" : Math.floor(s / 60) + "m " + (s % 60) + "s"
     }
 
     ListView {
@@ -126,9 +157,61 @@ Rectangle {
                         : "Nothing said yet.") : ""
             }
         }
+        // A message arriving fades in rather than appearing at once.
+        add: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutQuad }
+        }
         footer: Item {
             width: list.width
-            height: waiting.visible ? waiting.height + 10 : 4
+            height: waiting.visible ? waiting.height + 10 : (busy.visible ? busy.height + 10 : 4)
+            // While the agent works: three dots in turn, what it is doing,
+            // and for how long.
+            Row {
+                id: busy
+                visible: chat.working
+                y: 10
+                height: 22
+                spacing: 8
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4
+                    Repeater {
+                        model: 3
+                        Rectangle {
+                            required property int index
+                            width: 6; height: 6; radius: 3
+                            color: theme.yellow
+                            opacity: 0.25
+                            SequentialAnimation on opacity {
+                                running: busy.visible
+                                loops: Animation.Infinite
+                                PauseAnimation { duration: index * 160 }
+                                NumberAnimation { to: 1; duration: 320; easing.type: Easing.InOutQuad }
+                                NumberAnimation { to: 0.25; duration: 320; easing.type: Easing.InOutQuad }
+                                PauseAnimation { duration: (2 - index) * 160 }
+                            }
+                        }
+                    }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, list.width - 120)
+                    text: chat.pendingTool !== "" ? "Running " + chat.pendingTool : "Thinking…"
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    color: theme.subtext
+                    font.family: chat.sans
+                    font.pixelSize: 12
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: chat.elapsed > 0
+                    text: chat.since(chat.elapsed)
+                    color: theme.overlay0
+                    font.family: chat.sans
+                    font.pixelSize: 12
+                }
+            }
             Rectangle {
                 id: waiting
                 visible: chat.pstate === "blocked"
@@ -247,6 +330,7 @@ Rectangle {
             title: block.tool + (block.input ? "  " + block.input : "")
             detail: block.input || ""
             mono: true
+            running: chat.working && block.callId !== "" && block.callId === chat.pendingCall
         }
     }
     Component {
@@ -336,6 +420,8 @@ Rectangle {
         property bool dim: false
         property bool error: false
         property bool open: false
+        // A tool call still running: a dot pulses before its name.
+        property bool running: false
         width: parent ? parent.width : 0
         height: head.height + (open ? det.height + 8 : 0) + 8
         radius: 6
@@ -343,8 +429,8 @@ Rectangle {
         border.color: error ? theme.red : theme.surface0
         Text {
             id: head
-            x: 10; y: 4
-            width: parent.width - 20
+            x: fold.running ? 24 : 10; y: 4
+            width: parent.width - x - 10
             text: (fold.open ? "▾ " : "▸ ") + fold.title
             elide: Text.ElideRight
             maximumLineCount: 1
@@ -352,6 +438,19 @@ Rectangle {
             color: fold.dim ? theme.overlay0 : (fold.error ? theme.red : theme.subtext)
             font.family: fold.mono ? "monospace" : chat.sans
             font.pixelSize: 12
+        }
+        Rectangle {
+            visible: fold.running
+            x: 10
+            y: 4 + (head.height - height) / 2
+            width: 7; height: 7; radius: 4
+            color: theme.yellow
+            SequentialAnimation on opacity {
+                running: fold.running
+                loops: Animation.Infinite
+                NumberAnimation { to: 0.3; duration: 600; easing.type: Easing.InOutQuad }
+                NumberAnimation { to: 1; duration: 600; easing.type: Easing.InOutQuad }
+            }
         }
         Text {
             id: det
