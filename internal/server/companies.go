@@ -78,9 +78,10 @@ func companiesSnapshotLocked(sess *session.Session) []proto.CompanyInfo {
 	return out
 }
 
-// Group answers the group methods. A group is made by putting a space in it
-// (workspace.group); these rename one and delete one, which are the only
-// ways it goes now that an empty group is kept.
+// Group answers the group methods: make one empty, for spaces to be put in
+// afterwards (a group is also made by putting a space in it,
+// workspace.group), rename one, and delete one, which is the only way it
+// goes now that an empty group is kept.
 func (s *Server) Group(method string, p proto.GroupParams) error {
 	if method == proto.MethodGroupSetDir && p.Dir != "" {
 		// Checked here, before the lock, because it is I/O, and here rather
@@ -94,6 +95,8 @@ func (s *Server) Group(method string, p proto.GroupParams) error {
 	}
 	return s.rearrange(func(sess *session.Session) error {
 		switch method {
+		case proto.MethodGroupNew:
+			return sess.NewGroup(p.Group, session.CompanyID(p.To))
 		case proto.MethodGroupSetDir:
 			return sess.SetGroupDir(p.Group, p.Dir)
 		case proto.MethodGroupRename:

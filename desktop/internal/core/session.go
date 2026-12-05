@@ -279,19 +279,11 @@ func OpenAt(place Place, tendPath string, cfg config.Config) (*Session, error) {
 	s.startOnboarding()
 	s.reopenDock()
 	s.mu.Lock()
-	empty := len(s.snap.Panes) == 0
 	s.mu.Unlock()
-	if empty {
-		// A session with no pane at all: open one, so the window has a
-		// terminal to show. Only then, as the TUI's ensureSession: a space
-		// shown with no tab in it is a real state, not a reason to make
-		// another space — the first version did, and a restored session
-		// opened with an extra empty space beside it.
-		if err := s.ensurePane(); err != nil {
-			_ = c.Close()
-			return nil, err
-		}
-	}
+	// A session with no pane at all is shown as it is: the window's welcome
+	// screen offers a project, a space or a tab. herdr's ensureSession, which
+	// the TUI keeps, opened a shell in a "main" space instead — a space the
+	// owner did not ask for, in whatever folder the server started in.
 	return s, nil
 }
 

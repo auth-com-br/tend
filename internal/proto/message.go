@@ -115,9 +115,11 @@ const (
 	MethodCompanyDelete   = "company.delete"
 	MethodCompanyAssign   = "company.assign"
 	MethodCompanyUnassign = "company.unassign"
-	// The group methods rename and delete a group of spaces. A group is
-	// made by putting a space in it (workspace.group) and lasts, empty or
-	// not, until group.delete; the groups travel in the snapshot.
+	// The group methods make, rename and delete a group of spaces. A group
+	// is made empty (group.new, in the company To when it is set) or by
+	// putting a space in it (workspace.group), and lasts, empty or not,
+	// until group.delete; the groups travel in the snapshot.
+	MethodGroupNew    = "group.new"
 	MethodGroupRename = "group.rename"
 	MethodGroupDelete = "group.delete"
 	// MethodGroupSetDir sets the folder a group's new spaces start in.
@@ -316,6 +318,7 @@ var KnownMethods = []string{
 	MethodCompanyDelete,
 	MethodCompanyAssign,
 	MethodCompanyUnassign,
+	MethodGroupNew,
 	MethodGroupRename,
 	MethodGroupDelete,
 	MethodGroupSetDir,

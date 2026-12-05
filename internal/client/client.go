@@ -349,6 +349,12 @@ func (c *Client) GroupWorkspace(ws uint64, group string) error {
 	return c.Call(proto.MethodWorkspaceGroup, proto.WorkspaceGroupParams{Workspace: ws, Group: group}, nil)
 }
 
+// NewGroup makes an empty group of spaces, in company when it is not zero:
+// the group first, its spaces put in it afterwards.
+func (c *Client) NewGroup(group string, company uint64) error {
+	return c.Call(proto.MethodGroupNew, proto.GroupParams{Group: group, To: company}, nil)
+}
+
 // RenameGroup names a group of spaces again, with every space in it.
 func (c *Client) RenameGroup(group, name string) error {
 	return c.Call(proto.MethodGroupRename, proto.GroupParams{Group: group, Name: name}, nil)

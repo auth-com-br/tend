@@ -638,6 +638,17 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return nil
 	case "split.area":
 		return sess.SetSideArea(a.Cols, a.Rows)
+	case "project":
+		// The welcome screen's buttons (core/addproject.go): "open",
+		// "clone" or "new", into a group or none.
+		var d struct {
+			Do    string `json:"do"`
+			Group string `json:"group"`
+		}
+		if err := json.Unmarshal(raw, &d); err != nil {
+			return fmt.Errorf("%s: %w", method, err)
+		}
+		return sess.StartProject(d.Do, d.Group)
 	case "spending":
 		sess.OpenSpending(a.Name)
 		return nil

@@ -283,3 +283,48 @@ func TestMovingAGroupToAnotherCompanyTakesItsSpaces(t *testing.T) {
 func equalIDs(a, b []CompanyID) bool {
 	return slices.Equal(a, b)
 }
+
+// TestAGroupIsMadeEmpty: a group can be made with no space in it, in the
+// company being looked at, and spaces are put in it afterwards; a name it
+// already has is the same group, a blank one is refused. If it regresses,
+// the window's "new group…" asks for a space first, which is not how the
+// owner works: the group comes first, then its spaces.
+func TestAGroupIsMadeEmpty(t *testing.T) {
+	s := New()
+	auth, _ := s.AddCompany("Auth")
+	if err := s.NewGroup("clients", auth.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.NewGroup("loose", 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := groupNames(s); !slices.Equal(got, []string{"clients", "loose"}) {
+		t.Fatalf("groups %v", got)
+	}
+	if g, _ := s.Group("clients"); !slices.Equal(g.Companies, []CompanyID{auth.ID}) {
+		t.Errorf("made in Auth, the group is in %v", g.Companies)
+	}
+	if g, _ := s.Group("loose"); len(g.Companies) != 0 {
+		t.Errorf("made in no company, the group is in %v", g.Companies)
+	}
+	if err := s.NewGroup("clients", 0); err != nil {
+		t.Errorf("a group made again: %v", err)
+	}
+	if len(s.Groups()) != 2 {
+		t.Errorf("a group made again is another: %v", groupNames(s))
+	}
+	if err := s.NewGroup("  ", 0); !errors.Is(err, ErrEmptyName) {
+		t.Errorf("a blank group: %v", err)
+	}
+	if err := s.NewGroup("x", CompanyID(99)); err == nil {
+		t.Error("a group made in a company that is not there")
+	}
+	a := s.AddWorkspace("a")
+	if err := s.GroupWorkspace(a.ID, "clients"); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Groups()) != 2 {
+		t.Errorf("a space put in the group made another: %v", groupNames(s))
+	}
+	check(t, s)
+}

@@ -53,6 +53,10 @@ func TestAGroupsFolderCanBeChosenRatherThanTyped(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer far.Close()
+	// A first space, which a window no longer makes on its own.
+	if err := far.ensurePane(); err != nil {
+		t.Fatal(err)
+	}
 	if err := far.client.GroupWorkspace(spaceOf(far), "work"); err != nil {
 		t.Fatal(err)
 	}
