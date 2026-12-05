@@ -75,6 +75,43 @@ Rectangle {
         property bool following: true
         onMovementEnded: following = atYEnd
         onCountChanged: if (following) Qt.callLater(positionViewAtEnd)
+
+        // A wheel's notch glides rather than jumps: Qt moves a list by the
+        // whole step at once, which on a mouse wheel reads as the view
+        // jerking a third of a screen at a time. Notches that come while it
+        // glides add to where it is going, not to where it is. A touchpad
+        // already sends pixels as the fingers move, and is followed as is.
+        function wheelBounds() {
+            var top = originY
+            return [top, Math.max(top, originY + contentHeight - height)]
+        }
+        NumberAnimation {
+            id: glide
+            target: list
+            property: "contentY"
+            duration: 220
+            easing.type: Easing.OutCubic
+            onFinished: list.following = list.atYEnd
+        }
+        WheelHandler {
+            target: null
+            onWheel: (e) => {
+                var b = list.wheelBounds()
+                if (e.pixelDelta.y !== 0) {
+                    glide.stop()
+                    list.contentY = Math.max(b[0], Math.min(b[1], list.contentY - e.pixelDelta.y))
+                    list.following = list.atYEnd
+                    return
+                }
+                var from = glide.running ? glide.to : list.contentY
+                var to = Math.max(b[0], Math.min(b[1], from - e.angleDelta.y / 120 * 120))
+                glide.stop()
+                glide.from = list.contentY
+                glide.to = to
+                list.following = false
+                glide.start()
+            }
+        }
         Component.onCompleted: positionViewAtEnd()
         header: Item {
             width: list.width
