@@ -155,7 +155,10 @@ func claudeBlocks(raw json.RawMessage) (out []proto.ChatBlock, thinking int) {
 				text = b.Text
 			}
 			if text != "" {
-				out = append(out, proto.ChatBlock{Type: "text", Text: text})
+				// Its own kind, unlike Orca's (which marks only a message that
+				// is all reasoning): the window folds it wherever it is, so the
+				// thinking before an answer does not read as the answer.
+				out = append(out, proto.ChatBlock{Type: "thinking", Text: text})
 				thinking++
 			}
 		case "tool_use":
