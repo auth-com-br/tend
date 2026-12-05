@@ -191,8 +191,12 @@ type Session struct {
 	link       linkTarget
 	browserCmd func(action, url string, on bool)
 
-	// splits is each space's tab docked beside its main area (split.go).
-	splits map[uint64]Split
+	// splits is each space's tab docked beside its main area (split.go);
+	// sideRects are a docked terminal tab's panes, laid out in the side's
+	// area of sideCols x sideRows cells.
+	splits             map[uint64]Split
+	sideRects          []proto.PaneRect
+	sideCols, sideRows int
 }
 
 // paneView is one pane the window shows: its terminal, kept at the size the
@@ -456,7 +460,16 @@ func (s *Session) refreshOnce() error {
 			s.tab, s.focus = 0, 0
 		} else {
 			s.tab = tab.ID
-			if !hasPane(tab, s.focus) {
+			// A docked terminal tab that is gone, or is now the one shown,
+			// is undocked (split.go).
+			side := s.sideTabLocked()
+			if side != 0 && (!hasTab(ws, side) || side == s.tab) {
+				delete(s.splits, s.workspace)
+				s.sideRects = nil
+				side = 0
+			}
+			sideTab, _ := tabIn(ws, side)
+			if !hasPane(tab, s.focus) && (side == 0 || !hasPane(sideTab, s.focus)) {
 				s.focus = activePane(tab)
 			}
 		}
@@ -487,7 +500,16 @@ func (s *Session) refreshOnce() error {
 func (s *Session) layout(tab uint64, cols, rows int) error {
 	s.mu.Lock()
 	c := s.client
+	side, sideCols, sideRows := s.sideTabLocked(), s.sideCols, s.sideRows
 	s.mu.Unlock()
+	// A terminal tab docked beside (split.go), laid out in the side's area.
+	// One closed meanwhile is undocked by the refresh that sees it gone.
+	var sideRects []proto.PaneRect
+	if side != 0 && side != tab && sideCols > 0 && sideRows > 0 {
+		if res, err := c.TabLayout(side, sideCols, sideRows); err == nil {
+			sideRects = res.Panes
+		}
+	}
 	var rects []proto.PaneRect
 	if tab != 0 && cols > 0 && rows > 0 {
 		res, err := c.TabLayout(tab, cols, rows)
@@ -522,9 +544,10 @@ func (s *Session) layout(tab uint64, cols, rows int) error {
 		}
 	}
 	s.rects = rects
-	shown := make(map[uint64]bool, len(rects))
-	ids := make([]uint64, 0, len(rects))
-	for _, r := range rects {
+	s.sideRects = sideRects
+	shown := make(map[uint64]bool, len(rects)+len(sideRects))
+	ids := make([]uint64, 0, len(rects)+len(sideRects))
+	for _, r := range s.shownRectsLocked() {
 		shown[r.Pane] = true
 		ids = append(ids, r.Pane)
 	}
@@ -604,8 +627,8 @@ func (s *Session) ResizePane(pane uint64, cols, rows int) error {
 func (s *Session) shownPanes() []uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	ids := make([]uint64, 0, len(s.rects))
-	for _, r := range s.rects {
+	ids := make([]uint64, 0, len(s.rects)+len(s.sideRects))
+	for _, r := range s.shownRectsLocked() {
 		ids = append(ids, r.Pane)
 	}
 	return ids
@@ -719,7 +742,14 @@ func (s *Session) ShowWorkspace(id uint64) error {
 
 // ShowTab shows a tab of the space shown.
 func (s *Session) ShowTab(id uint64) error {
-	return s.refreshWith(func() { s.tab, s.focus = id, 0 })
+	return s.refreshWith(func() {
+		// The docked tab, gone to, comes back to the main area.
+		if id == s.sideTabLocked() {
+			delete(s.splits, s.workspace)
+			s.sideRects = nil
+		}
+		s.tab, s.focus = id, 0
+	})
 }
 
 // JumpToPane shows the space and tab a pane is in, with the keyboard on it:
@@ -887,8 +917,15 @@ func (s *Session) AdjustSplit(pane uint64, side string, cells int) error {
 	}
 	s.mu.Lock()
 	c, cols, rows, tab := s.client, s.areaCols, s.areaRows, s.tab
+	// A pane of the docked tab moves within the side's area.
+	at, at2 := cols, rows
+	for _, r := range s.sideRects {
+		if r.Pane == pane {
+			at, at2 = s.sideCols, s.sideRows
+		}
+	}
 	s.mu.Unlock()
-	if err := c.AdjustSplit(pane, side, cells, cols, rows); err != nil {
+	if err := c.AdjustSplit(pane, side, cells, at, at2); err != nil {
 		return err
 	}
 	if err := s.layout(tab, cols, rows); err != nil {
@@ -1026,7 +1063,7 @@ func (s *Session) PaneOutput(pane uint64, data []byte) {
 		// Output for a pane whose item has not reported its size yet: the
 		// screen is made at the layout's size for it, which is the size the
 		// server's terminal has, so the screen subscribing sends lands right.
-		for _, r := range s.rects {
+		for _, r := range s.shownRectsLocked() {
 			if r.Pane == pane {
 				pv = &paneView{screen: vt.NewScreen(r.Cols, r.Rows, 0), cols: r.Cols, rows: r.Rows}
 				s.panes[pane] = pv

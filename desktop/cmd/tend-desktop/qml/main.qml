@@ -225,8 +225,12 @@ Window {
     readonly property bool splitAcross: !!split && (split.edge === "left" || split.edge === "right")
     readonly property int splitGap: 6
     readonly property real sideSpan: !split ? 0 : Math.round((splitAcross ? contentArea.width : contentArea.height) * splitRatio)
+    // Where a docked terminal tab's panes go, from paneArea's corner.
+    readonly property real sideOffX: sideBody.x + sideArea.x - paneArea.x
+    readonly property real sideOffY: sideBody.y + sideArea.y - paneArea.y
 
     function dockedBrowser() { return split && split.kind === "browser" ? split.id : 0 }
+    function dockedTab() { return split && split.kind === "tab" ? split.id : 0 }
     function dockedDoc() { return split && split.kind === "doc" ? split.id : 0 }
 
     // applySplit puts each browser page and editor where the split says.
@@ -252,12 +256,19 @@ Window {
         }
     }
     function focusSide() {
+        if (dockedTab() !== 0) {
+            for (var i = 0; i < paneModel.count; i++)
+                if (paneModel.get(i).side) { Bridge.call("focus", { pane: paneModel.get(i).pane }); return }
+            return
+        }
         var b = dockedBrowser()
         if (b !== 0 && browsers[b]) { browsers[b].forceActiveFocus(); return }
         var e = editorFor(dockedDoc())
         if (e) e.forceActiveFocus()
     }
     function sideTitle() {
+        for (var t = 0; dockedTab() !== 0 && t < tabModel.count; t++)
+            if (tabModel.get(t).tabId === dockedTab()) return tabModel.get(t).name
         var b = dockedBrowser()
         for (var i = 0; b !== 0 && i < browserModel.count; i++)
             if (browserModel.get(i).bid === b) return browserModel.get(i).title
@@ -296,6 +307,7 @@ Window {
         // Back onto the tab bar: the docked tab goes back to being a tab.
         var bar = src.mapToItem(tabBar, x, y)
         var docked = (t.kind === "browser" && t.id === dockedBrowser()) || (t.kind === "doc" && t.id === dockedDoc())
+            || (t.kind === "tab" && t.id === dockedTab())
         if (docked && bar.x >= 0 && bar.y >= 0 && bar.x <= tabBar.width && bar.y <= tabBar.height)
             Bridge.call("split.undock", {})
     }
@@ -471,7 +483,7 @@ Window {
             return { tabId: t.id, name: t.name || "", active: t.active === true, tstate: t.state || "", tagent: t.agent || "" }
         })
         syncModel(paneModel, s.panes || [], function (p) { return "p" + p.pane }, function (p) {
-            return { pane: p.pane, cx: p.x, cy: p.y, cols: p.cols, rows: p.rows,
+            return { pane: p.pane, cx: p.x, cy: p.y, cols: p.cols, rows: p.rows, side: p.side === true,
                           title: p.title || "", agent: p.agent || "", pstate: p.state || "", focused: p.focused === true,
                      scroll: p.scroll || 0, history: p.history || 0,
                      // A list in a ListModel's role becomes a model of its
@@ -569,7 +581,10 @@ Window {
                     height: 30
                     width: tabRow.width + 24
                     radius: 5
+                    readonly property bool docked: root.dockedTab() === tabId
                     color: active && root.activeBrowser === 0 && !st.doc ? theme.surface0 : (tabHover.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
+                    border.color: theme.accent
+                    border.width: docked ? 1 : 0
                     Row {
                         id: tabRow
                         anchors.centerIn: parent
@@ -634,15 +649,33 @@ Window {
                         hoverEnabled: true
                         // A tab dragged out of the window opens in a window
                         // of its own, as a browser's tab does.
+                        // Kept through the drag: the window-moving drag
+                        // handler behind the tab bar took it over, and the
+                        // whole window moved instead of the tab.
+                        preventStealing: true
+                        // Out of the window: a window of its own. Within it,
+                        // onto an edge of the content: docked there, beside
+                        // the tab shown (core/split.go).
                         property bool dragged: false
-                        onPressed: dragged = false
+                        property bool moved: false
+                        property point from
+                        onPressed: (mouse) => { dragged = false; moved = false; from = Qt.point(mouse.x, mouse.y) }
                         onPositionChanged: (mouse) => {
-                            if (!pressed) return
+                            if (!pressed || mouse.buttons !== Qt.LeftButton) return
                             var p = mapToItem(root.contentItem, mouse.x, mouse.y)
                             dragged = p.x < 0 || p.y < 0 || p.x > root.width || p.y > root.height
+                            if (!moved && !st.pinned && Math.abs(mouse.x - from.x) + Math.abs(mouse.y - from.y) > 8) {
+                                moved = true
+                                root.dragTab = { kind: "tab", id: tabEntry.tabId }
+                            }
+                            if (moved) root.tabDragMoved(tabHover, mouse.x, mouse.y)
                         }
-                        onReleased: {
-                            if (dragged && !st.pinned) Bridge.call("tab.window", { tab: tabEntry.tabId })
+                        onReleased: (mouse) => {
+                            if (dragged && !st.pinned) {
+                                root.dragTab = null
+                                root.dropEdge = ""
+                                Bridge.call("tab.window", { tab: tabEntry.tabId })
+                            } else if (moved) root.tabDragEnded(tabHover, mouse.x, mouse.y)
                             dragged = false
                         }
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
@@ -651,6 +684,8 @@ Window {
                                 var p = mapToItem(root.contentItem, mouse.x, mouse.y)
                                 Bridge.call("menu.open", { kind: "tab", tab: tabEntry.tabId, x: Math.round(p.x), y: Math.round(p.y) })
                             } else if (mouse.button === Qt.MiddleButton) Bridge.call("tab.close", { tab: tabEntry.tabId })
+                            else if (tabHover.moved) return
+                            else if (tabEntry.docked) root.focusSide()
                             else { root.showBrowser(0); Bridge.call("doc.show", { index: 0 }); Bridge.call("tab", { tab: tabEntry.tabId }) }
                         }
                     }
@@ -678,6 +713,10 @@ Window {
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                         // Dragged onto an edge of the content, the tab is
                         // docked there (core/split.go).
+                        // Kept through the drag: the window-moving drag
+                        // handler behind the tab bar took it over, and the
+                        // tab was never let go over the content.
+                        preventStealing: true
                         property point from
                         property bool dragged: false
                         onPressed: (mouse) => { from = Qt.point(mouse.x, mouse.y); dragged = false }
@@ -757,6 +796,10 @@ Window {
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                         // Dragged onto an edge of the content, the tab is
                         // docked there: the browser beside the terminals.
+                        // Kept through the drag: the window-moving drag
+                        // handler behind the tab bar took it over, and the
+                        // tab was never let go over the content.
+                        preventStealing: true
                         property point from
                         property bool dragged: false
                         onPressed: (mouse) => { from = Qt.point(mouse.x, mouse.y); dragged = false }
@@ -945,9 +988,11 @@ Window {
         anchors.margins: 4
     }
 
+    // Always shown: a docked terminal tab's panes are drawn from here too,
+    // in the side (root.sideOffX/Y), whatever the main area shows; the main
+    // area's own panes hide behind a browser tab.
     Item {
         id: paneArea
-        visible: root.activeBrowser === 0
         // The content less the side: the terminals are laid out in what is
         // left, as when the window is made smaller.
         anchors.fill: contentArea
@@ -971,7 +1016,7 @@ Window {
         }
 
         Text {
-            visible: paneModel.count === 0
+            visible: paneModel.count === 0 && root.activeBrowser === 0
             anchors.centerIn: parent
             text: "this space has no tabs — + opens one"
             color: theme.overlay0
@@ -982,6 +1027,7 @@ Window {
             delegate: Rectangle {
                 id: box
                 required property int pane
+                required property bool side
                 required property int cx
                 required property int cy
                 required property int cols
@@ -992,8 +1038,10 @@ Window {
                 required property string images
                 // The server's rectangles tile the area exactly; each pane
                 // keeps a pixel of it as its edge, which shows the focus.
-                x: box.cx * root.cw
-                y: box.cy * root.ch
+                // A docked tab's pane is laid out in the side's area.
+                x: (box.side ? root.sideOffX : 0) + box.cx * root.cw
+                y: (box.side ? root.sideOffY : 0) + box.cy * root.ch
+                visible: box.side || root.activeBrowser === 0
                 width: box.cols * root.cw
                 height: box.rows * root.ch
                 color: theme.base
@@ -1046,7 +1094,7 @@ Window {
                 // they move by whole cells through pane.adjust, as in the TUI.
                 // An outside border has nothing beyond it to take space from.
                 Divider {
-                    visible: box.cx + box.cols < st.areaCols
+                    visible: box.cx + box.cols < (box.side ? st.sideCols : st.areaCols)
                     side: "right"
                     pane: box.pane
                     anchors.right: parent.right
@@ -1056,7 +1104,7 @@ Window {
                     width: 8
                 }
                 Divider {
-                    visible: box.cy + box.rows < st.areaRows
+                    visible: box.cy + box.rows < (box.side ? st.sideRows : st.areaRows)
                     side: "down"
                     pane: box.pane
                     anchors.bottom: parent.bottom
@@ -1503,7 +1551,8 @@ Window {
     Rectangle {
         id: sideArea
         visible: !!root.split
-        color: theme.base
+        // A terminal tab's panes are drawn from paneArea, under this.
+        color: root.dockedTab() !== 0 ? "transparent" : theme.base
         x: contentArea.x + (root.split && root.split.edge === "right" ? contentArea.width - root.sideSpan : 0)
         y: contentArea.y + (root.split && root.split.edge === "bottom" ? contentArea.height - root.sideSpan : 0)
         width: root.splitAcross ? root.sideSpan : contentArea.width
@@ -1549,6 +1598,23 @@ Window {
             anchors.top: sideHeader.bottom
             anchors.bottom: parent.bottom
             clip: true
+            // The side's area in cells, which a docked terminal tab is laid
+            // out in, as paneArea's is for the tab shown.
+            function reportArea() { if (root.dockedTab() !== 0) sideAreaTimer.restart() }
+            onWidthChanged: reportArea()
+            onHeightChanged: reportArea()
+            Connections {
+                target: root
+                function onSplitChanged() { sideBody.reportArea() }
+            }
+            Timer {
+                id: sideAreaTimer
+                interval: 30
+                onTriggered: Bridge.call("split.area", {
+                    cols: Math.max(1, Math.floor(sideBody.width / root.cw)),
+                    rows: Math.max(1, Math.floor(sideBody.height / root.ch))
+                })
+            }
             Loader {
                 anchors.fill: parent
                 active: !!st.sideDoc && !st.sideDoc.editable

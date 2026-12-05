@@ -636,6 +636,8 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 	case "split.undock":
 		sess.Undock()
 		return nil
+	case "split.area":
+		return sess.SetSideArea(a.Cols, a.Rows)
 	case "spending":
 		sess.OpenSpending(a.Name)
 		return nil

@@ -58,6 +58,10 @@ type State struct {
 	Focus            uint64    `json:"focus"`
 	AreaCols         int       `json:"areaCols"`
 	AreaRows         int       `json:"areaRows"`
+	// SideCols and SideRows are the side's area a docked terminal tab is
+	// laid out in.
+	SideCols int `json:"sideCols,omitempty"`
+	SideRows int `json:"sideRows,omitempty"`
 	// NewAgents are the agents installed on the server's machine, which
 	// the new-tab menu offers.
 	NewAgents []NewAgent `json:"newAgents"`
@@ -260,6 +264,9 @@ type PaneBox struct {
 	Agent   string `json:"agent,omitempty"`
 	State   string `json:"state,omitempty"`
 	Focused bool   `json:"focused"`
+	// Side is a pane of the terminal tab docked beside (split.go): its X
+	// and Y are in the side's area.
+	Side bool `json:"side,omitempty"`
 	// Scroll is how far back the pane is shown, 0 live, of History lines.
 	Scroll  int `json:"scroll,omitempty"`
 	History int `json:"history,omitempty"`
@@ -445,13 +452,20 @@ func (s *Session) State() State {
 			st.Tabs = append(st.Tabs, row)
 		}
 	}
-	for _, r := range s.rects {
+	sideOf := make(map[uint64]bool, len(s.sideRects))
+	for _, r := range s.sideRects {
+		sideOf[r.Pane] = true
+	}
+	if len(s.sideRects) > 0 {
+		st.SideCols, st.SideRows = s.sideCols, s.sideRows
+	}
+	for _, r := range s.shownRectsLocked() {
 		p := info[r.Pane]
 		title := sidebar.StrippedTerminalTitle(names.Pane(p))
 		box := PaneBox{
 			Pane: r.Pane, X: r.X, Y: r.Y, Cols: r.Cols, Rows: r.Rows,
 			Title: title, Agent: p.Agent, State: sidebar.DisplayState(p),
-			Focused: r.Pane == s.focus,
+			Focused: r.Pane == s.focus, Side: sideOf[r.Pane],
 		}
 		if pv := s.panes[r.Pane]; pv != nil && pv.scroll != nil {
 			box.Scroll, box.History = pv.offset, pv.history
