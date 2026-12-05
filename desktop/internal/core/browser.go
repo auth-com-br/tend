@@ -33,6 +33,9 @@ const browserName = "tend-desktop"
 // open, attaching again when the connection ends (a server handed over, a
 // restart). command is called with each command, off the main thread.
 func (s *Session) AttachBrowser(command func(action, url string, on bool)) {
+	s.mu.Lock()
+	s.browserCmd = command
+	s.mu.Unlock()
 	go func() {
 		for {
 			// An error is not said: a server older than the browser

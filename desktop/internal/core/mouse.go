@@ -37,6 +37,9 @@ func (s *Session) Mouse(pane uint64, ev ui.MouseEvent) error {
 	if c == nil || pv == nil {
 		return nil
 	}
+	if s.linkMouse(pane, ev) {
+		return nil
+	}
 
 	if info.Mouse && !scrolled && !ev.Mods.Has(ui.ModAlt) {
 		// Only what it subscribed to: a program that asked for clicks
@@ -176,6 +179,7 @@ func (s *Session) ScrollBy(pane uint64, lines int) error {
 	if pv := s.panes[pane]; pv != nil {
 		pv.scroll, pv.offset, pv.history = screen, view.Offset, view.History
 		pv.sel = selection{}
+		pv.hover = nil // over the text that was there, not this
 	}
 	s.mu.Unlock()
 	s.paneChanged(pane)
@@ -190,6 +194,7 @@ func (s *Session) leaveScroll(pane uint64) {
 	was := pv != nil && pv.scroll != nil
 	if pv != nil {
 		pv.scroll, pv.offset = nil, 0
+		pv.hover = nil
 		if was {
 			pv.sel = selection{}
 		}
