@@ -24,10 +24,10 @@ func TestClaudeLinesBecomeChatMessages(t *testing.T) {
 			&proto.ChatMessage{ID: "u1", Role: "user", Time: 1796464800000, Blocks: []proto.ChatBlock{{Type: "text", Text: "fix the bug"}}}},
 		{"assistant thinking, text and a tool", `{"type":"assistant","uuid":"a1","message":{"role":"assistant","content":[{"type":"thinking","thinking":"hmm"},{"type":"text","text":"Looking."},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}}]}}`,
 			&proto.ChatMessage{ID: "a1", Role: "assistant", Blocks: []proto.ChatBlock{
-				{Type: "text", Text: "hmm"}, {Type: "text", Text: "Looking."},
+				{Type: "thinking", Text: "hmm"}, {Type: "text", Text: "Looking."},
 				{Type: "tool-use", Tool: "Bash", CallID: "t1", Input: `{"command":"ls"}`}}}},
 		{"only thinking", `{"type":"assistant","uuid":"a2","message":{"content":[{"type":"thinking","thinking":"pondering"}]}}`,
-			&proto.ChatMessage{ID: "a2", Role: "reasoning", Blocks: []proto.ChatBlock{{Type: "text", Text: "pondering"}}}},
+			&proto.ChatMessage{ID: "a2", Role: "reasoning", Blocks: []proto.ChatBlock{{Type: "thinking", Text: "pondering"}}}},
 		{"a tool's result", `{"type":"user","uuid":"r1","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[{"type":"text","text":"a"},{"type":"text","text":"b"}],"is_error":true}]}}`,
 			&proto.ChatMessage{ID: "r1", Role: "tool", Blocks: []proto.ChatBlock{{Type: "tool-result", CallID: "t1", Text: "a\nb", IsError: true}}}},
 		{"an edit's hunks", `{"type":"user","uuid":"r2","toolUseResult":{"filePath":"/p/a.go","structuredPatch":[{"oldStart":3,"oldLines":1,"newStart":3,"newLines":1,"lines":["-x","+y"]}]},"message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":"ok"}]}}`,

@@ -1910,7 +1910,7 @@ type ChatMessage struct {
 // ChatBlock is one part of a message: text, a tool called, or what a tool
 // answered.
 type ChatBlock struct {
-	Type string `json:"type"` // text, tool-use, tool-result
+	Type string `json:"type"` // text, thinking, tool-use, tool-result
 	Text string `json:"text,omitempty"`
 	// Tool and Input are a call's tool and its input, as compact JSON cut
 	// to a summary.

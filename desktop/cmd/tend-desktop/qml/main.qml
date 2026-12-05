@@ -486,6 +486,7 @@ Window {
             return { pane: p.pane, cx: p.x, cy: p.y, cols: p.cols, rows: p.rows, side: p.side === true,
                           title: p.title || "", agent: p.agent || "", pstate: p.state || "", focused: p.focused === true,
                      scroll: p.scroll || 0, history: p.history || 0,
+                     chat: p.chat === true, chatAble: p.chatAble === true,
                      // A list in a ListModel's role becomes a model of its
                      // own; the images go as text, read by the delegate.
                      images: JSON.stringify(p.images || []) }
@@ -1159,6 +1160,9 @@ Window {
                 required property int scroll
                 required property int history
                 required property string images
+                required property bool chat
+                required property bool chatAble
+                required property string pstate
                 // The server's rectangles tile the area exactly; each pane
                 // keeps a pixel of it as its edge, which shows the focus.
                 // A docked tab's pane is laid out in the side's area.
@@ -1264,6 +1268,60 @@ Window {
                         border.color: theme.accent
                         border.width: 2
                         radius: 3
+                    }
+                }
+                // The pane as its agent's chat (ChatView.qml, core/chat.go),
+                // over its terminal, which stays where the agent runs.
+                ChatView {
+                    id: chatView
+                    anchors.fill: term
+                    visible: box.chat
+                    pane: box.pane
+                    pstate: box.pstate
+                    conv: st.chats ? st.chats[String(box.pane)] || null : null
+                    onShowTerminal: {
+                        Bridge.call("chat.toggle", { pane: box.pane, on: false })
+                        Bridge.call("focus", { pane: box.pane })
+                    }
+                    onVisibleChanged: if (visible) focusInput()
+                }
+                // Chat or terminal, for a pane whose agent's conversation
+                // can be read.
+                Row {
+                    visible: box.chatAble || box.chat
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.topMargin: 6
+                    anchors.rightMargin: 14
+                    z: 5
+                    Repeater {
+                        model: [{ label: "Chat", on: true }, { label: "Terminal", on: false }]
+                        delegate: Rectangle {
+                            required property var modelData
+                            readonly property bool chosen: box.chat === modelData.on
+                            width: segLabel.implicitWidth + 16
+                            height: 20
+                            radius: 4
+                            color: chosen ? theme.surface1 : (segMouse.containsMouse ? theme.surface0 : theme.mantle)
+                            border.color: theme.surface1
+                            Text {
+                                id: segLabel
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                color: chosen ? theme.text : theme.subtext
+                                font.pixelSize: 11
+                            }
+                            MouseArea {
+                                id: segMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    Bridge.call("chat.toggle", { pane: box.pane, on: modelData.on })
+                                    if (!modelData.on) Bridge.call("focus", { pane: box.pane })
+                                }
+                            }
+                        }
                     }
                 }
                 // Looking back through the history: how far, of how much. Typing
