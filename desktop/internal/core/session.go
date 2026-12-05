@@ -190,6 +190,9 @@ type Session struct {
 	// AttachBrowser was given, which opens a page in the window's browser.
 	link       linkTarget
 	browserCmd func(action, url string, on bool)
+
+	// splits is each space's tab docked beside its main area (split.go).
+	splits map[uint64]Split
 }
 
 // paneView is one pane the window shows: its terminal, kept at the size the

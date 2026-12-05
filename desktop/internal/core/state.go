@@ -121,6 +121,10 @@ type State struct {
 	// view, whole; nil while the terminals are.
 	Docs []DocTab `json:"docs,omitempty"`
 	Doc  *Doc     `json:"doc,omitempty"`
+	// Split is the tab docked beside the main area in the space shown, and
+	// SideDoc the document docked there, in full (split.go).
+	Split   *Split `json:"split,omitempty"`
+	SideDoc *Doc   `json:"sideDoc,omitempty"`
 	// Editors are the file editors open in every space (editor.go).
 	Editors []EditorTab `json:"editors,omitempty"`
 }
@@ -369,6 +373,20 @@ func (s *Session) State() State {
 			if d.ID == s.docs.active {
 				doc := d
 				st.Doc = &doc
+			}
+		}
+	}
+	if sp, ok := s.splits[s.workspace]; ok {
+		st.Split = &sp
+		if sp.Kind == "doc" {
+			for _, d := range s.docs.list {
+				if d.ID == sp.ID {
+					doc := d
+					st.SideDoc = &doc
+				}
+			}
+			if st.Doc != nil && st.Doc.ID == sp.ID {
+				st.Doc = nil // drawn on the side, not twice
 			}
 		}
 	}

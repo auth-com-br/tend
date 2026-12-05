@@ -685,6 +685,7 @@ func (s *Session) CloseDoc(id int) {
 	if s.docs.active == id {
 		s.docs.active = 0
 	}
+	s.undockDocLocked(id)
 	s.mu.Unlock()
 	s.stateChanged()
 }
