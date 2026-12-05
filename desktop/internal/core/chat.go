@@ -28,10 +28,17 @@ const (
 type chatPane struct {
 	messages []proto.ChatMessage
 	cursor   int64
-	more     bool
+	// source is the file the cursor is into (pane.transcript's Source).
+	source string
+	more   bool
 	// raw is the chat as the window is given it, made once per read rather
 	// than on every state the window is sent.
 	raw json.RawMessage
+	// rev moves each time the messages change, and only then: the window
+	// is sent its whole state again on every change of anything, and the
+	// view adds to its list only when this moved, so its scroll and the
+	// lines opened in it last.
+	rev int
 	// timer is a look already due; fetching a read under way, and again
 	// output that came during it.
 	timer    *time.Timer
@@ -141,10 +148,10 @@ func (s *Session) fetchChat(pane uint64) error {
 		return nil
 	}
 	cp.fetching = true
-	cursor, c := cp.cursor, s.client
+	cursor, source, c := cp.cursor, cp.source, s.client
 	s.mu.Unlock()
 
-	res, err := c.PaneTranscript(proto.PaneTranscriptParams{Pane: pane, Cursor: cursor, Limit: chatKeep})
+	res, err := c.PaneTranscript(proto.PaneTranscriptParams{Pane: pane, Cursor: cursor, Source: source, Limit: chatKeep})
 
 	s.mu.Lock()
 	if s.chats[pane] != cp {
@@ -167,14 +174,16 @@ func (s *Session) fetchChat(pane uint64) error {
 			cp.messages = append([]proto.ChatMessage(nil), cp.messages[n-chatKeep:]...)
 			cp.more = true
 		}
-		cp.cursor = res.Cursor
+		cp.cursor, cp.source = res.Cursor, res.Source
 	}
 	if changed || cp.raw == nil {
+		cp.rev++
 		cp.raw, _ = json.Marshal(struct {
+			Rev       int                 `json:"rev"`
 			Messages  []proto.ChatMessage `json:"messages"`
 			More      bool                `json:"more"`
 			Available bool                `json:"available"`
-		}{cp.messages, cp.more, err == nil && res.Available})
+		}{cp.rev, cp.messages, cp.more, err == nil && res.Available})
 	}
 	s.mu.Unlock()
 	if changed {

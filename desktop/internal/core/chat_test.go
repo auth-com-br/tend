@@ -158,3 +158,41 @@ func TestChatSendTypesIntoThePane(t *testing.T) {
 	}
 	waitFor(t, "the command to run", func() bool { return strings.Contains(screenText(s, pane), "chat-42") })
 }
+
+// TestAChatsRevisionMovesOnlyWhenItChanges: the chat the window is given
+// carries a revision that moves when a read brings something and stays when
+// it brings nothing, which is what lets the view keep its scroll and its
+// open lines across every other state the window is sent. If it regresses,
+// the chat jumps to the top and closes what was opened on every refresh.
+func TestAChatsRevisionMovesOnlyWhenItChanges(t *testing.T) {
+	s, pane, path := claudePane(t, 2)
+	if err := s.SetChat(pane, true); err != nil {
+		t.Fatal(err)
+	}
+	rev := func() int {
+		var c struct {
+			Rev int `json:"rev"`
+		}
+		_ = json.Unmarshal(s.State().Chats[fmt.Sprint(pane)], &c)
+		return c.Rev
+	}
+	first := rev()
+	if first == 0 {
+		t.Fatal("no revision")
+	}
+	if err := s.fetchChat(pane); err != nil {
+		t.Fatal(err)
+	}
+	if rev() != first {
+		t.Errorf("a read with nothing new moved the revision %d → %d", first, rev())
+	}
+	f, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	_, _ = f.WriteString(chatLine(2))
+	_ = f.Close()
+	if err := s.fetchChat(pane); err != nil {
+		t.Fatal(err)
+	}
+	if rev() <= first {
+		t.Errorf("a new message left the revision at %d", rev())
+	}
+}

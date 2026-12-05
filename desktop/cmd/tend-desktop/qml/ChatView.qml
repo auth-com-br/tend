@@ -27,6 +27,37 @@ Rectangle {
 
     readonly property var messages: conv && conv.messages ? conv.messages : []
 
+    // The list's own model, added to rather than replaced. The window is sent
+    // its whole state on every change of anything, so conv is a new object
+    // each time; a new array as the model would rebuild the list, put it back
+    // at the top and close every line opened in it. The core's revision
+    // (core/chat.go) says when the messages changed; then the new ones are
+    // appended, or, when the conversation is not the one shown (a reset), the
+    // list is built again.
+    property int shownRev: -1
+    ListModel { id: msgModel }
+    onConvChanged: syncMessages()
+    function syncMessages() {
+        if (!conv) { msgModel.clear(); shownRev = -1; return }
+        if (conv.rev === shownRev) return
+        shownRev = conv.rev
+        // conv itself, not messages: in onConvChanged the bindings on conv
+        // have not been evaluated again yet, and messages is still the last
+        // state's — every change then showed the one before it.
+        var msgs = conv.messages || []
+        var from = -1
+        if (msgModel.count > 0) {
+            var last = msgModel.get(msgModel.count - 1).mid
+            for (var i = msgs.length - 1; i >= 0; i--)
+                if (msgs[i].id === last) { from = i; break }
+        }
+        if (from < 0) msgModel.clear()
+        for (var j = from + 1; j < msgs.length; j++)
+            msgModel.append({ mid: msgs[j].id, m: JSON.stringify(msgs[j]) })
+        // Kept to the core's newest 150: the oldest go from the top.
+        while (msgModel.count > msgs.length) msgModel.remove(0)
+    }
+
     ListView {
         id: list
         anchors.left: parent.left
@@ -38,7 +69,7 @@ Rectangle {
         anchors.topMargin: 32
         clip: true
         spacing: 10
-        model: chat.messages
+        model: msgModel
         // Follows the conversation while it is read at its end; scrolled up,
         // it stays where it was.
         property bool following: true
@@ -90,7 +121,8 @@ Rectangle {
         }
         delegate: Item {
             id: msg
-            required property var modelData
+            required property string m
+            readonly property var modelData: JSON.parse(m)
             readonly property string role: modelData.role
             width: list.width
             height: body.height

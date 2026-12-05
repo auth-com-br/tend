@@ -63,3 +63,45 @@ func TestAPanesConversationIsReadAsChat(t *testing.T) {
 		t.Error("a pane that is not there was read")
 	}
 }
+
+// TestAnotherConversationIsReadFromItsStart: a cursor belongs to the file
+// it was read from; when the pane's agent moves to another conversation
+// (/resume, claude -r) whose file is longer than the old cursor, the new
+// one is read from its tail as a reset, not from the old offset. If it
+// regresses, the chat splices the two conversations together and stays
+// wrong until it is switched off and on.
+func TestAnotherConversationIsReadFromItsStart(t *testing.T) {
+	s := persistentServer(t, "")
+	ws, _ := s.NewWorkspaceIn("w", t.TempDir())
+	_, pane, err := s.NewTab(ws, "t", PaneSpec{Command: []string{"/bin/sh"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	line := func(id string) string {
+		return `{"type":"user","uuid":"` + id + `","message":{"content":"` + id + `"}}` + "\n"
+	}
+	a, b := filepath.Join(dir, "a.jsonl"), filepath.Join(dir, "b.jsonl")
+	_ = os.WriteFile(a, []byte(line("a1")), 0o600)
+	var long string
+	for _, id := range []string{"b1", "b2", "b3", "b4", "b5", "b6"} {
+		long += line(id)
+	}
+	_ = os.WriteFile(b, []byte(long), 0o600)
+	remember := func(path string) {
+		if err := s.RememberAgentSession(pane, agent.PersistedSession{Source: "test", Agent: "claude",
+			Session: agent.SessionRef{ID: "11111111-2222-3333-4444-555555555555", Path: path}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remember(a)
+	first, err := s.PaneTranscript(proto.PaneTranscriptParams{Pane: uint64(pane)})
+	if err != nil || first.Source == "" {
+		t.Fatalf("first read: %+v, %v", first, err)
+	}
+	remember(b)
+	next, err := s.PaneTranscript(proto.PaneTranscriptParams{Pane: uint64(pane), Cursor: first.Cursor, Source: first.Source})
+	if err != nil || !next.Reset || len(next.Messages) != 6 || next.Messages[0].ID != "b1" || next.Source == first.Source {
+		t.Fatalf("after moving to another conversation: %+v, %v", next, err)
+	}
+}
