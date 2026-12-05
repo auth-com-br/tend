@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/auth-com-br/tend/internal/proto"
@@ -55,6 +56,7 @@ type chatPane struct {
 	plan     []proto.ChatPlanEntry
 	question *proto.ChatQuestion
 	working  bool
+	ended    bool
 }
 
 // mergeChat adds what a read brought to the chat: a message already shown
@@ -74,6 +76,18 @@ func mergeChat(have, news []proto.ChatMessage) []proto.ChatMessage {
 		have = append(have, m)
 	}
 	return have
+}
+
+// errChatReconnecting is input for a chat pane the snapshot does not call
+// one: its helper has not yet told a new server its chat.
+var errChatReconnecting = errors.New("the chat is reconnecting to its agent; try again in a moment")
+
+// chatPaneUnsureLocked is a pane once seen as a chat pane that the
+// snapshot does not now call one. It is never written to as a terminal:
+// under the helper there may be a shell, which would run the chat's text
+// as a command. Called with s.mu held.
+func (s *Session) chatPaneUnsureLocked(pane uint64) bool {
+	return s.chatSeen[pane] && !s.isACPLocked(pane)
 }
 
 // isACP is a pane shown as a chat pane's chat. Called with s.mu held.
@@ -115,8 +129,11 @@ func (s *Session) SetChat(pane uint64, on bool) error {
 // In a chat pane, it is a prompt to the pane's agent, through the server.
 func (s *Session) ChatSend(pane uint64, text string) error {
 	s.mu.Lock()
-	acp, c := s.isACPLocked(pane), s.client
+	acp, unsure, c := s.isACPLocked(pane), s.chatPaneUnsureLocked(pane), s.client
 	s.mu.Unlock()
+	if unsure {
+		return errChatReconnecting
+	}
 	if acp {
 		return c.PaneChatSend(proto.PaneChatSendParams{Pane: pane, Text: text})
 	}
@@ -130,8 +147,11 @@ func (s *Session) ChatSend(pane uint64, text string) error {
 // a chat pane, a cancel sent to its agent.
 func (s *Session) ChatStop(pane uint64) error {
 	s.mu.Lock()
-	acp, c := s.isACPLocked(pane), s.client
+	acp, unsure, c := s.isACPLocked(pane), s.chatPaneUnsureLocked(pane), s.client
 	s.mu.Unlock()
+	if unsure {
+		return errChatReconnecting
+	}
 	if acp {
 		return c.PaneChatSend(proto.PaneChatSendParams{Pane: pane, Cancel: true})
 	}
@@ -251,10 +271,10 @@ func (s *Session) fetchChat(pane uint64) error {
 		}
 		// The plan, question and turn are as the server has them now; a
 		// change of only these is a change too (a question answered).
-		if acp != cp.acp || res.Working != cp.working || !sameQuestion(res.Question, cp.question) || !samePlan(res.Plan, cp.plan) {
+		if acp != cp.acp || res.Working != cp.working || res.Ended != cp.ended || !sameQuestion(res.Question, cp.question) || !samePlan(res.Plan, cp.plan) {
 			changed = true
 		}
-		cp.acp, cp.plan, cp.question, cp.working = acp, res.Plan, res.Question, res.Working
+		cp.acp, cp.plan, cp.question, cp.working, cp.ended = acp, res.Plan, res.Question, res.Working, res.Ended
 		if n := len(cp.messages); n > chatKeep {
 			cp.messages = append([]proto.ChatMessage(nil), cp.messages[n-chatKeep:]...)
 			cp.more = true
@@ -272,7 +292,8 @@ func (s *Session) fetchChat(pane uint64) error {
 			Plan      []proto.ChatPlanEntry `json:"plan,omitempty"`
 			Question  *proto.ChatQuestion   `json:"question,omitempty"`
 			Working   bool                  `json:"working,omitempty"`
-		}{cp.rev, cp.messages, cp.more, err == nil && res.Available, cp.acp, cp.plan, cp.question, cp.working})
+			Ended     bool                  `json:"ended,omitempty"`
+		}{cp.rev, cp.messages, cp.more, err == nil && res.Available, cp.acp, cp.plan, cp.question, cp.working, cp.ended})
 	}
 	s.mu.Unlock()
 	if changed {

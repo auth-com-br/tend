@@ -43,6 +43,12 @@ type acpHelper struct {
 	pane   string
 	out    io.Writer
 
+	// flushMu makes reports one at a time, each sent before the next is
+	// made: two on their own connections could reach the server in either
+	// order, and an older one applied last — "working", after the agent
+	// exited — would stay.
+	flushMu sync.Mutex
+
 	mu      sync.Mutex
 	chat    *acp.Chat
 	answers map[string]func(string)
@@ -74,6 +80,9 @@ func runACP(args []string) error {
 	dir, _ := os.Getwd()
 	h.log("tend acp: %s in %s", h.name, dir)
 
+	// The pane is a chat pane from now, not once the agent has started,
+	// which may take seconds: what windows say meanwhile waits for it.
+	h.flush()
 	argv, err := acp.Resolve(h.name)
 	if err == nil {
 		var stderr tailBuffer
@@ -88,6 +97,7 @@ func runACP(args []string) error {
 	}
 	h.mu.Lock()
 	h.chat.System("The agent did not start: " + err.Error())
+	h.chat.End()
 	h.mu.Unlock()
 	h.log("%v", err)
 	h.flush()
@@ -109,6 +119,7 @@ func (h *acpHelper) run(stderr *tailBuffer) error {
 	h.chat.Answered()
 	h.chat.SetWorking(false)
 	h.chat.System("The agent exited.")
+	h.chat.End()
 	h.mu.Unlock()
 	h.flush()
 	if s := stderr.String(); s != "" {
@@ -214,9 +225,13 @@ func (h *acpHelper) follow() {
 		r := bufio.NewReader(conn)
 		if _, err := conn.Write(append(req, '\n')); err == nil {
 			if _, err = r.ReadString('\n'); err == nil {
+				// Under flushMu: a whole report still on its way to the old
+				// server must not, when it returns, mark this one told.
+				h.flushMu.Lock()
 				h.mu.Lock()
 				h.reset, h.state = true, ""
 				h.mu.Unlock()
+				h.flushMu.Unlock()
 				// Told first, then asked: the server learns this is a chat
 				// pane from the report, and a window's input sent before
 				// it would have been refused.
@@ -272,6 +287,8 @@ func (h *acpHelper) flush() {
 	if h.socket == "" || h.pane == "" {
 		return
 	}
+	h.flushMu.Lock()
+	defer h.flushMu.Unlock()
 	h.mu.Lock()
 	all := h.reset
 	r, changed := h.chat.Report(all)

@@ -37,6 +37,7 @@ type Chat struct {
 	plan     []proto.ChatPlanEntry
 	question *proto.ChatQuestion
 	working  bool
+	ended    bool
 	// changed is the plan, question or turn having changed since the last
 	// report; a message's own dirty says the same of it.
 	changed bool
@@ -97,6 +98,13 @@ func (c *Chat) Ask(q proto.ChatQuestion) { c.question, c.changed = &q, true }
 func (c *Chat) Answered() {
 	if c.question != nil {
 		c.question, c.changed = nil, true
+	}
+}
+
+// End is the agent gone: the chat stays to be read and takes nothing more.
+func (c *Chat) End() {
+	if !c.ended {
+		c.ended, c.changed = true, true
 	}
 }
 
@@ -280,7 +288,7 @@ func (c *Chat) toolUpdate(m *chatMsg, u acpUpdate) {
 // reset — what the helper sends a server it has just reached. False is
 // nothing to say.
 func (c *Chat) Report(all bool) (proto.ChatReport, bool) {
-	r := proto.ChatReport{Reset: all, Plan: c.plan, Question: c.question, Working: c.working}
+	r := proto.ChatReport{Reset: all, Plan: c.plan, Question: c.question, Working: c.working, Ended: c.ended}
 	for _, m := range c.msgs {
 		if all || m.dirty {
 			r.Messages = append(r.Messages, copyMsg(m.m))

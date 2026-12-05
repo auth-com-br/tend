@@ -1171,11 +1171,16 @@ func (s *Session) Event(ev proto.Event) {
 		// at most every 50 ms, and a streamed answer should read as one.
 		// A pane not yet known as a chat pane is read from a snapshot
 		// first, which says it is one.
+		// So is one the snapshot no longer calls a chat pane: read from
+		// a new server after a handoff before the helper told it again.
 		s.mu.Lock()
 		known := s.chats[ev.Pane] != nil || s.chatSeen[ev.Pane]
+		acp := s.isACPLocked(ev.Pane)
 		s.mu.Unlock()
 		if known {
 			s.scheduleChatIn(ev.Pane, chatPaneEvery)
+		}
+		if known && acp {
 			return
 		}
 	}
