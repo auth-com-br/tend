@@ -524,9 +524,32 @@ shell's kill-to-end-of-line in every pane.
   terminal stays where the agent runs and stays subscribed under the chat;
   its output is what makes the chat read again (every 300 ms at most).
   Which panes are chat is this window's, never sent. The newest 150
-  messages are kept. Orca's native chat, phase 1: Codex and answering
-  permissions in the chat come next, ACP after
+  messages are kept. Orca's native chat, phase 1
   (`docs/superpowers/specs/2026-12-05-agent-chat-design.md`).
+- **Chat panes** (`cmd/tend/acp.go`, `internal/acp`, `internal/server/chatpanes.go`):
+  the new-tab menu's CHAT section opens a tab whose pane runs
+  `tend acp claude` (or `codex`), which speaks the Agent Client Protocol to
+  the agent's adapter (`claude-agent-acp`, `codex-acp`, installed with npm;
+  a missing one is said in the chat with the package to install). The
+  helper folds the agent's updates into a chat and tells the server
+  (`pane.chat_report` on the automation socket, at most every 50 ms); the
+  window reads it as it reads phase 1's (`pane.transcript`), 50 ms after a
+  `pane-chat` event. So the answer streams as it is written and grows in
+  place (a message told again with its id replaces itself), a tool call
+  shows its status, the agent's plan is a checklist over the box, and a
+  permission request is a card with the adapter's own options. What the
+  window says goes to the helper (`pane.chat_send`, taken with
+  `pane.chat_take`), not into the terminal: prompts one turn at a time, an
+  answer to the question it was for (once), Stop as `session/cancel`. The
+  pane opens as its chat; Chat | Log shows the helper's plain log, which is
+  all the TUI has of it, and where a typed line is a prompt too. The
+  helper owns the conversation: after `tend handoff` it is still running,
+  reaches the new server and tells it the whole chat again, mid-turn
+  included. Restarting the server (`tend kill -server`) runs the helper
+  anew, with a new conversation. Verified against claude-agent-acp
+  0.87.0 (streaming, a Write answered from the card, Stop, a handoff
+  mid-answer) and codex-acp (one prompt). Design:
+  `docs/superpowers/specs/2026-12-05-acp-chat-design.md`.
 - **Add a project** (`internal/core/addproject.go`): the "+" beside
   "Spaces" opens "add project": `open folder…` (typed or chosen), `clone
   from URL…` (`git clone` off the main thread, said in the status line) and

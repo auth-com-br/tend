@@ -65,6 +65,8 @@ commands that need no server:
   agents            list the agents tend can detect
   claude-teams      Claude Code with agent teams, its teammates as tend panes
   guard             stop agents' destructive commands: install, check
+  acp <agent>       a chat pane's program: speaks ACP to claude, codex or a command
+                    (tend-desktop's New tab › Chat opens one)
   whatsapp          your WhatsApp chats for the agents; replies sent on your approval
   detect            report an agent's state from captured terminal output
   explain           show how every rule voted, for one capture
@@ -221,8 +223,7 @@ func main() {
 	case "whatsapp":
 		err = runWhatsApp(args[1:])
 	case "acp":
-		// A chat pane's program (acp.go), opened by tend-desktop; not in
-		// the usage, as nobody types it.
+		// A chat pane's program (acp.go), opened by tend-desktop.
 		err = runACP(args[1:])
 	case "version":
 		fmt.Printf("tend %s\n", version)
