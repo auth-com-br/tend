@@ -72,7 +72,7 @@ func (s *Session) syncGraphics() {
 	}
 	shown := map[uint64]bool{}
 	var fetch []uint64
-	for _, r := range s.rects {
+	for _, r := range s.shownRectsLocked() {
 		shown[r.Pane] = true
 		rev := info[r.Pane]
 		g := s.gfx[r.Pane]
