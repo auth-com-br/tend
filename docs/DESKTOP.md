@@ -526,6 +526,24 @@ shell's kill-to-end-of-line in every pane.
   Which panes are chat is this window's, never sent. The newest 150
   messages are kept. Orca's native chat, phase 1
   (`docs/superpowers/specs/2026-12-05-agent-chat-design.md`).
+- **Send to an agent** (F2; `internal/server/relay.go`,
+  `internal/session/relay.go`, `core/relay.go`, `panels/SendBox.qml`): a box
+  over the window, from anywhere in it, the palette ("Send to agent…") or an
+  agent's menu ("send message…", the agent picked). `@` lists every agent of
+  the session — every space, whatever company the sidebar shows — the one in
+  focus last, marked "(you)" and not offered. Enter sends; Ctrl+Enter sends
+  and brings the answer back to the agent in focus when F2 was pressed (a
+  plain shell in focus is refused in the box). The window only asks
+  (`relay.send`); the server keeps the request as a relay in the session —
+  so it crosses `tend handoff`; a restart from the state file drops it, said
+  — and types it, headed `[from <agent> in <space>]`, only into a target
+  that is idle: typed into a permission prompt its Enter would answer it.
+  The answer is armed by a "working" published after the request was found
+  free to type (events carry a sequence for this), and read when the target
+  then stops: the last assistant text of its conversation, or its screen's
+  last 40 lines; clipped to 8 KB; typed as `[answer from <agent> in <space>, to the request sent from here: “…”]` when the origin
+  is idle. A pane closing ends its relays, and two hours end any; each is a
+  notification. A chat pane gets the request as a prompt.
 - **Chat panes** (`cmd/tend/acp.go`, `internal/acp`, `internal/server/chatpanes.go`):
   the new-tab menu's CHAT section opens a tab whose pane runs
   `tend acp claude` (or `codex`), which speaks the Agent Client Protocol to
