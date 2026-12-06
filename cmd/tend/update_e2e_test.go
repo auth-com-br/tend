@@ -27,7 +27,7 @@ func TestAReleaseFoundIsSaidAndItsNotesOpenFromTheMenu(t *testing.T) {
 	}
 	buildBinary(t)
 	t.Setenv("PATH", fake+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("TEND_BIN_PATH", "")
+	withPaneTend(t, filepath.Join(fake, "tend"))
 	a := startSessionConfigured(t, 120, 36, server.Config{
 		Build: version, FakeUpdate: "v9.9.9",
 		NotesPath: filepath.Join(t.TempDir(), "release-notes.json"),

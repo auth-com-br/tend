@@ -467,3 +467,42 @@ func TestThePanelOpensInEveryTabUnlessClosedThere(t *testing.T) {
 		return strings.Contains(s, "tab 2") && panel(s)
 	})
 }
+
+// TestThePanelRunsTheTendUnderTestWhereNoneIsInstalled: on a machine with no
+// tend on its PATH — a CI runner — the files panel a test session opens runs
+// the binary under test. It ran `tend files`, found nothing, and died at
+// once, and the panel was opened again and died again; when a death fell
+// between a layout and its resize, "pane.resize: session: no such pane"
+// replaced what a test waited for. TestReloadingSettingsAppliesThemWithout-
+// ARestart and TestTheSettingsScreenChangesTheFileAndTheSession failed on CI
+// that way, and never here, where a tend is installed. If it regresses, any
+// test whose settings file leaves the panel on fails on CI now and then.
+func TestThePanelRunsTheTendUnderTestWhereNoneIsInstalled(t *testing.T) {
+	// A PATH with go, which the harness builds the client with, and no tend.
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	only := t.TempDir()
+	if err := os.Symlink(goBin, filepath.Join(only, "go")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", only)
+	t.Setenv("TEND_BIN_PATH", "")
+	os.Unsetenv("TEND_BIN_PATH")
+	cfg := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(cfg, []byte("[files]\nauto_open = true\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	withConfig(t, cfg)
+	a := startSession(t, 120, 30)
+	// Alive, listing the folder it was opened on — this package's, the
+	// server's — rather than gone a moment after it opened.
+	a.waitForScreen(t, "the panel listing a folder", func(s string) bool {
+		return strings.Contains(s, "files │ search") && strings.Contains(s, "acp_test.go")
+	})
+	time.Sleep(time.Second)
+	if !strings.Contains(strings.Join(a.lines(), "\n"), "files │ search") {
+		t.Fatal("the panel went after it opened")
+	}
+}

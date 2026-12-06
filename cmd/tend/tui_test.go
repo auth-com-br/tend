@@ -59,6 +59,16 @@ var raceBinary bool
 // tests that are about settings. withConfig sets it for one test.
 var configOverride string
 
+// paneTend is the tend the next session's panes run (TEND_BIN_PATH), when a
+// test needs a stand-in there; the binary under test otherwise.
+var paneTend string
+
+func withPaneTend(t *testing.T, path string) {
+	t.Helper()
+	paneTend = path
+	t.Cleanup(func() { paneTend = "" })
+}
+
 func withConfig(t *testing.T, path string) {
 	t.Helper()
 	configOverride = path
@@ -295,6 +305,19 @@ func startSessionConfigured(t *testing.T, cols, rows int, cfg server.Config) *at
 	if raceBinary {
 		bin = buildBinaryWith(t, "-race")
 	}
+	// The server runs in this process, so its panes have this process's
+	// environment, and the files panel runs "${TEND_BIN_PATH:-tend}" files.
+	// On a CI runner no tend is installed: the panel died as it opened, was
+	// opened again, and a death between a layout and its resize put "no
+	// such pane" where a test waited for something else (two settings tests
+	// failed on CI that way, never on a machine with a tend installed — whose
+	// panel then ran another version's). The binary under test is the tend
+	// the panes run, as on a machine where it is installed.
+	paneBin := bin
+	if paneTend != "" {
+		paneBin = paneTend
+	}
+	t.Setenv("TEND_BIN_PATH", paneBin)
 	clipDir, clipFile := fakeClipboardTools(t)
 	p, err := pty.Start(bin, []string{"attach", "-s", "tui"}, pty.Options{
 		Size: pty.Size{Cols: uint16(cols), Rows: uint16(rows)},
