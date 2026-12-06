@@ -14,6 +14,7 @@ ToolFrame {
 
     readonly property var keys: [
         { k: "Ctrl+Shift+P", d: "Command palette: every action, by name" },
+        { k: "F2", d: "Send to an agent: @ picks it, Enter sends, Ctrl+Enter brings the answer back" },
         { k: "Ctrl+Shift+N", d: "New space" },
         { k: "Ctrl+Shift+T", d: "New tab" },
         { k: "Ctrl+Shift+W", d: "Close the pane in focus" },

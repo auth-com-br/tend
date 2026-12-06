@@ -22,6 +22,7 @@ Rectangle {
         add("action", "New terminal tab", "tab.new")
         ;(st.newAgents || []).forEach(function (a) { add("action", "New " + a.name + " tab", "tab.agent", { agent: a.id }) })
         add("action", "New space", "workspace.new")
+        add("action", "Send to agent…", "sendbox.open", { to: 0 })
         add("action", "Split side by side", "pane.split", { direction: "columns" })
         add("action", "Split one over the other", "pane.split", { direction: "rows" })
         add("action", "Close pane", "pane.close")
