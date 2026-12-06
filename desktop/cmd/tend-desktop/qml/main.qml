@@ -2275,6 +2275,24 @@ Window {
         }
     }
 
+    // ---- send to an agent (F2) ----------------------------------------------
+
+    // One key that neither an agent, a shell nor the window uses: the owner
+    // found Ctrl+Shift+S too long for something done all day.
+    Shortcut {
+        sequence: "F2"
+        context: Qt.ApplicationShortcut
+        onActivated: st.sendBox ? Bridge.call("sendbox.close", {}) : Bridge.call("sendbox.open", { to: 0 })
+    }
+    Loader {
+        id: sendBoxLoader
+        objectName: "sendBox"
+        anchors.fill: parent
+        z: 225
+        active: !!st.sendBox
+        source: "panels/SendBox.qml"
+    }
+
     // ---- status line -----------------------------------------------------
 
     Rectangle {
