@@ -38,6 +38,9 @@ const (
 	// MethodPaneChatSend gives a chat pane's agent what a window said: a
 	// prompt, an answer to its question, or Stop.
 	MethodPaneChatSend = "pane.chat_send"
+	// MethodRelaySend types a request into another agent's pane when it is
+	// free and, when asked, its answer back into the agent it came from.
+	MethodRelaySend = "relay.send"
 
 	MethodPaneAdjust = "pane.adjust"
 
@@ -274,6 +277,7 @@ var KnownMethods = []string{
 	MethodPaneScreen,
 	MethodPaneTranscript,
 	MethodPaneChatSend,
+	MethodRelaySend,
 	MethodPaneText,
 	MethodPaneAdjust,
 	MethodServerShutdown,
@@ -468,6 +472,8 @@ const (
 	// (`tend acp`): PaneInfo.Chat, EventPaneChat, and pane.transcript
 	// answering them with plan, question and turn.
 	FeatureACPChat = "acp-chat"
+	// FeatureRelays: relay.send, a request between agents.
+	FeatureRelays = "relays"
 	// FeatureAgenda: a task keeps the agenda's fields — duration,
 	// priority, project, tags, parent, repeat, link — and doing a
 	// repeating one plans the next. A server without it takes task.* and
@@ -483,7 +489,7 @@ var KnownFeatures = []string{
 	FeatureFocusRequest, FeatureScrollRequest, FeatureKittyKeyboard, FeatureAgentView, FeatureServerShell, FeaturePopup, FeatureUpdate,
 	FeatureDockUnless, FeatureContext, FeatureContextArrived, FeatureBrowserControl, FeatureFollowCwd, FeatureGitHubFolders,
 	FeatureGroups, FeatureWheelKeys, FeatureDormant, FeatureMarkUnread, FeatureUsage,
-	FeatureTasks, FeatureAgenda, FeatureACPChat,
+	FeatureTasks, FeatureAgenda, FeatureACPChat, FeatureRelays,
 }
 
 // --- session ---------------------------------------------------------------
@@ -1970,6 +1976,22 @@ type ChatOption struct {
 // ChatReport is what a chat pane's helper tells the server: the messages
 // changed since its last report (all of them, with Reset, after it
 // reconnects), and the plan, question and turn as they are now.
+// RelaySendParams is a request from one agent's pane to another's. From
+// is the pane it came from, zero for none; Reply asks for the answer to be
+// typed back into it.
+type RelaySendParams struct {
+	From  uint64 `json:"from,omitempty"`
+	To    uint64 `json:"to"`
+	Text  string `json:"text"`
+	Reply bool   `json:"reply,omitempty"`
+}
+
+// RelaySent is relay.send's answer: Queued says the target was busy, and
+// gets the request when it stops.
+type RelaySent struct {
+	Queued bool `json:"queued,omitempty"`
+}
+
 type ChatReport struct {
 	// Agent is who the helper speaks to: claude, codex.
 	Agent    string          `json:"agent,omitempty"`

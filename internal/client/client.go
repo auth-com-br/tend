@@ -214,6 +214,13 @@ func (c *Client) PaneChatSend(p proto.PaneChatSendParams) error {
 	return c.Call(proto.MethodPaneChatSend, p, nil)
 }
 
+// RelaySend sends a request to another agent (relay.send).
+func (c *Client) RelaySend(p proto.RelaySendParams) (proto.RelaySent, error) {
+	var out proto.RelaySent
+	err := c.Call(proto.MethodRelaySend, p, &out)
+	return out, err
+}
+
 // SendInput sends keystrokes to a pane. It does not wait for an answer: input
 // is a stream, and a round trip per keystroke would be felt.
 func (c *Client) SendInput(pane uint64, data []byte) error {

@@ -460,6 +460,11 @@ type Server struct {
 	// taskWake tells the task scheduler the tasks changed, so a start
 	// moved closer is seen at once rather than at its next look.
 	taskWake chan struct{}
+	// relayWake tells the relays' loop to look again (relay.go).
+	relayWake chan struct{}
+	// droppedRelays are requests a restart could not carry on, said once
+	// the loop runs (relay.go).
+	droppedRelays []string
 
 	done chan struct{}
 	wg   sync.WaitGroup
@@ -516,17 +521,18 @@ func build(cfg Config) (*Server, error) {
 	}
 
 	s := &Server{
-		cfg:      cfg,
-		catalog:  catalog,
-		events:   newEventHub(),
-		session:  session.New(),
-		runtimes: make(map[session.PaneID]*paneRuntime),
-		titles:   make(map[session.PaneID]string),
-		conns:    make(map[*clientConn]struct{}),
-		branches: newBranchCache(),
-		done:     make(chan struct{}),
-		retick:   make(chan time.Duration, 1),
-		taskWake: make(chan struct{}, 1),
+		cfg:       cfg,
+		catalog:   catalog,
+		events:    newEventHub(),
+		session:   session.New(),
+		runtimes:  make(map[session.PaneID]*paneRuntime),
+		titles:    make(map[session.PaneID]string),
+		conns:     make(map[*clientConn]struct{}),
+		branches:  newBranchCache(),
+		done:      make(chan struct{}),
+		retick:    make(chan time.Duration, 1),
+		taskWake:  make(chan struct{}, 1),
+		relayWake: make(chan struct{}, 1),
 	}
 	if s.cfg.Now == nil {
 		s.cfg.Now = time.Now
@@ -566,6 +572,9 @@ func (s *Server) startLoops() {
 	// while no server ran starts now.
 	s.wg.Add(1)
 	go s.taskLoop()
+	// Requests between agents move along as the agents' states change.
+	s.wg.Add(1)
+	go s.relayLoop()
 	// The phone view comes back with the server that had it on.
 	go s.webRestore()
 }
