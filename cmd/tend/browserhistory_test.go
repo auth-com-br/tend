@@ -71,9 +71,10 @@ func TestTheBrowserPromptOffersTheLastPages(t *testing.T) {
 	a.send(t, "\x1b[B\x1b[B\x1b[B") // to the third: one.example
 	a.send(t, "\r")
 	a.waitForScreen(t, "the prompt gone", func(s string) bool { return !strings.Contains(s, "open in browser") })
-	if got, _ := os.ReadFile(opened); !strings.HasSuffix(string(got), "https://one.example/\n") {
-		t.Fatalf("the arrows opened: %q", got)
-	}
+	// Waited for, not read at once: the browser is started and writes on its
+	// own time, and under the race detector the prompt was gone before it
+	// had — the file held the three pages and not yet the fourth.
+	waitForFileContent(t, opened, strings.Join(pages, "\n")+"\nhttps://one.example/\n")
 
 	// After a restart of the client, a click on the second opens it.
 	_ = a.pty.Close()
