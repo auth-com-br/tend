@@ -172,3 +172,23 @@ func TestTheAgentMenuOpensTheBoxForIt(t *testing.T) {
 		t.Errorf("box %+v", b)
 	}
 }
+
+// TestAQueuedSendSaysWhyItWaits: the card after a send that waits says
+// whether the agent is asleep or busy, and names it even when the box had
+// lost it. If it regresses, a sleeping agent is called busy — or a card
+// reads " is busy".
+func TestAQueuedSendSaysWhyItWaits(t *testing.T) {
+	for _, c := range []struct {
+		target      SendTarget
+		title, body string
+	}{
+		{SendTarget{Agent: "claude", State: "asleep"}, "claude is asleep", "It is woken, and gets this once it is up."},
+		{SendTarget{Agent: "claude", Name: "api", State: "working"}, "api is busy", "It gets this when it stops."},
+		{SendTarget{}, "The agent is busy", "It gets this when it stops."},
+	} {
+		title, body := queuedNotice(c.target)
+		if title != c.title || body != c.body {
+			t.Errorf("%+v: %q / %q", c.target, title, body)
+		}
+	}
+}

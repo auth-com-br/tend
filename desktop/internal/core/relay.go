@@ -119,13 +119,27 @@ func (s *Session) SendToAgent(to uint64, text string, reply bool) error {
 	}
 	_ = s.CloseSendBox()
 	if out.Queued {
-		name := target.Agent
-		if target.Name != "" {
-			name = target.Name
-		}
-		s.announceCustom(name+" is busy", "It gets this when it stops.", to)
+		title, body := queuedNotice(target)
+		s.announceCustom(title, body, to)
 	}
 	return nil
+}
+
+// queuedNotice is the card after a send that waits for its agent: asleep
+// (the server wakes it) or busy. A target the box no longer lists — it
+// stopped running as the send went — is "the agent".
+func queuedNotice(target SendTarget) (title, body string) {
+	name := target.Agent
+	if target.Name != "" {
+		name = target.Name
+	}
+	if name == "" {
+		name = "The agent"
+	}
+	if target.State == "asleep" {
+		return name + " is asleep", "It is woken, and gets this once it is up."
+	}
+	return name + " is busy", "It gets this when it stops."
 }
 
 // sendBoxStateLocked is the box as the window draws it. The caller holds

@@ -65,6 +65,9 @@ const (
 var (
 	relayAnswerWait = 5 * time.Second
 	relayQuiet      = 3 * time.Second
+	// relaySettle is how long a just-woken agent is given to start on what
+	// was typed into it before its Enter is pressed again: start_agent's.
+	relaySettle = taskSettleDefault
 )
 
 var (
@@ -92,7 +95,9 @@ func (s *Server) SendToAgent(p proto.RelaySendParams) (proto.RelaySent, error) {
 	if err != nil {
 		return proto.RelaySent{}, err
 	}
-	if st.Agent == "" {
+	// An agent tend put to sleep is an agent: the loop wakes it, and the
+	// request waits for it to be up, as for one that is busy.
+	if st.Agent == "" && st.Dormant == "" {
 		return proto.RelaySent{}, ErrNotAnAgentPane
 	}
 	if from != 0 {
@@ -100,7 +105,7 @@ func (s *Server) SendToAgent(p proto.RelaySendParams) (proto.RelaySent, error) {
 		if err != nil {
 			return proto.RelaySent{}, err
 		}
-		if p.Reply && fst.Agent == "" {
+		if p.Reply && fst.Agent == "" && fst.Dormant == "" {
 			return proto.RelaySent{}, ErrNoAgentToAnswer
 		}
 	} else if p.Reply {
@@ -113,7 +118,7 @@ func (s *Server) SendToAgent(p proto.RelaySendParams) (proto.RelaySent, error) {
 	})
 	s.mu.Unlock()
 	s.wakeRelays()
-	return proto.RelaySent{Queued: st.State != detect.StateIdle}, nil
+	return proto.RelaySent{Queued: st.Dormant != "" || st.State != detect.StateIdle}, nil
 }
 
 // relays is the session's relays, for tests.
@@ -154,6 +159,10 @@ type relayRun struct {
 	// turn coming back as its answer. A relay come over a handoff has
 	// none: every event of the new server is after it.
 	sentAt map[session.RelayID]uint64
+	// woken are the panes whose agent the loop woke and has not typed
+	// into since: the first thing typed into one is given its Enter again
+	// if the agent does not start on it (typeIntoWoken).
+	woken map[session.PaneID]bool
 }
 
 func (s *Server) relayLoop() {
@@ -168,6 +177,7 @@ func (s *Server) relayLoop() {
 		// the agent's conversation file to catch up (relayAnswer).
 		read: make(chan relayRead, 16), reading: make(map[session.RelayID]bool),
 		sentAt: make(map[session.RelayID]uint64),
+		woken:  make(map[session.PaneID]bool),
 	}
 	s.noteDroppedRelays()
 	for {
@@ -334,6 +344,7 @@ func (s *Server) stepRelays(run *relayRun) {
 			continue
 		case session.RelayWaiting:
 			if !s.relayFree(r.To) {
+				s.wakeForRelay(run, r.To)
 				continue
 			}
 			sentAt[r.ID] = s.events.published()
@@ -345,7 +356,10 @@ func (s *Server) stepRelays(run *relayRun) {
 			_ = s.session.SetRelay(r)
 			s.mu.Unlock()
 		case session.RelayAnswered:
+			// The origin may have fallen asleep while the other agent
+			// worked: idle and unwatched is when tend puts one to sleep.
 			if !s.relayFree(r.From) {
+				s.wakeForRelay(run, r.From)
 				continue
 			}
 			agent, space := s.relayWho(r.To)
@@ -358,10 +372,17 @@ func (s *Server) stepRelays(run *relayRun) {
 		}
 		typing[r.ID] = true
 		answer := r.Stage == session.RelayAnswered
+		woken := run.woken[pane]
+		delete(run.woken, pane)
 		s.wg.Add(1)
 		go func(id session.RelayID) {
 			defer s.wg.Done()
-			err := s.typeInto(pane, text)
+			var err error
+			if woken {
+				err = s.typeIntoWoken(pane, text)
+			} else {
+				err = s.typeInto(pane, text)
+			}
 			select {
 			case run.typed <- relayTyped{id: id, answer: answer, err: err}:
 			case <-s.done:
@@ -401,6 +422,43 @@ func (s *Server) endRelay(id session.RelayID) {
 	s.mu.Lock()
 	s.session.RemoveRelay(id)
 	s.mu.Unlock()
+}
+
+// wakeForRelay wakes a pane's agent tend put to sleep, for a relay that
+// has something to type into it; the relay waits for it to be up and
+// idle. Beside the loop: waking types the resume command, which waits
+// SubmitDelay before its Enter. Wake takes the agent out of its sleep
+// before it types, so a second look meanwhile wakes nothing twice.
+func (s *Server) wakeForRelay(run *relayRun, pane session.PaneID) {
+	st, err := s.PaneStatus(pane)
+	if err != nil || st.Dormant == "" {
+		return
+	}
+	run.woken[pane] = true
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		if err := s.Wake(pane); err != nil {
+			s.logf("pane %d: waking its agent for a request: %v", pane, err)
+		}
+	}()
+}
+
+// typeIntoWoken types into an agent just woken. Claude Code draws its
+// prompt box — which detection reads as idle — a moment before it acts on
+// Enter, so a just-started agent's first Enter can be lost; givePrompt
+// found it with the real one, and a woken agent is a just-started one. The
+// Enter is pressed once more if the agent has not started on it after
+// relaySettle.
+func (s *Server) typeIntoWoken(pane session.PaneID, text string) error {
+	if err := s.typeInto(pane, text); err != nil {
+		return err
+	}
+	_, timedOut, err := s.awaitState(pane, relaySettle, detect.StateWorking, detect.StateBlocked)
+	if err != nil || !timedOut {
+		return err
+	}
+	return s.SendKeys(pane, []string{"enter"})
 }
 
 // relayIdle is an agent neither working nor waiting for its person.
