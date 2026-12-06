@@ -101,3 +101,30 @@ func TestAnAnswerWakesASleepingOrigin(t *testing.T) {
 	state(t, s, from, detect.StateIdle)
 	waitFor(t, "the answer typed into it", func() bool { return screenHasFlat(s, from, "ANSWER-42") })
 }
+
+// TestASleepingAgentIsNeverTypedInto: a pane whose agent is asleep is a
+// shell, whatever state was last said of it — a hook that arrives late, a
+// detection read before the sleep and written after it. If it regresses,
+// the answer is typed into the shell as a command line and the agent is
+// never woken; CI saw it as an origin that never woke.
+func TestASleepingAgentIsNeverTypedInto(t *testing.T) {
+	fakeClaude(t)
+	s := sleepyServer(t, "")
+	b, _ := s.NewWorkspace("email")
+	_, to, err := s.NewTab(b, "b", shell("cat"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	state(t, s, to, detect.StateIdle)
+	from := asleepAgent(t, s, "billing")
+	state(t, s, from, detect.StateIdle) // its Stop hook, late
+	if s.relayIdle(from) {
+		t.Error("a sleeping agent's pane is taken for an idle agent")
+	}
+	s.mu.Lock()
+	s.session.AddRelay(session.Relay{From: from, To: to, Text: "make /call", Reply: true,
+		Stage: session.RelayAnswered, Answer: "ANSWER-42", Created: s.cfg.Now()})
+	s.mu.Unlock()
+	s.wakeRelays()
+	waitFor(t, "the origin woken", func() bool { return screenHas(s, from, "resumed: --resume conv-7") })
+}
