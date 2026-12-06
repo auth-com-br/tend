@@ -92,8 +92,8 @@ Rectangle {
 
             Text {
                 text: "Send to an agent"
-                color: theme.overlay1
-                font.pixelSize: 12
+                color: theme.text
+                font.pixelSize: 14
                 font.bold: true
             }
 
@@ -118,7 +118,7 @@ Rectangle {
                     anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
                     text: "×"
-                    color: theme.overlay1
+                    color: theme.subtext
                     font.pixelSize: 14
                     MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: box.picked = 0 }
                 }
@@ -178,9 +178,9 @@ Rectangle {
                     required property var modelData
                     required property int index
                     width: list.width
-                    height: 32
+                    height: 34
                     radius: 6
-                    color: index === box.selected && !modelData.self ? theme.surface0 : "transparent"
+                    color: index === box.selected && !modelData.self ? theme.surface1 : "transparent"
                     opacity: modelData.self ? 0.5 : 1
                     Text {
                         x: 10
@@ -188,7 +188,7 @@ Rectangle {
                         width: parent.width * 0.45
                         text: "@" + box.nameOf(modelData) + (modelData.self ? "  (you)" : "")
                         color: theme.text
-                        font.pixelSize: 14
+                        font.pixelSize: 15
                         elide: Text.ElideRight
                     }
                     Text {
@@ -196,8 +196,8 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width * 0.55 - 26
                         text: modelData.space + " · " + (modelData.stateText || modelData.state)
-                        color: theme.overlay1
-                        font.pixelSize: 12
+                        color: theme.subtext
+                        font.pixelSize: 14
                         elide: Text.ElideRight
                     }
                     MouseArea {
@@ -212,8 +212,8 @@ Rectangle {
                     x: 10
                     y: 6
                     text: "no agent by that name"
-                    color: theme.overlay0
-                    font.pixelSize: 13
+                    color: theme.subtext
+                    font.pixelSize: 14
                 }
             }
 
@@ -232,9 +232,9 @@ Rectangle {
                 width: parent.width
                 wrapMode: Text.Wrap
                 text: "Type @ to pick an agent. Enter sends it and you carry on here; Ctrl+Enter sends it and brings the answer back to the agent you are in. Esc closes."
-                color: theme.overlay1
-                font.pixelSize: 12
-                lineHeight: 1.2
+                color: theme.subtext
+                font.pixelSize: 13
+                lineHeight: 1.25
             }
         }
     }
