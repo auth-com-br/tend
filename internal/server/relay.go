@@ -461,10 +461,15 @@ func (s *Server) typeIntoWoken(pane session.PaneID, text string) error {
 	return s.SendKeys(pane, []string{"enter"})
 }
 
-// relayIdle is an agent neither working nor waiting for its person.
+// relayIdle is an agent neither working nor waiting for its person. A pane
+// whose agent is asleep is a shell, whatever state was last said of it: a
+// Stop hook arriving late, or a detection read before the sleep and written
+// after it, left it "idle", and the answer was typed into the shell as a
+// command line, the agent never woken (seen on CI). Asleep is said by the
+// runtime itself, so it is the word that counts.
 func (s *Server) relayIdle(pane session.PaneID) bool {
 	st, err := s.PaneStatus(pane)
-	return err == nil && st.State == detect.StateIdle
+	return err == nil && st.Dormant == "" && st.State == detect.StateIdle
 }
 
 // relayFree is an agent that may be typed into: idle, and not being typed
