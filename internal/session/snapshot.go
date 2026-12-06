@@ -54,6 +54,10 @@ type Snapshot struct {
 	// none as companies are.
 	Tasks    []TaskSnapshot `json:"tasks,omitempty"`
 	NextTask uint64         `json:"next_task,omitempty"`
+	// Relays are requests between agents (relay.go), waiting to be typed
+	// or answered.
+	Relays    []RelaySnapshot `json:"relays,omitempty"`
+	NextRelay uint64          `json:"next_relay,omitempty"`
 }
 
 // TaskSnapshot is one task. Times are Unix seconds, zero for one not set:
@@ -188,7 +192,9 @@ func (s *Session) SnapshotWith(dirs map[PaneID]string, sessions map[PaneID]Agent
 		NextWorkspace: s.nextWorkspace,
 		NextCompany:   s.nextCompany,
 		NextTask:      s.nextTask,
+		NextRelay:     s.nextRelay,
 	}
+	snap.Relays = s.relaySnapshots()
 	for _, t := range s.tasks {
 		snap.Tasks = append(snap.Tasks, TaskSnapshot{
 			ID: uint64(t.ID), Title: t.Title, Notes: t.Notes, Status: string(t.Status),
@@ -426,6 +432,7 @@ func Restore(snap Snapshot) (*Session, error) {
 		})
 	}
 	s.sanitizeTasks()
+	s.restoreRelays(snap.NextRelay, snap.Relays)
 
 	if err := s.CheckInvariants(); err != nil {
 		return nil, fmt.Errorf("session: snapshot does not describe a valid session: %w", err)

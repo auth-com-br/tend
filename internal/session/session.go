@@ -145,6 +145,9 @@ type Session struct {
 	// tasks are the session's planner (task.go).
 	tasks    []*Task
 	nextTask uint64
+	// relays are requests between agents (relay.go).
+	relays    []*Relay
+	nextRelay uint64
 
 	// stateSeq numbers state changes, for Pane.StateSeq.
 	stateSeq uint64
