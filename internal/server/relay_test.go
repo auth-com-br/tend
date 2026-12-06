@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -85,7 +86,7 @@ func TestARequestIsTypedIntoAFreeAgent(t *testing.T) {
 	if r := send(t, s, from, to, "make /call", false); r.Queued {
 		t.Error("an idle agent's request was queued")
 	}
-	waitFor(t, "the request in the target", func() bool { return screenHas(s, to, "[from claude in billing] make /call") })
+	waitFor(t, "the request in the target", func() bool { return screenHas(s, to, "[from claude in billing, request #1] make /call") })
 	stays(t, s, from, "make /call", "the origin")
 	if _, err := s.SendToAgent(proto.RelaySendParams{From: uint64(from), To: uint64(from), Text: "x"}); !errors.Is(err, ErrSameAgent) {
 		t.Errorf("a request to oneself: %v", err)
@@ -120,7 +121,7 @@ func TestTheAnswerComesBackToTheOrigin(t *testing.T) {
 	state(t, s, to, detect.StateWorking)
 	state(t, s, to, detect.StateIdle)
 	waitFor(t, "the answer in the origin", func() bool {
-		return screenHasFlat(s, from, "[answer from claude in email, to the request sent from here: “make /call”]") && screenHas(s, from, "ANSWER-42")
+		return screenHasFlat(s, from, "[answer from claude in email, to request #1 sent from here: “make /call”]") && screenHas(s, from, "ANSWER-42")
 	})
 	waitFor(t, "the relay gone", func() bool { return len(s.relays()) == 0 })
 }
@@ -139,7 +140,7 @@ func TestTheAnswerWaitsForABusyOrigin(t *testing.T) {
 	stays(t, s, from, "[answer from", "a working origin")
 	state(t, s, from, detect.StateIdle)
 	waitFor(t, "the answer once free", func() bool {
-		return screenHasFlat(s, from, "[answer from claude in email, to the request sent from here: “make /call”]")
+		return screenHasFlat(s, from, "[answer from claude in email, to request #1 sent from here: “make /call”]")
 	})
 }
 
@@ -274,7 +275,7 @@ func TestAChatPaneGetsTheRequestAsAPrompt(t *testing.T) {
 	send(t, s, from, chat, "make /call", true)
 	var got []proto.ChatInput
 	waitFor(t, "the prompt", func() bool { got = append(got, s.ChatTake(chat)...); return len(got) > 0 })
-	if got[0].Kind != "prompt" || got[0].Text != "[from claude in billing] make /call" {
+	if got[0].Kind != "prompt" || got[0].Text != "[from claude in billing, request #1] make /call" {
 		t.Errorf("the chat was given %+v", got)
 	}
 	stays(t, s, chat, "make /call", "the helper's log")
@@ -303,7 +304,7 @@ func TestAnUnnamedSpaceIsCalledByItsFolder(t *testing.T) {
 	state(t, s, from, detect.StateIdle)
 	state(t, s, to, detect.StateIdle)
 	send(t, s, from, to, "make /call", false)
-	waitFor(t, "the request", func() bool { return screenHas(s, to, "[from claude in billing-api] make /call") })
+	waitFor(t, "the request", func() bool { return screenHas(s, to, "[from claude in billing-api, request #1] make /call") })
 }
 
 func userMsg(id, text string) proto.ChatMessage {
@@ -350,7 +351,7 @@ func TestTheAnswerWaitsForTheConversationToBeWritten(t *testing.T) {
 	// ask it — its person did, from the box — and, seen with the real Claude
 	// Code, an answer alone left it asking what the question had been.
 	waitFor(t, "the answer", func() bool {
-		return screenHasFlat(s, from, "[answer from claude in chat, to the request sent from here: “2+2”] FOUR")
+		return screenHasFlat(s, from, "[answer from claude in chat, to request #1 sent from here: “2+2”] FOUR")
 	})
 }
 
@@ -359,17 +360,189 @@ func TestTheAnswerWaitsForTheConversationToBeWritten(t *testing.T) {
 // request's. If it regresses, Ctrl+Enter brings back an answer to
 // something else, as if it were this one's.
 func TestAnAnswerIsNeverAnEarlierTurns(t *testing.T) {
-	was := relayAnswerWait
-	relayAnswerWait = 500 * time.Millisecond
-	t.Cleanup(func() { relayAnswerWait = was })
+	shortWait(t)
 	s := newServer(t)
 	from, chat := chatPair(t, s)
-	send(t, s, from, chat, "what is 2+2", true)
-	waitFor(t, "the prompt", func() bool { return len(s.ChatTake(chat)) > 0 })
-	state(t, s, chat, detect.StateWorking)
+	sub := s.Subscribe(256)
+	defer sub.Close()
+	askChat(t, s, from, chat, "what is 2+2")
 	state(t, s, chat, detect.StateIdle)
-	waitFor(t, "an answer", func() bool { return screenHas(s, from, "[answer from") })
+	notified(t, sub, "what is 2+2")
 	if screenHas(s, from, "EARLIER-ANSWER") {
 		t.Error("an earlier turn's answer came back as the request's")
+	}
+}
+
+func toolMsg(id string) proto.ChatMessage {
+	return proto.ChatMessage{ID: id, Role: "tool", Blocks: []proto.ChatBlock{{Type: "tool-result", Text: "ok"}}}
+}
+
+// shortWait makes the server wait less for a conversation to catch up.
+func shortWait(t *testing.T) {
+	t.Helper()
+	was := relayAnswerWait
+	relayAnswerWait = 700 * time.Millisecond
+	t.Cleanup(func() { relayAnswerWait = was })
+}
+
+// askChat sends a request with its answer asked for to a chat pane, and
+// returns the prompt the chat was given, with the target seen working.
+func askChat(t *testing.T, s *Server, from, chat session.PaneID, text string) string {
+	t.Helper()
+	send(t, s, from, chat, text, true)
+	var got []proto.ChatInput
+	waitFor(t, "the prompt", func() bool { got = append(got, s.ChatTake(chat)...); return len(got) > 0 })
+	state(t, s, chat, detect.StateWorking)
+	return got[0].Text
+}
+
+// notified waits for a notification whose body has want.
+func notified(t *testing.T, sub *Subscription, want string) {
+	t.Helper()
+	deadline := time.After(8 * time.Second)
+	for {
+		select {
+		case ev := <-sub.C:
+			if ev.Kind == EventNotify && strings.Contains(ev.Body, want) {
+				return
+			}
+		case <-deadline:
+			t.Fatalf("no notification saying %q", want)
+		}
+	}
+}
+
+// TestAnAnswerIsTheTurnsLastMessage: an agent that said something on its
+// way — "let me look at the routes" — before tools, and whose final words
+// are not yet in its file when it says it stopped, is read again until they
+// are. If it regresses, the origin is told "let me look at the routes" as
+// the answer to its request.
+func TestAnAnswerIsTheTurnsLastMessage(t *testing.T) {
+	s := newServer(t)
+	from, chat := chatPair(t, s)
+	prompt := askChat(t, s, from, chat, "make /call")
+	onTheWay := proto.ChatMessage{ID: "w", Role: "assistant", Blocks: []proto.ChatBlock{
+		{Type: "text", Text: "ON-THE-WAY"}, {Type: "tool-use", Tool: "Read"}}}
+	if err := s.ChatReport(chat, proto.ChatReport{Messages: []proto.ChatMessage{userMsg("q", prompt), onTheWay, toolMsg("r")}}); err != nil {
+		t.Fatal(err)
+	}
+	state(t, s, chat, detect.StateIdle)
+	time.Sleep(300 * time.Millisecond)
+	if err := s.ChatReport(chat, proto.ChatReport{Messages: []proto.ChatMessage{msg("f", "FINAL-WORDS")}}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the answer", func() bool { return screenHasFlat(s, from, "FINAL-WORDS") })
+	if screenHasFlat(s, from, "ON-THE-WAY") {
+		t.Error("what it said on the way came back as the answer")
+	}
+}
+
+// TestALongTurnsAnswerIsFound: a turn of many tool calls still has its
+// request found. If it regresses, a long task — the kind one asks another
+// agent for — comes back as a header with nothing after it.
+func TestALongTurnsAnswerIsFound(t *testing.T) {
+	s := newServer(t)
+	from, chat := chatPair(t, s)
+	prompt := askChat(t, s, from, chat, "make /call")
+	msgs := []proto.ChatMessage{userMsg("q", prompt)}
+	for i := 0; i < 120; i++ {
+		msgs = append(msgs, toolMsg(fmt.Sprint("t", i)))
+	}
+	msgs = append(msgs, msg("f", "LONG-DONE"))
+	if err := s.ChatReport(chat, proto.ChatReport{Messages: msgs}); err != nil {
+		t.Fatal(err)
+	}
+	state(t, s, chat, detect.StateIdle)
+	waitFor(t, "the answer", func() bool { return screenHasFlat(s, from, "LONG-DONE") })
+}
+
+// TestAnAnswerNotFoundIsSaidNotTyped: an agent whose conversation never
+// shows an answer to the request is said in a notification, and nothing is
+// typed into the origin. If it regresses, the origin gets a header with
+// nothing after it, or an agent's screen as if it were its answer.
+func TestAnAnswerNotFoundIsSaidNotTyped(t *testing.T) {
+	shortWait(t)
+	s := newServer(t)
+	from, chat := chatPair(t, s)
+	sub := s.Subscribe(256)
+	defer sub.Close()
+	askChat(t, s, from, chat, "make /call")
+	state(t, s, chat, detect.StateIdle)
+	notified(t, sub, "make /call")
+	stays(t, s, from, "[answer from", "an answer not found")
+}
+
+// TestARepeatedRequestIsNotAnsweredByTheOldOne: a request asked before —
+// the same words — is recognised by its own mark, not its words, so the
+// earlier time's answer is not taken for this one's. If it regresses,
+// "run the tests" sent twice brings back the first run's result.
+func TestARepeatedRequestIsNotAnsweredByTheOldOne(t *testing.T) {
+	shortWait(t)
+	s := newServer(t)
+	from, chat := chatPair(t, s)
+	if err := s.ChatReport(chat, proto.ChatReport{Messages: []proto.ChatMessage{
+		userMsg("o", "[from claude in billing] make /call"), msg("p", "OLD-ANSWER")}}); err != nil {
+		t.Fatal(err)
+	}
+	sub := s.Subscribe(256)
+	defer sub.Close()
+	askChat(t, s, from, chat, "make /call")
+	state(t, s, chat, detect.StateIdle)
+	notified(t, sub, "make /call")
+	if screenHasFlat(s, from, "OLD-ANSWER") {
+		t.Error("the earlier time's answer came back")
+	}
+}
+
+// TestAnAnswerWaitsForThePersonToStopTyping: an origin its person is typing
+// into is not free, idle as its agent is. If it regresses, the answer is
+// pasted into the middle of what the person is writing and sent with it.
+func TestAnAnswerWaitsForThePersonToStopTyping(t *testing.T) {
+	was := relayQuiet
+	relayQuiet = 800 * time.Millisecond
+	t.Cleanup(func() { relayQuiet = was })
+	s := newServer(t)
+	from, to := relayPair(t, s)
+	send(t, s, from, to, "make /call", true)
+	waitFor(t, "the request", func() bool { return screenHas(s, to, "ANSWER-42") })
+	s.noteTyped(from)
+	state(t, s, to, detect.StateWorking)
+	state(t, s, to, detect.StateIdle)
+	stays(t, s, from, "[answer from", "an origin being typed into")
+	waitFor(t, "the answer once the person paused", func() bool { return screenHasFlat(s, from, "ANSWER-42") })
+}
+
+// TestAMissedStopIsSeenOnTheNextLook: a relay whose target stopped without
+// the loop hearing it — a handoff in the middle of reading, an event
+// dropped — is answered when the loop next looks. If it regresses, the
+// request waits for the target's next turn, and that turn's words come back
+// as its answer.
+func TestAMissedStopIsSeenOnTheNextLook(t *testing.T) {
+	s := newServer(t)
+	from, to := relayPair(t, s)
+	send(t, s, from, to, "make /call", true)
+	waitFor(t, "the request", func() bool { return screenHas(s, to, "ANSWER-42") })
+	s.mu.Lock()
+	r := s.session.Relays()[0]
+	r.Stage = session.RelayWorking // as a relay come over a handoff mid-read
+	_ = s.session.SetRelay(r)
+	s.mu.Unlock()
+	s.wakeRelays()
+	waitFor(t, "the answer", func() bool { return screenHasFlat(s, from, "ANSWER-42") })
+}
+
+// TestThePointerIsNotTyping: mouse and focus reports are not the person
+// writing. If it regresses, a pointer resting over an agent that follows
+// the mouse (Claude Code) keeps every answer and request from it.
+func TestThePointerIsNotTyping(t *testing.T) {
+	for _, in := range []string{"\x1b[<35;10;5M", "\x1b[M #!", "\x1b[I", "\x1b[O"} {
+		if !pointerReport([]byte(in)) {
+			t.Errorf("%q taken for typing", in)
+		}
+	}
+	for _, in := range []string{"a", "\r", "\x1b[A", "\x1b"} {
+		if pointerReport([]byte(in)) {
+			t.Errorf("%q not taken for typing", in)
+		}
 	}
 }

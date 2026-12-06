@@ -465,6 +465,8 @@ type Server struct {
 	// droppedRelays are requests a restart could not carry on, said once
 	// the loop runs (relay.go).
 	droppedRelays []string
+	// typed is when clients last typed into each pane (relay.go).
+	typed paneTyping
 
 	done chan struct{}
 	wg   sync.WaitGroup
