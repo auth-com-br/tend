@@ -521,6 +521,25 @@ func dispatch(sess *core.Session, method string, raw []byte) error {
 		return sess.ChatSend(a.Pane, a.Text)
 	case "chat.stop":
 		return sess.ChatStop(a.Pane)
+	case "sendbox.open":
+		// F2's box, with an agent already picked from its menu or not.
+		var b struct {
+			To uint64 `json:"to"`
+		}
+		_ = json.Unmarshal(raw, &b)
+		return sess.OpenSendBox(b.To)
+	case "sendbox.close":
+		return sess.CloseSendBox()
+	case "relay.send":
+		// The box's request; reply brings the answer back to the agent in
+		// focus (core/relay.go).
+		var r struct {
+			To    uint64 `json:"to"`
+			Text  string `json:"text"`
+			Reply bool   `json:"reply"`
+		}
+		_ = json.Unmarshal(raw, &r)
+		return sess.SendToAgent(r.To, r.Text, r.Reply)
 	case "chat.answer":
 		// A chat pane's question answered with one of its options.
 		var c struct {

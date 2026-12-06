@@ -151,7 +151,11 @@ func (s *Session) menuForLocked(kind string, pane, tab, ws uint64, group string,
 		}
 		return addProjectMenu(group, x, y), true
 	case "agent":
-		return decorate(ui.AgentMenu(pane, tab, ws, x, y), pane), true
+		// The window's own item first: a request to this agent from the
+		// one in focus (relay.go), which the TUI has no box for.
+		m := decorate(ui.AgentMenu(pane, tab, ws, x, y), pane)
+		m.Items = append([]ui.MenuItem{{Label: "send message…", Action: "desktop-send-to"}}, m.Items...)
+		return m, true
 	case "tab":
 		// The window's own item beside the TUI's: a tab in a window of
 		// its own, which a terminal has no way to be.
@@ -370,6 +374,8 @@ func (s *Session) runMenu(m ui.Menu, item ui.MenuItem) error {
 	case ui.MenuRemoveWorktree:
 		_, err := s.apiCall("worktree.remove", map[string]any{"workspace_id": fmt.Sprintf("w_%d", m.Workspace)})
 		return err
+	case "desktop-send-to":
+		return s.OpenSendBox(m.Pane)
 	case "desktop-tab-window":
 		if s.OpenTabWindow != nil {
 			return s.OpenTabWindow(m.Tab)
