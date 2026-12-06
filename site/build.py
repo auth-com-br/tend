@@ -1202,7 +1202,7 @@ RELEASES = "https://github.com/auth-com-br/tend/releases/latest"
 # appimage), so its files carry the release's version in their names, and a
 # release without them would leave latest/download/ links dead: the desktop's
 # links name the release they were published with.
-DESKTOP_RELEASE = "v0.22.0"
+DESKTOP_RELEASE = "v0.23.0"
 DESKTOP_DL = f"https://github.com/auth-com-br/tend/releases/download/{DESKTOP_RELEASE}/"
 # Whether DESKTOP_RELEASE is the one-install release: its tend-desktop .deb
 # carries tend, it has the AppImage and the window's Plugins screen, and
@@ -1211,7 +1211,7 @@ DESKTOP_DL = f"https://github.com/auth-com-br/tend/releases/download/{DESKTOP_RE
 # by hand; before it exists its button would be a 404). Off, the page says
 # what v0.22.0 was: three .debs, WhatsApp's own. Set it True in the same
 # commit that moves DESKTOP_RELEASE to the release that has the files.
-ONE_INSTALL_RELEASED = False
+ONE_INSTALL_RELEASED = True
 if ONE_INSTALL_RELEASED:
     DESKTOP_FILES = (
         ("tend-desktop_" + DESKTOP_RELEASE[1:] + "_amd64.deb", "Ubuntu 26.04 (.deb)"),
