@@ -539,7 +539,10 @@ shell's kill-to-end-of-line in every pane.
   — and types it, headed `[from <agent> in <space>, request #N]`, only into
   a target that is idle and that its person has not typed into for 3 s
   (mouse and focus reports do not count): typed into a permission prompt
-  its Enter would answer it. The answer is armed by a "working" published
+  its Enter would answer it. An agent tend put to sleep is woken for it in
+  its conversation (and an origin asleep by the time its answer is ready),
+  and, just woken, has its Enter pressed again if it does not start on the
+  request, as `start_agent` does for a new agent. The answer is armed by a "working" published
   after the request was found free to type (events carry a sequence for
   this), and read when the target then stops — or, a stop missed, when the
   loop next looks: the text the turn ended with, found after the request's
