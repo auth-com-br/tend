@@ -5,6 +5,8 @@ release's notes on GitHub and what "what's new" shows inside tend.
 
 ## Unreleased
 
+## v0.23.0 — 2026-12-06
+
 #### New
 - **One install.** tend-desktop's .deb carries tend, so one file and one `apt install` cover the window and the terminal; there is no separate tend or tend-whatsapp package to fetch. For any Linux there is an AppImage, which carries Qt, the browser and tend. (Built by CI; the first release to carry it is the one that lists it.)
 - **The window updates itself.** At start and every 6 hours it checks for a new version (the palette's "Check for updates" asks at once), and "Update" downloads it, brings tend and the installed plugins to the release's, hands the server over so the programs in the panes keep running, and restarts the window. A .deb asks for the password once.
