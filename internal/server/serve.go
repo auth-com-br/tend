@@ -406,6 +406,9 @@ func (c *clientConn) serveRequests() {
 			if err != nil {
 				continue // a malformed input frame is dropped, not fatal
 			}
+			if !pointerReport(data) {
+				c.srv.noteTyped(session.PaneID(pane))
+			}
 			_ = c.srv.Write(session.PaneID(pane), data)
 		default:
 			// An unknown frame type is ignored, so a newer client can send
@@ -758,6 +761,7 @@ func (c *clientConn) dispatch(req proto.Request) (any, error) {
 		if err := decodeParams(req.Params, &p); err != nil {
 			return nil, err
 		}
+		c.srv.noteTyped(session.PaneID(p.Pane))
 		return nil, c.srv.SendText(session.PaneID(p.Pane), p.Text)
 
 	case proto.MethodPaneAdjust:

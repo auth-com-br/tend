@@ -536,14 +536,22 @@ shell's kill-to-end-of-line in every pane.
   plain shell in focus is refused in the box). The window only asks
   (`relay.send`); the server keeps the request as a relay in the session —
   so it crosses `tend handoff`; a restart from the state file drops it, said
-  — and types it, headed `[from <agent> in <space>]`, only into a target
-  that is idle: typed into a permission prompt its Enter would answer it.
-  The answer is armed by a "working" published after the request was found
-  free to type (events carry a sequence for this), and read when the target
-  then stops: the last assistant text of its conversation, or its screen's
-  last 40 lines; clipped to 8 KB; typed as `[answer from <agent> in <space>, to the request sent from here: “…”]` when the origin
-  is idle. A pane closing ends its relays, and two hours end any; each is a
-  notification. A chat pane gets the request as a prompt.
+  — and types it, headed `[from <agent> in <space>, request #N]`, only into
+  a target that is idle and that its person has not typed into for 3 s
+  (mouse and focus reports do not count): typed into a permission prompt
+  its Enter would answer it. The answer is armed by a "working" published
+  after the request was found free to type (events carry a sequence for
+  this), and read when the target then stops — or, a stop missed, when the
+  loop next looks: the text the turn ended with, found after the request's
+  mark in its conversation once the newest message is the agent's ending in
+  text and two reads agree (Claude Code's Stop hook runs before the file has
+  the turn's last lines), waited for up to 5 s; a pane with no conversation
+  to read gives its screen's last 40 lines. Clipped to 8 KB, it is typed as
+  `[answer from <agent> in <space>, to request #N sent from here: “…”]` when
+  the origin is free the same way; an answer that cannot be read is a
+  notification, never an empty header. A pane closing ends its relays, and
+  two hours end any; each is a notification. A chat pane gets the request
+  as a prompt.
 - **Chat panes** (`cmd/tend/acp.go`, `internal/acp`, `internal/server/chatpanes.go`):
   the new-tab menu's CHAT section opens a tab whose pane runs
   `tend acp claude` (or `codex`), which speaks the Agent Client Protocol to

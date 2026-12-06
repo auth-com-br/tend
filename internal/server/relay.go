@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -50,13 +51,21 @@ const (
 	// relayAnswerPoll is how often an agent's conversation file is read
 	// again while it has not caught up.
 	relayAnswerPoll = 100 * time.Millisecond
+	// relayTranscriptMessages is how much of a conversation is read for
+	// an answer: as much as pane.transcript gives.
+	relayTranscriptMessages = 500
 	// relayQuote bounds the request quoted in a notification.
 	relayQuote = 80
 )
 
 // relayAnswerWait is how long an agent's conversation file is waited for
-// to have the answer. A variable for tests, which wait less.
-var relayAnswerWait = 5 * time.Second
+// to have the answer, and relayQuiet how long a pane its person typed into
+// is left alone before something is typed into it. Variables for tests,
+// which wait less.
+var (
+	relayAnswerWait = 5 * time.Second
+	relayQuiet      = 3 * time.Second
+)
 
 var (
 	// ErrSameAgent is a request to the agent it comes from.
@@ -129,14 +138,13 @@ type relayTyped struct {
 	err    error
 }
 
-func (s *Server) relayLoop() {
-	defer s.wg.Done()
-	sub := s.Subscribe(1024)
-	defer sub.Close()
-	tick := time.NewTicker(relayLook)
-	defer tick.Stop()
-	typed := make(chan relayTyped, 16)
-	typing := make(map[session.RelayID]bool)
+// relayRun is the loop's own state, none of it the session's: what is
+// being typed or read beside it, and when each request was found free.
+type relayRun struct {
+	typed   chan relayTyped
+	typing  map[session.RelayID]bool
+	read    chan relayRead
+	reading map[session.RelayID]bool
 	// sentAt is the last event published when each request was found free
 	// to type: only a "working" published after it is the target working on
 	// the request. Events cannot simply be heard first — between hearing
@@ -145,11 +153,22 @@ func (s *Server) relayLoop() {
 	// stale "working", heard next, would arm it, the end of the earlier
 	// turn coming back as its answer. A relay come over a handoff has
 	// none: every event of the new server is after it.
-	sentAt := make(map[session.RelayID]uint64)
-	// An answer is read beside the loop too: it may have to wait for the
-	// agent's conversation file to catch up (relayAnswer).
-	read := make(chan relayRead, 16)
-	reading := make(map[session.RelayID]bool)
+	sentAt map[session.RelayID]uint64
+}
+
+func (s *Server) relayLoop() {
+	defer s.wg.Done()
+	sub := s.Subscribe(1024)
+	defer sub.Close()
+	tick := time.NewTicker(relayLook)
+	defer tick.Stop()
+	run := &relayRun{
+		typed: make(chan relayTyped, 16), typing: make(map[session.RelayID]bool),
+		// An answer is read beside the loop too: it may have to wait for
+		// the agent's conversation file to catch up (relayAnswer).
+		read: make(chan relayRead, 16), reading: make(map[session.RelayID]bool),
+		sentAt: make(map[session.RelayID]uint64),
+	}
 	s.noteDroppedRelays()
 	for {
 		select {
@@ -161,38 +180,54 @@ func (s *Server) relayLoop() {
 			}
 			switch ev.Kind {
 			case EventPaneState:
-				for _, r := range s.relaySaw(ev, sentAt) {
-					if reading[r.ID] {
-						continue
-					}
-					reading[r.ID] = true
-					s.wg.Add(1)
-					go func(r session.Relay) {
-						defer s.wg.Done()
-						answer := s.relayAnswer(r.To, r.Text)
-						select {
-						case read <- relayRead{id: r.ID, answer: answer}:
-						case <-s.done:
-						}
-					}(r)
+				if !s.hasRelays() {
+					continue
+				}
+				for _, r := range s.relaySaw(ev, run.sentAt) {
+					s.readAnswer(run, r)
 				}
 			case EventPaneClosed:
 			default:
 				continue
 			}
-		case a := <-read:
-			delete(reading, a.id)
+		case a := <-run.read:
+			delete(run.reading, a.id)
 			s.relayAnswered(a)
-		case t := <-typed:
-			delete(typing, t.id)
+		case t := <-run.typed:
+			delete(run.typing, t.id)
 			if s.relayWasTyped(t) {
-				delete(sentAt, t.id)
+				delete(run.sentAt, t.id)
 			}
 		case <-s.relayWake:
 		case <-tick.C:
 		}
-		s.stepRelays(typing, typed, sentAt)
+		s.stepRelays(run)
 	}
+}
+
+// hasRelays says whether there is anything for the loop to do: most of
+// the events it hears are screens redrawn.
+func (s *Server) hasRelays() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.session.Relays()) > 0
+}
+
+// readAnswer reads a relay's answer beside the loop, once at a time.
+func (s *Server) readAnswer(run *relayRun, r session.Relay) {
+	if run.reading[r.ID] {
+		return
+	}
+	run.reading[r.ID] = true
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		answer, ok := s.relayAnswer(r.To, r.ID)
+		select {
+		case run.read <- relayRead{id: r.ID, answer: answer, ok: ok}:
+		case <-s.done:
+		}
+	}()
 }
 
 // relaySaw moves the relays waiting on a target's turn: working after the
@@ -228,28 +263,45 @@ func (s *Server) relaySaw(ev Event, sentAt map[session.RelayID]uint64) []session
 	return stopped
 }
 
-// relayRead is an answer read, handed back to the loop.
+// relayRead is an answer read, handed back to the loop; ok false when none
+// could be.
 type relayRead struct {
 	id     session.RelayID
 	answer string
+	ok     bool
 }
 
 // relayAnswered keeps an answer read for its relay, which waits for its
-// origin to be free. A relay gone meanwhile has nothing to keep it for.
+// origin to be free; one that could not be read ends the relay, said —
+// never typed as a header with nothing after it. A relay gone meanwhile
+// has nothing to keep it for.
 func (s *Server) relayAnswered(a relayRead) {
+	var lost *session.Relay
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	for _, r := range s.session.Relays() {
-		if r.ID == a.id && r.Stage == session.RelayWorking {
-			r.Stage, r.Answer = session.RelayAnswered, a.answer
-			_ = s.session.SetRelay(r)
+		if r.ID != a.id || r.Stage != session.RelayWorking {
+			continue
 		}
+		if !a.ok {
+			s.session.RemoveRelay(r.ID)
+			lost = &r
+			break
+		}
+		r.Stage, r.Answer = session.RelayAnswered, a.answer
+		_ = s.session.SetRelay(r)
+	}
+	s.mu.Unlock()
+	if lost != nil {
+		agent, _ := s.relayWho(lost.To)
+		s.Notify("No answer brought back", fmt.Sprintf("The answer to %s could not be read: it is in %s's pane.",
+			quoteRequest(lost.Text), agent))
 	}
 }
 
 // stepRelays ends the relays whose pane went or whose time ran out, and
 // types what is ready into whichever agent is free for it.
-func (s *Server) stepRelays(typing map[session.RelayID]bool, typed chan<- relayTyped, sentAt map[session.RelayID]uint64) {
+func (s *Server) stepRelays(run *relayRun) {
+	typing, sentAt := run.typing, run.sentAt
 	s.mu.Lock()
 	gone := s.session.PruneRelays()
 	rs := s.session.Relays()
@@ -272,12 +324,20 @@ func (s *Server) stepRelays(typing map[session.RelayID]bool, typed chan<- relayT
 		var pane session.PaneID
 		var text string
 		switch r.Stage {
+		case session.RelayWorking:
+			// A stop the loop did not hear — a handoff in the middle of
+			// reading, an event dropped — is seen here, or the relay would
+			// wait for the target's next turn and take its words.
+			if !run.reading[r.ID] && s.relayIdle(r.To) {
+				s.readAnswer(run, r)
+			}
+			continue
 		case session.RelayWaiting:
 			if !s.relayFree(r.To) {
 				continue
 			}
 			sentAt[r.ID] = s.events.published()
-			pane, text = r.To, s.relayHeader(r.From)+r.Text
+			pane, text = r.To, s.relayHeader(r.From, r.ID)+r.Text
 			// Sent before it is typed: the target's working, which typing it
 			// causes, must find it sent, and the loop that hears it is this one.
 			r.Stage = session.RelaySent
@@ -291,8 +351,8 @@ func (s *Server) stepRelays(typing map[session.RelayID]bool, typed chan<- relayT
 			agent, space := s.relayWho(r.To)
 			// The request quoted: the agent it is typed into did not ask
 			// it, its person did, from this agent's pane.
-			pane, text = r.From, fmt.Sprintf("[answer from %s in %s, to the request sent from here: %s] %s",
-				agent, space, quoteRequest(r.Text), r.Answer)
+			pane, text = r.From, fmt.Sprintf("[answer from %s in %s, to request #%d sent from here: %s] %s",
+				agent, space, r.ID, quoteRequest(r.Text), r.Answer)
 		default:
 			continue
 		}
@@ -303,7 +363,7 @@ func (s *Server) stepRelays(typing map[session.RelayID]bool, typed chan<- relayT
 			defer s.wg.Done()
 			err := s.typeInto(pane, text)
 			select {
-			case typed <- relayTyped{id: id, answer: answer, err: err}:
+			case run.typed <- relayTyped{id: id, answer: answer, err: err}:
 			case <-s.done:
 			}
 		}(r.ID)
@@ -343,12 +403,67 @@ func (s *Server) endRelay(id session.RelayID) {
 	s.mu.Unlock()
 }
 
-// relayFree is an agent that may be typed into: idle, neither working nor
-// waiting for its person.
-func (s *Server) relayFree(pane session.PaneID) bool {
+// relayIdle is an agent neither working nor waiting for its person.
+func (s *Server) relayIdle(pane session.PaneID) bool {
 	st, err := s.PaneStatus(pane)
 	return err == nil && st.State == detect.StateIdle
 }
+
+// relayFree is an agent that may be typed into: idle, and not being typed
+// into by its person. Idle says only that no turn is running; the person
+// who pressed Ctrl+Enter in an agent may well go on writing there, and a
+// paste and its Enter in the middle of that would send the two mixed. The
+// loop is woken when the quiet is long enough.
+func (s *Server) relayFree(pane session.PaneID) bool {
+	if !s.relayIdle(pane) {
+		return false
+	}
+	if wait := s.typed.quietIn(pane, relayQuiet); wait > 0 {
+		time.AfterFunc(wait, s.wakeRelays)
+		return false
+	}
+	return true
+}
+
+// paneTyping is when a client last typed or pasted into each pane.
+type paneTyping struct {
+	mu sync.Mutex
+	at map[session.PaneID]time.Time
+}
+
+func (p *paneTyping) note(pane session.PaneID) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.at == nil {
+		p.at = make(map[session.PaneID]time.Time)
+	}
+	p.at[pane] = time.Now()
+}
+
+// quietIn is how long until the pane has had quiet long enough; zero when
+// it has.
+func (p *paneTyping) quietIn(pane session.PaneID, quiet time.Duration) time.Duration {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	at, ok := p.at[pane]
+	if !ok {
+		return 0
+	}
+	return max(time.Until(at.Add(quiet)), 0)
+}
+
+// pointerReport is input that is not the person writing: a mouse report
+// (SGR or legacy) or a focus change. Claude Code asks for every mouse
+// move, so a pointer resting on its pane would otherwise keep it "being
+// typed into" for as long as it rests there.
+func pointerReport(data []byte) bool {
+	s := string(data)
+	return strings.HasPrefix(s, "\x1b[<") || strings.HasPrefix(s, "\x1b[M") || s == "\x1b[I" || s == "\x1b[O"
+}
+
+// noteTyped records a client's typing or paste into a pane: its person is
+// writing there.
+func (s *Server) noteTyped(pane session.PaneID) { s.typed.note(pane) }
 
 // typeInto gives a pane text as its person would: a prompt to a chat
 // pane's agent, a paste and Enter to a terminal.
@@ -388,41 +503,58 @@ func (s *Server) relayWho(pane session.PaneID) (agent, space string) {
 
 // relayHeader heads a request with where it came from, for the agent that
 // gets it to know it is not its own person speaking.
-func (s *Server) relayHeader(from session.PaneID) string {
+//
+// The header carries the request's mark, "request #N]", unique in the
+// session: the answer is found after it in the target's conversation. The
+// request's own words would not do — "run the tests" asked twice would
+// find the first time, and its answer.
+func (s *Server) relayHeader(from session.PaneID, id session.RelayID) string {
 	if from == 0 {
-		return "[sent from tend] "
+		return fmt.Sprintf("[sent from tend, request #%d] ", id)
 	}
 	agent, space := s.relayWho(from)
 	if agent == "" {
-		return fmt.Sprintf("[from %s] ", space)
+		return fmt.Sprintf("[from %s, request #%d] ", space, id)
 	}
-	return fmt.Sprintf("[from %s in %s] ", agent, space)
+	return fmt.Sprintf("[from %s in %s, request #%d] ", agent, space, id)
 }
 
-// relayAnswer is what an agent said to a request: the text of its
-// conversation's last answer after the request, when its conversation can
-// be read; its screen's last lines otherwise.
+// requestMark is how a request is recognised in a conversation.
+func requestMark(id session.RelayID) string { return fmt.Sprintf("request #%d]", id) }
+
+// relayAnswer is what an agent said to a request: the text its turn ended
+// with, found after the request in its conversation when that can be read;
+// its screen's last lines when it cannot. ok is false when there is no
+// answer to bring back.
 //
-// The answer is found after the request, never just last: Claude Code's
-// Stop hook — which says the agent stopped — runs before the turn's lines
-// are in its conversation file, and the last answer there is then an
-// earlier turn's. Until the request and an answer after it are there, the
-// file is read again, for a while, and the screen is the answer only after
-// that.
-func (s *Server) relayAnswer(pane session.PaneID, request string) string {
+// Claude Code's Stop hook — which says the agent stopped — runs before the
+// turn's last lines are in its conversation file. So the answer is taken
+// only when the conversation has caught up: the request is there, the
+// newest message is the agent's and ends in text (not a tool's result, nor
+// words said on the way before a tool), and two reads in a row agree. Until
+// then the file is read again, for a while; past that, nothing is made up.
+func (s *Server) relayAnswer(pane session.PaneID, id session.RelayID) (string, bool) {
 	deadline := time.Now().Add(relayAnswerWait)
+	last := ""
 	for {
-		answer, found, readable := s.relayConversationAnswer(pane, request)
-		if found {
-			return clipAnswer(answer)
-		}
-		if !readable || time.Now().After(deadline) {
+		answer, found, readable := s.relayConversationAnswer(pane, requestMark(id))
+		if !readable {
 			break
+		}
+		if found && answer == last {
+			return clipAnswer(answer), true
+		}
+		if !found {
+			answer = ""
+		}
+		last = answer
+		if time.Now().After(deadline) {
+			return "", false
 		}
 		select {
 		case <-time.After(relayAnswerPoll):
 		case <-s.done:
-			return ""
+			return "", false
 		}
 	}
 	text, _ := s.ScreenText(pane)
@@ -432,49 +564,53 @@ func (s *Server) relayAnswer(pane session.PaneID, request string) string {
 			lines = append(lines, l)
 		}
 	}
+	if len(lines) == 0 {
+		return "", false
+	}
 	if len(lines) > relayScreenLines {
 		lines = lines[len(lines)-relayScreenLines:]
 	}
-	return clipAnswer(strings.Join(lines, "\n"))
+	return clipAnswer(strings.Join(lines, "\n")), true
 }
 
-// relayConversationAnswer finds the request in a pane's conversation and
-// the last answer with text after it. readable is false for a pane whose
-// conversation cannot be read at all.
-func (s *Server) relayConversationAnswer(pane session.PaneID, request string) (answer string, found, readable bool) {
-	tr, err := s.PaneTranscript(proto.PaneTranscriptParams{Pane: uint64(pane), Limit: 60})
+// relayConversationAnswer finds the request in a pane's conversation and,
+// when the newest message after it is the agent's ending in text, that
+// text. readable is false for a pane whose conversation cannot be read.
+// The newest relayTranscriptMessages are read: a turn of many tool calls
+// is many messages.
+func (s *Server) relayConversationAnswer(pane session.PaneID, mark string) (answer string, found, readable bool) {
+	tr, err := s.PaneTranscript(proto.PaneTranscriptParams{Pane: uint64(pane), Limit: relayTranscriptMessages})
 	if err != nil || !tr.Available {
 		return "", false, false
 	}
-	anchor := requestAnchor(request)
 	asked := -1
 	for i := len(tr.Messages) - 1; i >= 0 && asked < 0; i-- {
-		if m := tr.Messages[i]; m.Role == "user" && strings.Contains(blocksText(m), anchor) {
+		if m := tr.Messages[i]; m.Role == "user" && strings.Contains(blocksText(m), mark) {
 			asked = i
 		}
 	}
-	if asked < 0 {
+	if asked < 0 || asked == len(tr.Messages)-1 {
 		return "", false, true
 	}
-	for i := len(tr.Messages) - 1; i > asked; i-- {
-		if m := tr.Messages[i]; m.Role == "assistant" {
-			if text := blocksText(m); text != "" {
-				return text, true, true
-			}
-		}
+	newest := tr.Messages[len(tr.Messages)-1]
+	if newest.Role != "assistant" || !endsInText(newest) {
+		return "", false, true
 	}
-	return "", false, true
+	return blocksText(newest), true, true
 }
 
-// requestAnchor is what a request is recognised by in a conversation: its
-// first line, shortened, which survives an agent keeping a long paste in a
-// form of its own.
-func requestAnchor(request string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(request), "\n")
-	if r := []rune(strings.TrimSpace(line)); len(r) > 60 {
-		line = string(r[:60])
+// endsInText is a message whose last block with anything in it is text.
+func endsInText(m proto.ChatMessage) bool {
+	for i := len(m.Blocks) - 1; i >= 0; i-- {
+		b := m.Blocks[i]
+		if b.Type == "text" {
+			return strings.TrimSpace(b.Text) != ""
+		}
+		if b.Type != "" && (b.Text != "" || b.Tool != "") {
+			return false
+		}
 	}
-	return strings.TrimSpace(line)
+	return false
 }
 
 // blocksText is a message's text, its text blocks joined.
