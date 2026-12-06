@@ -401,10 +401,22 @@ extern "C" void tend_term_set(int64_t pane, const TendCell *cells, int cols, int
 	}
 }
 
+// The window is found among the application's, not through a terminal:
+// a window with nothing open shows the welcome screen and has no terminal
+// in it, and the shot of a new session — what CI takes of the AppImage —
+// failed.
 extern "C" int tend_term_grab(const char *path) {
-	if (g_items.isEmpty() || !g_items.first()->window())
+	QQuickWindow *win = nullptr;
+	for (QWindow *w : QGuiApplication::topLevelWindows()) {
+		auto *q = qobject_cast<QQuickWindow *>(w);
+		if (q && q->isVisible()) {
+			win = q;
+			break;
+		}
+	}
+	if (!win)
 		return 1;
-	QImage shot = g_items.first()->window()->grabWindow();
+	QImage shot = win->grabWindow();
 	return shot.save(QString::fromUtf8(path), "PNG") ? 0 : 2;
 }
 

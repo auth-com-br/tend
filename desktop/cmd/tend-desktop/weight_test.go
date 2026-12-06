@@ -132,3 +132,48 @@ func pssOf(pid int) (int64, error) {
 	}
 	return 0, fmt.Errorf("no Pss in smaps_rollup")
 }
+
+// TestAWindowWithNoPaneIsPhotographed: -shot on a new session — the welcome
+// screen, no terminal in it — saves the window. It was taken through the
+// first terminal's window, and with none the shot failed; the AppImage's
+// check on CI is exactly this, a new session photographed. If it regresses,
+// the release's AppImage job fails, and -shot is useless on an empty window.
+func TestAWindowWithNoPaneIsPhotographed(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds two binaries")
+	}
+	dir := t.TempDir()
+	desktop := filepath.Join(dir, "tend-desktop")
+	tend := filepath.Join(dir, "tend")
+	if out, err := exec.Command("go", "build", "-o", desktop, ".").CombinedOutput(); err != nil {
+		t.Fatalf("building the desktop: %v\n%s", err, out)
+	}
+	buildTend := exec.Command("go", "build", "-o", tend, "./cmd/tend")
+	buildTend.Dir = filepath.Join("..", "..", "..")
+	buildTend.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := buildTend.CombinedOutput(); err != nil {
+		t.Fatalf("building tend: %v\n%s", err, out)
+	}
+	run, err := os.MkdirTemp("/tmp", "tds")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(run)
+	env := append(os.Environ(), "XDG_RUNTIME_DIR="+run, "XDG_STATE_HOME="+t.TempDir(),
+		"XDG_CONFIG_HOME="+t.TempDir(), "SHELL=/bin/sh", "QT_QPA_PLATFORM=offscreen")
+	defer func() {
+		c := exec.Command(tend, "kill", "-s", "smoke", "-server")
+		c.Env = env
+		_ = c.Run()
+	}()
+	shot := filepath.Join(dir, "shot.png")
+	win := exec.Command(desktop, "-s", "smoke", "-tend", tend, "-shot", shot)
+	win.Env = env
+	out, err := win.CombinedOutput()
+	if err != nil {
+		t.Fatalf("tend-desktop -shot: %v\n%s", err, out)
+	}
+	if info, err := os.Stat(shot); err != nil || info.Size() == 0 {
+		t.Fatalf("no shot (%v); the window said:\n%s", err, out)
+	}
+}
