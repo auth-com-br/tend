@@ -150,10 +150,12 @@ type Session struct {
 	spend  spending
 	agenda agendaTab
 	// buttons is the title bar's, as the desktop lays them out (buttons.go).
-	buttons  ButtonLayout
-	docs     docs
-	menu     *ui.Menu
-	prompt   *Prompt
+	buttons ButtonLayout
+	docs    docs
+	menu    *ui.Menu
+	prompt  *Prompt
+	// sendBox is F2's box, while it is open (relay.go).
+	sendBox  *sendBox
 	panel    string
 	tools    toolScreens
 	zoom     uint64

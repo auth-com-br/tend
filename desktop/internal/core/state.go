@@ -45,6 +45,8 @@ type State struct {
 	SidebarRight bool `json:"sidebarRight,omitempty"`
 	// Find is the find bar, while it is open (find.go).
 	Find *FindState `json:"find,omitempty"`
+	// SendBox is F2's box, while it is open (relay.go).
+	SendBox *SendBoxState `json:"sendBox,omitempty"`
 	// Synced is whether what is typed goes to every pane of the tab shown.
 	Synced           bool      `json:"synced,omitempty"`
 	Company          string    `json:"company,omitempty"`
@@ -371,6 +373,7 @@ func (s *Session) State() State {
 		st.Menu = ms
 	}
 	st.Prompt = s.prompt
+	st.SendBox = s.sendBoxStateLocked()
 	st.Panel = s.panel
 	st.Zoomed = s.zoom != 0
 	st.Synced = s.synced[s.tab]
