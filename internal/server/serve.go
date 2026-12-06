@@ -48,6 +48,7 @@ var Methods = []string{
 	proto.MethodPaneScreen,
 	proto.MethodPaneTranscript,
 	proto.MethodPaneChatSend,
+	proto.MethodRelaySend,
 	proto.MethodPaneText,
 	proto.MethodPanePaste,
 	proto.MethodPaneAdjust,
@@ -744,6 +745,13 @@ func (c *clientConn) dispatch(req proto.Request) (any, error) {
 			return nil, err
 		}
 		return nil, c.srv.ChatSend(p)
+
+	case proto.MethodRelaySend:
+		var p proto.RelaySendParams
+		if err := decodeParams(req.Params, &p); err != nil {
+			return nil, err
+		}
+		return c.srv.SendToAgent(p)
 
 	case proto.MethodPanePaste:
 		var p proto.PanePasteParams

@@ -142,6 +142,10 @@ func (k EventKind) String() string {
 type Event struct {
 	Kind EventKind
 	Pane session.PaneID
+	// Seq is the event's place in the order the server published them in,
+	// for a subscriber to tell an event published before something it did
+	// from one published after (relay.go).
+	Seq uint64
 
 	// State, Rule and Agent are set on EventPaneState. Agent is who the
 	// state is about, carried so a client can announce it before the
@@ -201,6 +205,14 @@ func (s *Subscription) Close() {
 type eventHub struct {
 	mu   sync.Mutex
 	subs map[*Subscription]struct{}
+	seq  uint64
+}
+
+// published is the Seq of the last event published.
+func (h *eventHub) published() uint64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.seq
 }
 
 func newEventHub() *eventHub {
@@ -241,6 +253,8 @@ func (h *eventHub) remove(sub *Subscription) {
 // publish delivers to every subscriber without blocking on any of them.
 func (h *eventHub) publish(ev Event) {
 	h.mu.Lock()
+	h.seq++
+	ev.Seq = h.seq
 	subs := make([]*Subscription, 0, len(h.subs))
 	for sub := range h.subs {
 		subs = append(subs, sub)

@@ -91,6 +91,7 @@ func (s *Server) restore() {
 	defer s.mu.Unlock()
 	s.session = restored
 	s.lastSaved = data
+	s.dropRestoredRelaysLocked()
 
 	// Conversations already being resumed in this pass: two panes that were
 	// in the same one must not both be started back in it (herdr's
