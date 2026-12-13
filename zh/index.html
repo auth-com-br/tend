@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>tend — 从工单和错误到 PR，交给智能体</title>
+  <title>tend，从工单和错误到 PR，交给智能体</title>
   <meta name="description" content="tend 接收 GitHub issue 和生产环境错误，创建 worktree，并把任务交给你的编程智能体。你在同一个屏幕上跟进所有智能体，并关闭已解决的问题。">
-  <meta property="og:title" content="tend — 从工单和错误到 PR，交给智能体">
+  <meta property="og:title" content="tend，从工单和错误到 PR，交给智能体">
   <meta property="og:description" content="tend 接收 GitHub issue 和生产环境错误，创建 worktree，并把任务交给你的编程智能体。你在同一个屏幕上跟进所有智能体，并关闭已解决的问题。">
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
   <meta property="og:image" content="https://tend.auth.com.br/img/session.png">
@@ -17,10 +17,11 @@
   <link rel="alternate" hreflang="zh-CN" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="zh" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="x-default" href="https://tend.auth.com.br/">
-  <link rel="stylesheet" href="../site.css?v=b5de245e04">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&amp;family=Atkinson+Hyperlegible+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="../img/demo-poster.png" fetchpriority="high">
+  <link rel="stylesheet" href="../site.css?v=7a4bc0ce00">
   <script>(function(){
   if (location.protocol === 'file:') return;
   var KEY = 'tend-lang';
@@ -93,246 +94,252 @@
 })();</script>
 </head>
 <body>
+  <p class="announce"><a href="#plugins">插件来了，WhatsApp 插件免费</a></p>
   <header class="bar">
-    <a class="mark" href="#top"><img src="../icon.svg" alt="" width="24" height="24">tend</a>
-    <nav>
-      <a href="#new"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M6.3 6.3l2.8 2.8m5.8 5.8 2.8 2.8m0-11.4-2.8 2.8m-5.8 5.8-2.8 2.8"/></svg>新功能</a>
-      <a class="nav-hot" href="#plugins"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0Zm6 10v5"/></svg>插件</a>
-      <a href="#desktop"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>桌面版</a>
-      <a href="#tools"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>工具</a>
-      <a href="#phone"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>手机</a>
-      <a href="#faq"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>常见问题</a>
-      <a href="https://github.com/auth-com-br/tend"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/></svg>GitHub<span class="nav-star-count" data-star-count data-stars-label="GitHub 星标数" data-star-singular="星标" data-star-plural="星标" hidden><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg><span data-star-value></span> <span data-star-unit>星标</span></span></a>
-      <span class="langs"><a href="../pt/" data-lang="pt" onclick="try{localStorage.setItem('tend-lang','pt')}catch(e){}">pt</a> · <a href="../" data-lang="en" onclick="try{localStorage.setItem('tend-lang','en')}catch(e){}">en</a> · <a href="../es/" data-lang="es" onclick="try{localStorage.setItem('tend-lang','es')}catch(e){}">es</a> · <a href="../ja/" data-lang="ja" onclick="try{localStorage.setItem('tend-lang','ja')}catch(e){}">ja</a> · <a href="./" data-lang="zh" aria-current="page" onclick="try{localStorage.setItem('tend-lang','zh')}catch(e){}">zh</a></span>
-      <a class="nav-cta" href="#install">安装</a>
-    </nav>
+    <div class="container bar-in">
+      <a class="mark" href="#top"><img src="../icon.svg" alt="" width="24" height="24">tend</a>
+      <nav class="bar-nav" aria-label="tend">
+        <a href="#new">新功能</a>
+        <a href="#plugins">插件</a>
+        <a href="#desktop">桌面版</a>
+        <a href="#tools">工具</a>
+        <a href="#phone">手机</a>
+        <a href="#faq">常见问题</a>
+        <a class="bar-gh" href="https://github.com/auth-com-br/tend">GitHub</a>
+      </nav>
+      <ul class="langs">
+        <li><a href="../pt/" data-lang="pt" onclick="try{localStorage.setItem('tend-lang','pt')}catch(e){}">pt</a></li>
+        <li><a href="../" data-lang="en" onclick="try{localStorage.setItem('tend-lang','en')}catch(e){}">en</a></li>
+        <li><a href="../es/" data-lang="es" onclick="try{localStorage.setItem('tend-lang','es')}catch(e){}">es</a></li>
+        <li><a href="../ja/" data-lang="ja" onclick="try{localStorage.setItem('tend-lang','ja')}catch(e){}">ja</a></li>
+        <li><a href="./" data-lang="zh" aria-current="page" onclick="try{localStorage.setItem('tend-lang','zh')}catch(e){}">zh</a></li>
+      </ul>
+      <a class="btn btn--primary bar-cta" href="#install">安装</a>
+    </div>
   </header>
 
   <main id="top">
     <section class="hero">
-      <div class="hero-text">
-        <a class="hero-pill" href="#plugins"><b>新</b>插件来了 —— WhatsApp 插件免费<span class="arrow" aria-hidden="true">→</span></a>
-        <h1>从工单到 pull request， <span class="h-dim">与智能体一起。</span></h1>
-        <p class="deck">为 AI 编程智能体打造的终端。tend 接过 GitHub issue 或线上错误，打开一个 worktree，交给 Claude Code、Codex 或你使用的任何智能体——并在一个屏幕上显示所有智能体：正在工作、等待你、或已完成。</p>
-        <p class="hero-actions">
-          <a class="btn primary" href="#install"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>安装</a>
-          <a class="btn github-star" href="https://github.com/auth-com-br/tend" target="_blank" rel="noopener noreferrer"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/></svg>在 GitHub 上点亮星标<span class="star-count" data-star-count data-stars-label="GitHub 星标数" data-star-singular="星标" data-star-plural="星标" hidden><span data-star-value></span> <span data-star-unit>星标</span></span></a>
-        </p>
-        <p class="hero-os">Linux 和 macOS · Windows 通过 WSL · 单一二进制，开源</p>
-        <dl class="hero-stats">
-          <div><dt>9+</dt><dd>可识别的代理</dd></div>
-          <div><dt>0</dt><dd>收集的数据</dd></div>
-          <div><dt>1</dt><dd>个二进制文件，无需运行环境</dd></div>
-        </dl>
+      <div class="container hero-grid">
+        <div class="hero-text">
+          <h1>从工单到 pull request，与智能体一起。</h1>
+          <p class="lead">为 AI 编程智能体打造的终端。tend 接过 GitHub issue 或线上错误，打开一个 worktree，交给 Claude Code、Codex 或你使用的任何智能体，并在一个屏幕上显示所有智能体：正在工作、等待你、或已完成。</p>
+          <p class="actions">
+            <a class="btn btn--primary" href="#install"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>安装</a>
+            <a class="btn github-star" href="https://github.com/auth-com-br/tend" target="_blank" rel="noopener noreferrer"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/></svg>在 GitHub 上点亮星标<span class="star-count" data-star-count data-stars-label="GitHub 星标数" data-star-singular="星标" data-star-plural="星标" hidden><span data-star-value></span> <span data-star-unit>星标</span></span></a>
+          </p>
+        </div>
+        <div class="hero-shot">
+          <video id="stage" autoplay muted loop playsinline preload="auto" poster="../img/demo-poster.png" width="1280" height="724" aria-label="终端里的 tend：左侧是 space 和智能体列表，一个 Claude Code 正在工作，另一个等待批准，旁边是文件面板">
+            <source src="../img/demo.webm" type="video/webm">
+            <source src="../img/demo.mp4" type="video/mp4">
+            <img src="../img/session.png" width="2948" height="1624" alt="终端里的 tend：左侧是 space 和智能体列表，一个 Claude Code 正在工作，另一个等待批准，旁边是文件面板">
+          </video>
+          <button class="stage-toggle" type="button" hidden data-pause="暂停录像" data-play="播放录像" aria-label="暂停录像"><svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg><svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg></button>
+        </div>
       </div>
-      <div class="hero-wall" aria-hidden="true"><div class="wall-grid">
-        <img src="../img/desktop.png" alt="" decoding="async">
-        <img src="../img/card-files.png" alt="" decoding="async">
-        <img src="../img/desktop-whatsapp.png" alt="" decoding="async">
-        <img src="../img/card-agents.png" alt="" decoding="async">
-        <img src="../img/session.png" alt="" decoding="async">
-        <img src="../img/card-mcp.png" alt="" decoding="async">
-        <img src="../img/desktop-agenda.png" alt="" decoding="async">
-        <img src="../img/card-companies.png" alt="" decoding="async">
-        <img src="../img/card-sleep.png" alt="" decoding="async">
-      </div></div>
     </section>
 
-    <section class="pillars">
-      <dl>
-        <div>
-          <dt>程序</dt>
-          <dd>会话是后台服务器。<kbd>ctrl</kbd><kbd>b</kbd> 再按 <kbd>d</kbd> 后智能体继续运行。再次打开 tend 会回到同样的窗格。</dd>
-        </div>
-        <div>
-          <dt>状态</dt>
-          <dd>窗格是 working、blocked 或 idle。标记来自屏幕上的内容 — 转圈、权限提示、等待中的 shell — 不是根据进程名猜测。</dd>
-        </div>
-        <div>
-          <dt>布局</dt>
-          <dd>space 容纳标签。标签容纳窗格。左右或上下分割，放大一个窗格，滚动历史，跳到停下来的智能体。</dd>
-        </div>
-      </dl>
-    </section>
-
-    <section id="install"
+    <section id="install" class="sec"
       data-copy="复制"
       data-copied="已复制"
       data-detected-linux="已检测 Linux"
       data-detected-macos="已检测 macOS"
       data-detected-windows="已检测 Windows"
       data-download="下载">
-      <h2>安装 <span class="os-detected" id="os-detected" hidden></span></h2>
-      <div class="os-tabs" role="tablist" aria-label="操作系统">
-        <button type="button" role="tab" id="tab-linux" data-os="linux" aria-selected="true" aria-controls="panel-unix">Linux</button>
-        <button type="button" role="tab" id="tab-darwin" data-os="darwin" aria-selected="false" aria-controls="panel-unix">macOS</button>
-        <button type="button" role="tab" id="tab-windows" data-os="windows" aria-selected="false" aria-controls="panel-windows">Windows</button>
-      </div>
-      <div id="panel-unix" class="install-panel" role="tabpanel" data-panel="unix">
-        <div class="cmd-wrap">
-          <pre class="cmd" id="install-cmd">curl -fsSL https://tend.auth.com.br/install.sh | sh</pre>
-          <button type="button" class="copy" data-copy="curl -fsSL https://tend.auth.com.br/install.sh | sh" data-label="复制" data-done="已复制">复制</button>
+      <div class="container install-grid">
+        <div class="install-head">
+          <h2>安装 <span class="os-detected" id="os-detected" hidden></span></h2>
+          <p class="lead">Linux 和 macOS，Windows 通过 WSL，单一二进制，开源</p>
         </div>
-        <p class="install-dl">
-          <a id="bin-link" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-amd64">下载 tend-linux-amd64</a>
-          <span class="sep">·</span>
-          <a id="bin-alt" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-arm64">arm64</a>
-          <span class="sep">·</span>
-          <a href="https://github.com/auth-com-br/tend/releases/latest">全部构建</a>
-        </p>
-        <p>将二进制放到 <code>~/.local/bin</code>（或 <code>$GOBIN</code> / <code>$TEND_INSTALL_DIR</code>）。优先使用适合此机器的发布包；否则用 Go 克隆并编译。</p>
-        <p class="note">从源码目录：<code>make install</code>。</p>
-      </div>
-      <div id="panel-windows" class="install-panel" role="tabpanel" data-panel="windows" hidden>
-        <p>tend 仅支持 Linux 和 macOS。没有 Windows 二进制文件。</p>
-        <p>在 Windows 上，请在 WSL 中运行 Linux 安装命令，或在 Unix 机器上克隆后执行 <code>make install</code>。 步骤见 <a href="https://github.com/auth-com-br/tend/blob/master/docs/WINDOWS.md">WSL 指南</a>。</p>
-      </div>
-    </section>
-
-    <section id="session" class="stage" aria-label="一个 tend 会话">
-      <div class="term shot">
-        <div class="term-chrome" aria-hidden="true">
-          <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">tend — work</span>
-        </div>
-        <video autoplay muted loop playsinline controls preload="metadata" poster="../img/demo-poster.png" width="1280" height="724" aria-label="终端里的 tend：左侧是 space 和智能体列表，一个 Claude Code 正在工作，另一个等待批准，旁边是文件面板">
-          <source src="../img/demo.webm" type="video/webm">
-          <source src="../img/demo.mp4" type="video/mp4">
-          <img src="../img/session.png" width="2948" height="1624" alt="终端里的 tend：左侧是 space 和智能体列表，一个 Claude Code 正在工作，另一个等待批准，旁边是文件面板">
-        </video>
-      </div>
-      <p class="stage-cap">一次真实的会话：一个智能体在工作，一个在等你批准命令，第三个在休眠，旁边是项目文件。没人看着的时候，服务器也还在。</p>
-    </section>
-
-    <section class="usage">
-      <p>不带参数时，tend 打开会话，若没有服务器则启动一个。<code>tend new -- claude</code> 打开窗格。<code>tend ls</code> 列出正在运行的。<code>-s NAME</code> 在旁边再开一个会话。</p>
-      <p>用 Go 写成。单一二进制。无 cgo。</p>
-    </section>
-
-    <section id="new" class="news">
-      <p class="eyebrow">新功能</p>
-      <h2>桌面版之后的新内容</h2>
-      <p class="deck">tend-desktop 持续成长：代理可以操作它的浏览器，录屏时它会隐藏你客户的名字，终端前缀键能做的事它也都能做。</p>
-      <div class="news-grid">
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><span class="news-tag">v0.21</span><h3>代理驾驭浏览器</h3><p>代理在窗口的浏览器标签页中打开网页，像人一样操作：阅读页面、点击、输入、填写表单、等待、截图 —— 通过 tend 的 MCP 服务器。选中一个元素，它就进入代理的上下文。</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/></svg></span><span class="news-tag">v0.21</span><h3>录屏模式</h3><p>一个键 —— 前缀 <kbd>V</kbd>，窗口中为 <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd> —— 把空间、代理、标签页和公司显示为“空间 2”“代理 3”，并模糊 WhatsApp 联系人。录视频时不暴露你为谁工作。</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01M10 21v-3h4v3"/></svg></span><span class="news-tag">v0.21</span><h3>窗口中的公司</h3><p>创建公司、勾选它的空间并显示：侧边栏只列出它的项目和代理；当你没在看的公司里有代理在等待时，会用 ! 提示。终端和窗口共享这一选择。</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg></span><span class="news-tag">v0.21</span><h3>窗口里的前缀键</h3><p>在窗格间移动并调整大小、跳到等待最久的代理、同时向所有窗格输入、在窗格历史中查找文字 —— <kbd>ctrl</kbd><kbd>shift</kbd> 加上你熟悉的键。</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span><span class="news-tag">v0.21</span><h3>窗格中的图像</h3><p>程序用 kitty 图形协议绘制的内容 —— chafa、timg、<code>kitten icat</code>、代理生成的图表 —— 会显示在窗口的窗格里。</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><span class="news-tag">v0.20</span><h3>窗口中的服务器</h3><p>你工作的机器集中在一个界面里，每台显示正在运行的内容：工作中的代理、等你的代理。选中一台，它会通过 ssh 在独立窗口中打开。</p></article>
-      </div>
-      <p class="news-foot">所有变更见 <a href="https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md">changelog</a>。</p>
-    </section>
-
-    <section id="plugins" class="plugins">
-      <p class="eyebrow">插件</p>
-      <h2>tend 通过插件扩展</h2>
-      <p class="deck">核心保持精简、开源、免费。你添加的东西 —— 你的消息、你公司的工具 —— 以插件形式提供，需要时启用，不需要时关闭。</p>
-      <article class="plugin-feature reveal">
-        <div class="plugin-body">
-          <div class="plugin-head">
-            <span class="plugin-logo"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12Z"/><path d="M9 10.5c.5 1.6 1.9 3 3.5 3.5l1.2-1 1.8.8"/></svg></span>
-            <span class="plugin-name"><strong>WhatsApp</strong><span>官方插件</span></span>
-            <span class="price free">免费</span>
+        <div class="install-box">
+          <div class="os-tabs" role="tablist" aria-label="操作系统">
+            <button type="button" role="tab" id="tab-linux" data-os="linux" aria-selected="true" aria-controls="panel-unix">Linux</button>
+            <button type="button" role="tab" id="tab-darwin" data-os="darwin" aria-selected="false" aria-controls="panel-unix">macOS</button>
+            <button type="button" role="tab" id="tab-windows" data-os="windows" aria-selected="false" aria-controls="panel-windows">Windows</button>
           </div>
-          <p>让你的 WhatsApp 待在代理旁边。它们阅读、搜索并回复客户的对话 —— 在你批准确切文本之前，什么都不会发出。</p>
-          <ul class="checks">
+          <div id="panel-unix" class="install-panel" role="tabpanel" data-panel="unix">
+            <div class="cmd-wrap">
+              <pre class="cmd" id="install-cmd">curl -fsSL https://tend.auth.com.br/install.sh | sh</pre>
+              <button type="button" class="btn copy" data-copy="curl -fsSL https://tend.auth.com.br/install.sh | sh" data-label="复制" data-done="已复制">复制</button>
+            </div>
+            <ul class="install-dl">
+              <li><a id="bin-link" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-amd64">下载 tend-linux-amd64</a></li>
+              <li><a id="bin-alt" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-arm64">arm64</a></li>
+              <li><a href="https://github.com/auth-com-br/tend/releases/latest">全部构建</a></li>
+            </ul>
+            <p>将二进制放到 <code>~/.local/bin</code>（或 <code>$GOBIN</code> / <code>$TEND_INSTALL_DIR</code>）。优先使用适合此机器的发布包；否则用 Go 克隆并编译。</p>
+            <p class="note">从源码目录：<code>make install</code>。</p>
+          </div>
+          <div id="panel-windows" class="install-panel" role="tabpanel" data-panel="windows" hidden>
+            <p>tend 仅支持 Linux 和 macOS。没有 Windows 二进制文件。</p>
+            <p>在 Windows 上，请在 WSL 中运行 Linux 安装命令，或在 Unix 机器上克隆后执行 <code>make install</code>。 步骤见 <a href="https://github.com/auth-com-br/tend/blob/master/docs/WINDOWS.md">WSL 指南</a>。</p>
+          </div>
+        </div>
+        <dl class="figures">
+          <div><dt class="reading">9+</dt><dd>可识别的代理</dd></div>
+          <div><dt class="reading">0</dt><dd>收集的数据</dd></div>
+          <div><dt class="reading">1</dt><dd>个二进制文件，无需运行环境</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="session" class="sec sec--band" aria-label="一个 tend 会话">
+      <div class="container">
+        <figure class="showcase">
+          <a class="shot" href="../img/session.png"><img src="../img/session.png" width="2948" height="1624" loading="lazy" decoding="async" alt="终端里的 tend：左侧是 space 和智能体列表，一个 Claude Code 正在工作，另一个等待批准，旁边是文件面板"></a>
+          <figcaption>一次真实的会话：一个智能体在工作，一个在等你批准命令，第三个在休眠，旁边是项目文件。没人看着的时候，服务器也还在。</figcaption>
+        </figure>
+        <dl class="panels pillars">
+          <div><dt>程序</dt><dd>会话是后台服务器。<kbd>ctrl</kbd><kbd>b</kbd> 再按 <kbd>d</kbd> 后智能体继续运行。再次打开 tend 会回到同样的窗格。</dd></div>
+          <div><dt>状态</dt><dd>窗格是 working、blocked 或 idle。标记来自屏幕上的内容（转圈、权限提示、等待中的 shell）不是根据进程名猜测。</dd></div>
+          <div><dt>布局</dt><dd>space 容纳标签。标签容纳窗格。左右或上下分割，放大一个窗格，滚动历史，跳到停下来的智能体。</dd></div>
+        </dl>
+        <div class="usage">
+          <p>不带参数时，tend 打开会话，若没有服务器则启动一个。<code>tend new -- claude</code> 打开窗格。<code>tend ls</code> 列出正在运行的。<code>-s NAME</code> 在旁边再开一个会话。</p>
+          <p>用 Go 写成。单一二进制。无 cgo。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="new" class="sec">
+      <div class="container trail-grid">
+        <div class="head">
+          <h2>桌面版之后的新内容</h2>
+          <p class="lead">tend-desktop 持续成长：代理可以操作它的浏览器，录屏时它会隐藏你客户的名字，终端前缀键能做的事它也都能做。</p>
+          <p class="note">所有变更见 <a href="https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md">changelog</a>。</p>
+        </div>
+      <ol class="trail">
+        <li><span class="trail-ver measured">v0.21</span><div><h3>代理驾驭浏览器</h3><p>代理在窗口的浏览器标签页中打开网页，像人一样操作：阅读页面、点击、输入、填写表单、等待、截图，通过 tend 的 MCP 服务器。选中一个元素，它就进入代理的上下文。</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>录屏模式</h3><p>一个键（前缀 <kbd>V</kbd>，窗口中为 <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd>）把空间、代理、标签页和公司显示为“空间 2”“代理 3”，并模糊 WhatsApp 联系人。录视频时不暴露你为谁工作。</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>窗口中的公司</h3><p>创建公司、勾选它的空间并显示：侧边栏只列出它的项目和代理；当你没在看的公司里有代理在等待时，会用 ! 提示。终端和窗口共享这一选择。</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>窗口里的前缀键</h3><p>在窗格间移动并调整大小、跳到等待最久的代理、同时向所有窗格输入、在窗格历史中查找文字，<kbd>ctrl</kbd><kbd>shift</kbd> 加上你熟悉的键。</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>窗格中的图像</h3><p>程序用 kitty 图形协议绘制的内容（chafa、timg、<code>kitten icat</code>、代理生成的图表）会显示在窗口的窗格里。</p></div></li>
+        <li><span class="trail-ver measured">v0.20</span><div><h3>窗口中的服务器</h3><p>你工作的机器集中在一个界面里，每台显示正在运行的内容：工作中的代理、等你的代理。选中一台，它会通过 ssh 在独立窗口中打开。</p></div></li>
+      </ol>
+      </div>
+    </section>
+
+    <section id="plugins" class="sec">
+      <div class="container">
+        <div class="head head--split">
+          <h2>tend 通过插件扩展</h2>
+          <p class="lead">核心保持精简、开源、免费。你添加的东西（你的消息、你公司的工具）以插件形式提供，需要时启用，不需要时关闭。</p>
+        </div>
+        <article class="wa">
+          <div class="wa-body">
+            <h3>WhatsApp</h3>
+            <p class="by">官方插件 <span class="chip chip--person">免费</span></p>
+            <p>让你的 WhatsApp 待在代理旁边。它们阅读、搜索并回复客户的对话，在你批准确切文本之前，什么都不会发出。</p>
+            <ul class="checks">
             <li>像 WhatsApp Web 一样，用二维码关联你的号码</li>
             <li>代理阅读、搜索并拟定回复；每一条由你批准</li>
             <li>语音消息在你自己的机器上转写</li>
             <li>照片和 PDF 交给代理查看</li>
             <li>一键把消息变成任务</li>
             <li>重新导入旧对话，并再次向手机请求其中的照片（下一版本）</li>
-          </ul>
-          <p class="plugin-actions">
-            <span class="plugin-how"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>在窗口的“插件”中安装</span>
-            <code>tend plugin store install whatsapp</code>
-          </p>
-          <p class="plugin-fine">它像 WhatsApp Web 一样把你的号码关联为配套设备 —— 这违反 WhatsApp 的条款，tend 会在关联前告知。保存的内容留在你的机器上，断开连接即全部删除。</p>
+            </ul>
+            <p class="wa-actions">
+            <span class="plugin-how">在窗口的“插件”中安装</span>
+            <code class="measured">tend plugin store install whatsapp</code>
+            </p>
+            <p class="note">它像 WhatsApp Web 一样把你的号码关联为配套设备，这违反 WhatsApp 的条款，tend 会在关联前告知。保存的内容留在你的机器上，断开连接即全部删除。</p>
+          </div>
+          <a class="shot" href="../img/desktop-whatsapp.png"><img src="../img/desktop-whatsapp.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a>
+        </article>
+        <div class="panels plugin-panels">
+          <article>
+            <h3>dsh，终端里的 DeepSeek</h3>
+            <p class="by">官方插件 <span class="chip">即将推出</span></p>
+            <p>基于 DeepSeek Harness、与 DeepSeek 模型对话的终端聊天：工具调用折叠成单元，思考过程可折叠，主题取自你的终端。作为插件，它无需 sudo 安装到你的主目录，并在 tend 窗格中打开，<code>dsh</code> 也可在任何终端中使用。</p>
+            <p class="note">现已可单独使用：<a href="https://auth-com-br.github.io/dsh-tui/">dsh 页面</a>。</p>
+          </article>
+          <article>
+            <h3>更多插件即将到来</h3>
+            <p class="by"><span class="chip">即将推出</span></p>
+            <p>我们正在为你在 tend 中的工作方式打造新的官方插件。敬请关注。</p>
+          </article>
+          <article>
+            <h3>安装任何插件</h3>
+            <p>插件就是带有清单的文件夹：动作、对会话事件的钩子、自己的窗格、链接处理器。一行命令从 GitHub 安装，关闭也一样快。</p>
+            <pre class="cmd">tend plugin install owner/repo</pre>
+          </article>
+          <article>
+            <h3>编写你自己的插件</h3>
+            <p>公开的 Go SDK（会话的套接字、API 客户端、为插件工具提供的 MCP 服务器）让团队的集成放在自己的仓库里。</p>
+            <pre class="cmd">import "github.com/auth-com-br/tend/sdk/api"</pre>
+          </article>
         </div>
-        <a class="plugin-shot" href="../img/desktop-whatsapp.png"><img src="../img/desktop-whatsapp.png" width="1280" height="800" loading="lazy" alt=""></a>
-      </article>
-      <div class="plugin-grid two">
-        <article class="plugin-card reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>dsh —— 终端里的 DeepSeek<span class="price soon">即将推出</span></h3>
-          <p class="plugin-by">官方插件</p>
-          <p>基于 DeepSeek Harness、与 DeepSeek 模型对话的终端聊天：工具调用折叠成单元，思考过程可折叠，主题取自你的终端。作为插件，它无需 sudo 安装到你的主目录，并在 tend 窗格中打开 —— <code>dsh</code> 也可在任何终端中使用。</p>
-          <p class="plugin-link">现已可单独使用：<a href="https://auth-com-br.github.io/dsh-tui/">dsh 页面</a>。</p>
-        </article>
-        <article class="plugin-card soon reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>更多插件即将到来<span class="price soon">即将推出</span></h3>
-          <p>我们正在为你在 tend 中的工作方式打造新的官方插件。敬请关注。</p>
-        </article>
-      </div>
-      <div class="plugin-grid two">
-        <article class="plugin-card reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>安装任何插件</h3>
-          <p>插件就是带有清单的文件夹：动作、对会话事件的钩子、自己的窗格、链接处理器。一行命令从 GitHub 安装，关闭也一样快。</p>
-          <pre class="cmd">tend plugin install owner/repo</pre>
-        </article>
-        <article class="plugin-card reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M14 5l-4 14"/></svg>编写你自己的插件</h3>
-          <p>公开的 Go SDK —— 会话的套接字、API 客户端、为插件工具提供的 MCP 服务器 —— 让团队的集成放在自己的仓库里。</p>
-          <pre class="cmd go">import "github.com/auth-com-br/tend/sdk/api"</pre>
-        </article>
       </div>
     </section>
 
-    <section id="desktop">
-      <p class="badge-new">v0.19 新增</p>
-      <h2>tend 也有窗口版</h2>
-      <p class="deck">tend-desktop 是在原生窗口中打开的同一个会话 —— 基于 Qt，内部没有浏览器引擎。可以同时打开终端和窗口，关掉任意一个，智能体都会继续运行。终端能做的它都能做，另外还有日程、WhatsApp，以及文件、Issue、错误和工单的侧栏。</p>
-      <div class="stage">
-        <a class="desktop-shot" href="../img/desktop.png"><img src="../img/desktop.png" width="1280" height="800" loading="lazy" alt="每个智能体都显示自己的标志，等待你的排在最上面；从终端查看的日程；右侧是项目文件。"></a>
-        <p class="stage-cap">每个智能体都显示自己的标志，等待你的排在最上面；从终端查看的日程；右侧是项目文件。</p>
-      </div>
-      <div class="cards">
-        <article class="card"><a class="card-shot" href="../img/desktop-agenda.png"><img src="../img/desktop-agenda.png" loading="lazy" alt=""></a><h3>日程</h3><p>按日、周或月查看任务。拖到另一个时间，拉长让它持续更久，设置每周一或每月 5 号重复。逾期和无日期的任务在旁边等待；智能体也能规划和整理它们。</p></article>
-        <article class="card"><a class="card-shot" href="../img/desktop-whatsapp.png"><img src="../img/desktop-whatsapp.png" loading="lazy" alt=""></a><h3>像聊天软件一样的 WhatsApp</h3><p>你的聊天有独立的界面。智能体可以阅读、搜索并提议回复 —— 在你确认确切文字之前什么都不会发出。把鼠标悬停在一条消息上，它就能变成任务。</p></article>
-        <article class="card plain"><h3>智能体能听也能看</h3><p>语音消息只在需要时、用轻量模型在你自己的电脑上转写。照片和 PDF 交给智能体查看。</p></article>
-        <article class="card plain"><h3>文件与审阅</h3><p>项目文件树、搜索、改动和并排 diff；对某一行的评论会发给写下它的智能体。</p></article>
-        <article class="card plain"><h3>一个会话，两种界面</h3><p>在终端开始，在窗口继续，或者两者都用。桌面通知会带你到需要你的智能体。</p></article>
-        <article class="card plain"><h3>为你的桌面而做</h3><p>自带标题栏，按钮顺序跟随你的系统，随系统切换明暗，Ctrl+Shift+P 打开命令面板，Ctrl+Shift+A 打开日程。</p></article>
-      </div>
-      <h3 class="dl-h">下载窗口版</h3>
-      <p class="dl-links">
-        <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.23.0/tend-desktop_0.23.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 (.deb)</a>
+    <section id="desktop" class="sec">
+      <div class="container">
+        <div class="head head--split">
+          <h2>tend 也有窗口版</h2>
+          <div>
+            <p class="lead">tend-desktop 是在原生窗口中打开的同一个会话，基于 Qt，内部没有浏览器引擎。可以同时打开终端和窗口，关掉任意一个，智能体都会继续运行。终端能做的它都能做，另外还有日程、WhatsApp，以及文件、Issue、错误和工单的侧栏。</p>
+            <p class="since"><span class="chip chip--cool">v0.19 新增</span></p>
+          </div>
+        </div>
+        <figure class="showcase">
+          <a class="shot" href="../img/desktop.png"><img src="../img/desktop.png" width="1280" height="800" loading="lazy" decoding="async" alt="每个智能体都显示自己的标志，等待你的排在最上面；从终端查看的日程；右侧是项目文件。"></a>
+          <figcaption>每个智能体都显示自己的标志，等待你的排在最上面；从终端查看的日程；右侧是项目文件。</figcaption>
+        </figure>
+        <div class="desk-grid">
+          <a class="shot" href="../img/desktop-agenda.png"><img src="../img/desktop-agenda.png" width="1280" height="800" loading="lazy" decoding="async" alt="日程"></a>
+          <dl class="rows">
+        <div class="row"><dt>日程</dt><dd>按日、周或月查看任务。拖到另一个时间，拉长让它持续更久，设置每周一或每月 5 号重复。逾期和无日期的任务在旁边等待；智能体也能规划和整理它们。</dd></div>
+        <div class="row"><dt>像聊天软件一样的 WhatsApp</dt><dd>你的聊天有独立的界面。智能体可以阅读、搜索并提议回复，在你确认确切文字之前什么都不会发出。把鼠标悬停在一条消息上，它就能变成任务。</dd></div>
+        <div class="row"><dt>智能体能听也能看</dt><dd>语音消息只在需要时、用轻量模型在你自己的电脑上转写。照片和 PDF 交给智能体查看。</dd></div>
+        <div class="row"><dt>文件与审阅</dt><dd>项目文件树、搜索、改动和并排 diff；对某一行的评论会发给写下它的智能体。</dd></div>
+        <div class="row"><dt>一个会话，两种界面</dt><dd>在终端开始，在窗口继续，或者两者都用。桌面通知会带你到需要你的智能体。</dd></div>
+        <div class="row"><dt>为你的桌面而做</dt><dd>自带标题栏，按钮顺序跟随你的系统，随系统切换明暗，Ctrl+Shift+P 打开命令面板，Ctrl+Shift+A 打开日程。</dd></div>
+          </dl>
+        </div>
+        <div class="download">
+          <h3>下载窗口版</h3>
+          <p class="dl-links">
+        <a class="btn btn--primary" href="https://github.com/auth-com-br/tend/releases/download/v0.23.0/tend-desktop_0.23.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 (.deb)</a>
         <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.23.0/tend-desktop-0.23.0-x86_64.AppImage"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Any Linux (AppImage)</a>
-      </p>
-      <p class="note">在 Ubuntu 26.04 上用 Qt 6.10 构建并为其打包：只有一个文件，tend 已包含在内，用 <code>sudo apt install ./tend-desktop_0.23.0_amd64.deb</code> 安装。安装后，窗口会自行更新，并更新 tend 和插件。其他 Linux 请从源码构建（make desktop）。WhatsApp 是插件，在窗口的“插件”中安装；它以 WhatsApp Web 的方式关联你的号码，这违反 WhatsApp 的条款。暂无 macOS 和 Windows 窗口版。 任何 Linux 都可以用 AppImage，它自带 Qt、浏览器和 tend，也会自行更新。 <a href="https://github.com/auth-com-br/tend/releases/tag/v0.23.0">该版本的全部文件</a></p>
+          </p>
+          <p class="note">在 Ubuntu 26.04 上用 Qt 6.10 构建并为其打包：只有一个文件，tend 已包含在内，用 <code>sudo apt install ./tend-desktop_0.23.0_amd64.deb</code> 安装。安装后，窗口会自行更新，并更新 tend 和插件。其他 Linux 请从源码构建（make desktop）。WhatsApp 是插件，在窗口的“插件”中安装；它以 WhatsApp Web 的方式关联你的号码，这违反 WhatsApp 的条款。暂无 macOS 和 Windows 窗口版。 任何 Linux 都可以用 AppImage，它自带 Qt、浏览器和 tend，也会自行更新。 <a href="https://github.com/auth-com-br/tend/releases/tag/v0.23.0">该版本的全部文件</a></p>
+        </div>
+      </div>
     </section>
 
-    <section id="tools">
-      <h2>空间上方的工具</h2>
-      <p class="note">侧边栏顶部的按钮，每个都可在前缀后用一个键打开。</p>
-      <div class="cards">
-        <article class="card"><a class="card-shot" href="../img/card-files.png"><img src="../img/card-files.png" loading="lazy" alt=""></a><h3>文件 <kbd>f</kbd></h3><p>窗格旁的面板：项目的文件树、在其中搜索，以及 git 改动 — diff、暂存、提交、推送。它跟随你正在工作的窗格。 也支持 Jujutsu 仓库。</p></article>
-        <article class="card"><a class="card-shot" href="../img/card-agents.png"><img src="../img/card-agents.png" loading="lazy" alt=""></a><h3>代理 <kbd>A</kbd></h3><p>tend 认识的代理 CLI — Claude Code、Codex、Gemini CLI、Cursor、OpenCode 等 — 这台机器装了哪些，以及其余的安装命令，确认后在标签页中运行。</p></article>
-        <article class="card"><a class="card-shot" href="../img/card-sleep.png"><img src="../img/card-sleep.png" loading="lazy" alt=""></a><h3>休眠的智能体</h3><p>重启之后，只有当你切换到某个智能体的窗格时它才会启动，并回到原来的对话。空闲的智能体会自动释放内存，因此多个项目里的二十个智能体也不会拖慢机器。</p></article>
-        <article class="card"><a class="card-shot" href="../img/card-mcp.png"><img src="../img/card-mcp.png" loading="lazy" alt=""></a><h3>MCP 服务器 <kbd>M</kbd></h3><p>所有智能体的 MCP 服务器集中在一张表格里：在任意智能体中开启或关闭、测试、复制到另一个智能体、用一行添加。</p></article>
-        <article class="card"><a class="card-shot" href="../img/card-perm.png"><img src="../img/card-perm.png" loading="lazy" alt=""></a><h3>权限 <kbd>P</kbd></h3><p>每个智能体无需询问即可执行的操作，分全局和项目：在允许、询问、拒绝之间切换规则，或用你的编辑器打开文件。</p></article>
-        <article class="card"><a class="card-shot" href="../img/card-companies.png"><img src="../img/card-companies.png" loading="lazy" alt=""></a><h3>公司 <kbd>O</kbd></h3><p>同时为多家公司工作？把每家公司的 space 放在一起并选择一家：侧边栏只显示该公司的项目和智能体，其他公司里等待的智能体仍会提示。</p></article>
-        <article class="card plain"><h3>GitHub · GitLab <kbd>I</kbd></h3><p>通过 <code>gh</code> 查看项目的 issue 和 pull request。评论、关闭、打标签、合并。在 issue 上按 <kbd>w</kbd> 会为它创建 worktree，并在其中启动你的代理去完成它。 GitLab（gitlab.com 或公司自建的）上的项目同样可用，包括合并请求。</p></article>
-        <article class="card plain"><h3>会话 <kbd>S</kbd></h3><p>本机所有 Claude Code 对话，按标题列出。输入即可搜索，回车在原目录的新标签页中恢复，标记旧会话并删除。</p></article>
-        <article class="card plain"><h3>错误 <kbd>E</kbd> <kbd>T</kbd></h3><p>你的系统的 GlitchTip 服务器捕获的错误，支持多个服务器。打开错误查看堆栈；<kbd>f</kbd> 交给智能体，<kbd>w</kbd> 在 worktree 中修复，<kbd>ctrl</kbd><kbd>x</kbd> 标记解决。每个项目可以打开自己的服务器。 Linear、Jira 和 ClickUp 的工单有自己的面板 <kbd>T</kbd>，同样可以交给智能体。</p></article>
-        <article class="card plain"><h3>浏览器与上下文 <kbd>B</kbd> <kbd>C</kbd></h3><p>带 tend 扩展的 Chromium、Chrome 或 Edge 窗口：在页面上选取元素，为每个写下要求，先在上下文面板中查看，再发送给代理。</p></article>
-        <article class="card plain"><h3>在手机上</h3><p><code>tend web</code> 为你的手机提供一个页面，可在家庭网络或 VPN 中访问：每个智能体及其状态、实时屏幕、发送消息的输入框，以及智能体需要你时的提醒。只能操作智能体，绝不是 shell。</p></article>
-        <article class="card plain"><h3>更新</h3><p>tend 会发现新版本并提示。在更新说明中按 <kbd>u</kbd> 即可安装，并在不停止窗格中程序的情况下把会话迁移过去。</p></article>
-        <article class="card plain"><h3>智能体团队</h3><p><code>tend claude-teams</code> 以开启智能体团队的方式启动 Claude Code，它创建的每个队友都会作为旁边的 tend 窗格打开——带名字和状态，团队结束时关闭。</p></article>
-        <article class="card plain"><h3>能启动智能体的智能体</h3><p><code>tend mcp serve</code> 让智能体获得工具：在你的会话里启动另一个智能体、交给它任务、等待并读取答复。你对哪些智能体可以运行的规则依然有效。</p></article>
-        <article class="card plain"><h3>每个智能体的花费</h3><p>每个智能体的上下文占用了多少，对话花掉的 token 和费用，以及用量上限和重置时间——快用完前提醒你，并可<em>在上限重置后继续</em>，自动接着干。</p></article>
-        <article class="card plain"><h3>审阅智能体的工作</h3><p>在文件面板的变更里，对 diff 的某一行按 <kbd>r</kbd>，就能直接给做出改动的智能体写评论。确认无误后，<kbd>M</kbd> 合并该 worktree 的分支，或 <kbd>R</kbd> 打开拉取请求。</p></article>
-        <article class="card plain"><h3>布局</h3><p><code>tend layout open work</code> 从一个文件一次搭好整套环境——空间、标签页、分屏以及每个窗格运行什么。<kbd>y</kbd> 同时向一个标签页的所有窗格输入。侧边栏可以放在右边，标签页放在底部，没在用的窗格可以变暗。</p></article>
-        <article class="card plain"><h3>防护</h3><p>不经确认就运行的智能体有时会删掉不该删的东西。开启防护后，会破坏工作的命令——项目外的 <code>rm -rf</code>、force push、<code>DROP DATABASE</code>、删除 Docker 卷——会先问你，或被拒绝，并记录下来。</p></article>
-      </div>
-      <div class="mocks">
-        <div class="stage">
-      <div class="term">
-        <div class="term-chrome" aria-hidden="true">
-          <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">tend — issues</span>
+    <section id="tools" class="sec">
+      <div class="container">
+        <div class="head head--split">
+          <h2>空间上方的工具</h2>
+          <p class="lead">侧边栏顶部的按钮，每个都可在前缀后用一个键打开。</p>
         </div>
-        <pre class="issues-mock"><span class="accent pick">GITHUB ISSUES · acme/shop</span>                              <span class="dim">4 of 4</span>
+        <div class="bento">
+        <article class="tool tool--shot"><a class="shot" href="../img/card-files.png"><img src="../img/card-files.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>文件 <kbd>f</kbd></h3><p>窗格旁的面板：项目的文件树、在其中搜索，以及 git 改动，diff、暂存、提交、推送。它跟随你正在工作的窗格。 也支持 Jujutsu 仓库。</p></article>
+        <article class="tool tool--shot"><a class="shot" href="../img/card-agents.png"><img src="../img/card-agents.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>代理 <kbd>A</kbd></h3><p>tend 认识的代理 CLI（Claude Code、Codex、Gemini CLI、Cursor、OpenCode 等）这台机器装了哪些，以及其余的安装命令，确认后在标签页中运行。</p></article>
+        <article class="tool tool--shot"><a class="shot" href="../img/card-sleep.png"><img src="../img/card-sleep.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>休眠的智能体</h3><p>重启之后，只有当你切换到某个智能体的窗格时它才会启动，并回到原来的对话。空闲的智能体会自动释放内存，因此多个项目里的二十个智能体也不会拖慢机器。</p></article>
+        <article class="tool tool--shot"><a class="shot" href="../img/card-mcp.png"><img src="../img/card-mcp.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>MCP 服务器 <kbd>M</kbd></h3><p>所有智能体的 MCP 服务器集中在一张表格里：在任意智能体中开启或关闭、测试、复制到另一个智能体、用一行添加。</p></article>
+        <article class="tool tool--shot"><a class="shot" href="../img/card-perm.png"><img src="../img/card-perm.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>权限 <kbd>P</kbd></h3><p>每个智能体无需询问即可执行的操作，分全局和项目：在允许、询问、拒绝之间切换规则，或用你的编辑器打开文件。</p></article>
+        <article class="tool tool--shot"><a class="shot" href="../img/card-companies.png"><img src="../img/card-companies.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>公司 <kbd>O</kbd></h3><p>同时为多家公司工作？把每家公司的 space 放在一起并选择一家：侧边栏只显示该公司的项目和智能体，其他公司里等待的智能体仍会提示。</p></article>
+        </div>
+        <dl class="rows rows--two">
+        <div class="row"><dt>GitHub, GitLab <kbd>I</kbd></dt><dd>通过 <code>gh</code> 查看项目的 issue 和 pull request。评论、关闭、打标签、合并。在 issue 上按 <kbd>w</kbd> 会为它创建 worktree，并在其中启动你的代理去完成它。 GitLab（gitlab.com 或公司自建的）上的项目同样可用，包括合并请求。</dd></div>
+        <div class="row"><dt>会话 <kbd>S</kbd></dt><dd>本机所有 Claude Code 对话，按标题列出。输入即可搜索，回车在原目录的新标签页中恢复，标记旧会话并删除。</dd></div>
+        <div class="row"><dt>错误 <kbd>E</kbd> <kbd>T</kbd></dt><dd>你的系统的 GlitchTip 服务器捕获的错误，支持多个服务器。打开错误查看堆栈；<kbd>f</kbd> 交给智能体，<kbd>w</kbd> 在 worktree 中修复，<kbd>ctrl</kbd><kbd>x</kbd> 标记解决。每个项目可以打开自己的服务器。 Linear、Jira 和 ClickUp 的工单有自己的面板 <kbd>T</kbd>，同样可以交给智能体。</dd></div>
+        <div class="row"><dt>浏览器与上下文 <kbd>B</kbd> <kbd>C</kbd></dt><dd>带 tend 扩展的 Chromium、Chrome 或 Edge 窗口：在页面上选取元素，为每个写下要求，先在上下文面板中查看，再发送给代理。</dd></div>
+        <div class="row"><dt>在手机上</dt><dd><code>tend web</code> 为你的手机提供一个页面，可在家庭网络或 VPN 中访问：每个智能体及其状态、实时屏幕、发送消息的输入框，以及智能体需要你时的提醒。只能操作智能体，绝不是 shell。</dd></div>
+        <div class="row"><dt>更新</dt><dd>tend 会发现新版本并提示。在更新说明中按 <kbd>u</kbd> 即可安装，并在不停止窗格中程序的情况下把会话迁移过去。</dd></div>
+        <div class="row"><dt>智能体团队</dt><dd><code>tend claude-teams</code> 以开启智能体团队的方式启动 Claude Code，它创建的每个队友都会作为旁边的 tend 窗格打开，带名字和状态，团队结束时关闭。</dd></div>
+        <div class="row"><dt>能启动智能体的智能体</dt><dd><code>tend mcp serve</code> 让智能体获得工具：在你的会话里启动另一个智能体、交给它任务、等待并读取答复。你对哪些智能体可以运行的规则依然有效。</dd></div>
+        <div class="row"><dt>每个智能体的花费</dt><dd>每个智能体的上下文占用了多少，对话花掉的 token 和费用，以及用量上限和重置时间，快用完前提醒你，并可<em>在上限重置后继续</em>，自动接着干。</dd></div>
+        <div class="row"><dt>审阅智能体的工作</dt><dd>在文件面板的变更里，对 diff 的某一行按 <kbd>r</kbd>，就能直接给做出改动的智能体写评论。确认无误后，<kbd>M</kbd> 合并该 worktree 的分支，或 <kbd>R</kbd> 打开拉取请求。</dd></div>
+        <div class="row"><dt>布局</dt><dd><code>tend layout open work</code> 从一个文件一次搭好整套环境，空间、标签页、分屏以及每个窗格运行什么。<kbd>y</kbd> 同时向一个标签页的所有窗格输入。侧边栏可以放在右边，标签页放在底部，没在用的窗格可以变暗。</dd></div>
+        <div class="row"><dt>防护</dt><dd>不经确认就运行的智能体有时会删掉不该删的东西。开启防护后，会破坏工作的命令（项目外的 <code>rm -rf</code>、force push、<code>DROP DATABASE</code>、删除 Docker 卷）会先问你，或被拒绝，并记录下来。</dd></div>
+        </dl>
+        <div class="mocks">
+          <figure class="mock">
+      <div class="term">
+        <pre class="issues-mock"><span class="accent pick">GITHUB ISSUES   ana/shop</span>                              <span class="dim">4 of 4</span>
 <span class="chip on"> open </span> <span class="dim"> assigned to me   created by me   closed </span>   <span class="accent pick">Issues</span> <span class="dim">Pull requests</span>
 <span class="dim">search</span> label:bug<span class="caret"> </span>
 
@@ -342,39 +349,41 @@
 <span class="accent">38</span>    Dark mode for the settings page    <span class="dim">enhancement  ana      2d</span>
 <span class="accent">35</span>    Export orders as CSV               <span class="dim">enhancement  carla    5d</span>
 
-<span class="dim">enter open · w start work · c comment · x close · → pull requests · esc</span></pre>
+<span class="dim">enter open   w start work   c comment   x close   → pull requests   esc</span></pre>
       </div>
 
-          <p class="stage-cap">issue 面板（prefix+I）。在 #42 上按 <kbd>w</kbd>，会在 <code>issue-42-checkout-button-is-grey</code> 上创建 worktree 并在其中启动你的代理。</p>
-        </div>
-        <div class="stage">
+            <figcaption>issue 面板（prefix+I）。在 #42 上按 <kbd>w</kbd>，会在 <code>issue-42-checkout-button-is-grey</code> 上创建 worktree 并在其中启动你的代理。</figcaption>
+          </figure>
+          <figure class="mock">
       <div class="term">
-        <div class="term-chrome" aria-hidden="true">
-          <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">tend — sessions</span>
-        </div>
-        <pre class="issues-mock"><span class="accent pick">AGENT SESSIONS</span>                               <span class="dim">2 marked · 5 of 38</span>
+        <pre class="issues-mock"><span class="accent pick">AGENT SESSIONS</span>                               <span class="dim">2 marked   5 of 38</span>
 <span class="dim">search</span> shop<span class="caret"> </span>
 
-  <span class="accent">●</span> Checkout redesign            <span class="dim">acme/shop       now   4.2M</span>
-    Footer links overlap         <span class="dim">acme/shop        3h   812K</span>
-<span class="sel"><span class="accent">✓</span>   Orders CSV export            acme/shop       34d   1.9M </span>
-<span class="accent">✓</span>   Old payment experiment       <span class="dim">acme/shop       41d    96K</span>
+  <span class="accent">●</span> Checkout redesign            <span class="dim">ana/shop       now   4.2M</span>
+    Footer links overlap         <span class="dim">ana/shop        3h   812K</span>
+<span class="sel"><span class="accent">✓</span>   Orders CSV export            ana/shop       34d   1.9M </span>
+<span class="accent">✓</span>   Old payment experiment       <span class="dim">ana/shop       41d    96K</span>
   <span class="dim">✗ Shop setup as root           root/shop       52d   220K</span>
 
-<span class="dim">type to search · enter resume · tab mark · ^o 30+ days · ^d delete · esc</span>
-<span class="dim">● open in a pane · ✗ cannot be opened here</span></pre>
+<span class="dim">type to search   enter resume   tab mark   ^o 30+ days   ^d delete   esc</span>
+<span class="dim">● open in a pane   ✗ cannot be opened here</span></pre>
       </div>
 
-          <p class="stage-cap">会话列表（prefix+S）。回车在原位置的新标签页中恢复；<kbd>ctrl</kbd><kbd>o</kbd> 标记一个月前的会话，<kbd>ctrl</kbd><kbd>d</kbd> 删除。在窗格中打开的会话永远不会被删除。</p>
+            <figcaption>会话列表（prefix+S）。回车在原位置的新标签页中恢复；<kbd>ctrl</kbd><kbd>o</kbd> 标记一个月前的会话，<kbd>ctrl</kbd><kbd>d</kbd> 删除。在窗格中打开的会话永远不会被删除。</figcaption>
+          </figure>
         </div>
       </div>
     </section>
 
-    <section id="phone" class="facts">
-      <h2>在手机上</h2>
-      <p class="note">离开书桌，智能体仍在工作——你也能继续关注。<code>tend web</code> 为你的手机提供一个页面：无需安装应用，智能体的屏幕不会离开你的网络。</p>
-      <div class="phones">
+    <section id="phone" class="sec sec--band">
+      <div class="container phone-grid">
+        <div class="phone-text">
+          <h2>在手机上</h2>
+          <p class="lead">离开书桌，智能体仍在工作，你也能继续关注。<code>tend web</code> 为你的手机提供一个页面：无需安装应用，智能体的屏幕不会离开你的网络。</p>
+          <pre class="cmd">tend web</pre>
+          <p>在电脑上运行它，然后在手机上打开它显示的地址（只需一次，用于配对）或用 <code>tend web -set-password</code> 设置登录名和密码。智能体需要你或完成任务时，手机会振动。添加到主屏幕后，它就像应用一样打开。</p>
+          <p>它只能操作智能体，且动作固定：发消息、智能体要求的按键、唤醒和休眠。绝不是 shell。可在家庭网络中使用，或通过 VPN 在任何地方使用。</p>
+        </div>
         <figure class="phone">
           <img src="../img/phone-list.png" width="780" height="1280" loading="lazy" alt="按公司列出所有智能体：谁需要你、谁在工作、谁在休眠。">
           <figcaption>按公司列出所有智能体：谁需要你、谁在工作、谁在休眠。</figcaption>
@@ -383,72 +392,77 @@
           <img src="../img/phone-agent.png" width="780" height="1560" loading="lazy" alt="实时查看某个智能体的屏幕。轻点即可回答它的提问，或给它发消息。">
           <figcaption>实时查看某个智能体的屏幕。轻点即可回答它的提问，或给它发消息。</figcaption>
         </figure>
-        <div class="phone-how">
-          <pre class="cmd">tend web</pre>
-          <p>在电脑上运行它，然后在手机上打开它显示的地址——只需一次，用于配对——或用 <code>tend web -set-password</code> 设置登录名和密码。智能体需要你或完成任务时，手机会振动。添加到主屏幕后，它就像应用一样打开。</p>
-          <p>它只能操作智能体，且动作固定：发消息、智能体要求的按键、唤醒和休眠。绝不是 shell。可在家庭网络中使用，或通过 VPN 在任何地方使用。</p>
-        </div>
       </div>
     </section>
 
-    <section id="privacy" class="facts">
-      <h2>不收集任何数据</h2>
-      <p class="note">没有遥测,没有分析,不需要账号。tend 自己只会检查新版本——向 GitHub 发一次请求,可以在设置中关闭——除此之外什么也不做。其余的都只在你要求时发生:一个面板、一次更新、一条端到端加密的手机通知。<a href="https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md">所有连接的清单。</a></p>
+    <section id="privacy" class="sec statement">
+      <div class="container">
+        <h2>不收集任何数据</h2>
+        <p class="statement-p">没有遥测,没有分析,不需要账号。tend 自己只会检查新版本（向 GitHub 发一次请求,可以在设置中关闭）除此之外什么也不做。其余的都只在你要求时发生:一个面板、一次更新、一条端到端加密的手机通知。<a href="https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md">所有连接的清单。</a></p>
+      </div>
     </section>
 
-    <section id="clients" class="clients" aria-labelledby="clients-heading">
-      <h2 id="clients-heading">谁在使用 tend</h2>
-      <p class="clients-description">使用 tend 开发系统的企业和项目。</p>
-      <ul class="client-logos">
+    <section id="clients" class="sec clients" aria-labelledby="clients-heading">
+      <div class="container">
+        <div class="head head--split">
+          <h2 id="clients-heading">谁在使用 tend</h2>
+          <p class="lead">使用 tend 开发系统的企业和项目。</p>
+        </div>
+        <ul class="client-logos">
         <li><a class="client-logo client-logo--rvx" href="https://rvxtelecom.com/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/rvx-telecom.png" alt="RVX Telecom" width="2080" height="521" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--uniao" href="https://uniaomaker.com.br/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/uniao-maker.svg" alt="União Maker" width="225" height="66" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--maestre" href="https://maestre.com.br/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/maestre.png" alt="Maestre" width="176" height="45" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--jsouza" href="https://jsouzanet.com.br/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/jsouza-net.svg" alt="JSouza Net" width="250" height="34" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--retro" href="https://retrostudio.dev/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/retro-studio.svg" alt="Retro Studio" width="9588" height="720" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--tvconnect" href="https://tvconnectusa.com/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/tv-connect-usa.webp" alt="TV Connect USA" width="320" height="33" loading="lazy" decoding="async"></a></li>
-      </ul>
-      <p class="star-note">tend 是开源项目。你的星标能帮助更多人发现它。</p>
+        </ul>
+        <p class="note">tend 是开源项目。你的星标能帮助更多人发现它。</p>
+      </div>
     </section>
 
-    <section id="faq" class="faq">
-      <p class="eyebrow">常见问题</p>
-      <h2>大家最先问的</h2>
-      <div class="faq-list">
+    <section id="faq" class="sec">
+      <div class="container faq-grid">
+        <h2>大家最先问的</h2>
+        <div class="faq-list">
         <details class="faq-item"><summary>tend 是什么？</summary><div class="faq-a">一个为编程代理打造的终端。它在窗格中运行 Claude Code、Codex 等代理，显示谁在工作、谁在等你、谁已完成，并把 issue 或错误交给一个带代理的 worktree。一个服务器让一切持续运行；终端、窗口和手机都是查看它的方式。</div></details>
-        <details class="faq-item"><summary>支持哪些代理？</summary><div class="faq-a">Claude Code、Codex、Gemini CLI、Copilot、Cursor、OpenCode、Qwen、DeepSeek 和 Kimi 会被按名称识别并显示各自的标志 —— 任何能在终端中运行的程序都能在 tend 中运行。它们的状态读取自屏幕显示的内容，而不是根据进程名猜测。</div></details>
+        <details class="faq-item"><summary>支持哪些代理？</summary><div class="faq-a">Claude Code、Codex、Gemini CLI、Copilot、Cursor、OpenCode、Qwen、DeepSeek 和 Kimi 会被按名称识别并显示各自的标志，任何能在终端中运行的程序都能在 tend 中运行。它们的状态读取自屏幕显示的内容，而不是根据进程名猜测。</div></details>
         <details class="faq-item"><summary>关闭、更新或重启会怎样？</summary><div class="faq-a">关闭终端或窗口，代理会继续工作；再次打开 tend 会回到相同的窗格。更新会把正在运行的会话迁移到新版本，而不停止其中的程序。重启后，布局、每个窗格的目录和历史都会恢复，每个代理在你回到它时继续之前的对话。</div></details>
         <details class="faq-item"><summary>支持哪些系统？</summary><div class="faq-a">Linux 和 macOS，Windows 可通过 WSL 使用。窗口版 tend-desktop 目前仅支持 Linux。</div></details>
         <details class="faq-item"><summary>tend 会收集数据吗？</summary><div class="faq-a">不会：没有遥测、没有分析、没有账户。它自己只会向 GitHub 查询是否有新版本，可在设置中关闭。<a href="https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md">它的所有连接都已列出。</a></div></details>
         <details class="faq-item"><summary>免费吗？</summary><div class="faq-a">是的。tend 以 Apache-2.0 开源，WhatsApp 插件也免费。</div></details>
+        </div>
       </div>
-    </section>
-
-    <section id="keys">
-      <h2>前缀是 ctrl+b</h2>
-      <p class="note"><kbd>ctrl</kbd><kbd>b</kbd> <kbd>?</kbd> 列出会话内的全部快捷键。</p>
-      <table>
-        <tbody>
-          <tr><th><kbd>|</kbd> <kbd>-</kbd></th><td>左右、上下分割</td></tr>
-          <tr><th><kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd></th><td>移动焦点</td></tr>
-          <tr><th><kbd>H</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd></th><td>交换窗格</td></tr>
-          <tr><th><kbd>r</kbd></th><td>调整大小（然后 h j k l，esc）</td></tr>
-          <tr><th><kbd>z</kbd></th><td>将窗格放大到窗口</td></tr>
-          <tr><th><kbd>[</kbd></th><td>回看历史</td></tr>
-          <tr><th><kbd>x</kbd></th><td>关闭窗格</td></tr>
-          <tr><th><kbd>c</kbd> <kbd>n</kbd> <kbd>p</kbd> <kbd>1</kbd>–<kbd>9</kbd></th><td>标签：新建、下一个、上一个、按数字</td></tr>
-          <tr><th><kbd>N</kbd> <kbd>(</kbd> <kbd>)</kbd></th><td>空间：新建、上一个、下一个</td></tr>
-          <tr><th><kbd>a</kbd></th><td>显示全部智能体（分组）</td></tr>
-          <tr><th><kbd>g</kbd></th><td>选一个并跳转</td></tr>
-          <tr><th><kbd>d</kbd></th><td>断开，保持一切运行</td></tr>
-        </tbody>
-      </table>
+      <div class="container faq-grid" id="keys">
+        <div>
+          <h2>前缀是 ctrl+b</h2>
+          <p class="lead"><kbd>ctrl</kbd><kbd>b</kbd> <kbd>?</kbd> 列出会话内的全部快捷键。</p>
+        </div>
+        <table class="keys">
+          <tbody>
+            <tr><th><kbd>|</kbd> <kbd>-</kbd></th><td>左右、上下分割</td></tr>
+            <tr><th><kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd></th><td>移动焦点</td></tr>
+            <tr><th><kbd>H</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd></th><td>交换窗格</td></tr>
+            <tr><th><kbd>r</kbd></th><td>调整大小（然后 h j k l，esc）</td></tr>
+            <tr><th><kbd>z</kbd></th><td>将窗格放大到窗口</td></tr>
+            <tr><th><kbd>[</kbd></th><td>回看历史</td></tr>
+            <tr><th><kbd>x</kbd></th><td>关闭窗格</td></tr>
+            <tr><th><kbd>c</kbd> <kbd>n</kbd> <kbd>p</kbd> <kbd>1</kbd>-<kbd>9</kbd></th><td>标签：新建、下一个、上一个、按数字</td></tr>
+            <tr><th><kbd>N</kbd> <kbd>(</kbd> <kbd>)</kbd></th><td>空间：新建、上一个、下一个</td></tr>
+            <tr><th><kbd>a</kbd></th><td>显示全部智能体（分组）</td></tr>
+            <tr><th><kbd>g</kbd></th><td>选一个并跳转</td></tr>
+            <tr><th><kbd>d</kbd></th><td>断开，保持一切运行</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </main>
 
-  <footer>
-    <p>出品方： <a href="https://auth.com.br">Auth Tecnologia Ltda</a> · Belo Horizonte, Brasil</p>
-    <p>Apache-2.0。独立的 Go 实现；详见仓库中的 NOTICE。</p>
+  <footer class="foot">
+    <div class="container foot-in">
+      <p class="foot-mark"><img src="../icon.svg" alt="" width="24" height="24">tend</p>
+      <p>出品方： <a href="https://auth.com.br">Auth Tecnologia Ltda</a>, Belo Horizonte, Brasil. Apache-2.0。独立的 Go 实现；详见仓库中的 NOTICE。</p>
+    </div>
   </footer>
-  <script src="../site.js?v=96dec8ae61" defer></script>
+  <script src="../site.js?v=c8338367f8" defer></script>
 </body>
 </html>

@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>tend — from the ticket and the error to the PR, with agents</title>
+  <title>tend: from the ticket and the error to the PR, with agents</title>
   <meta name="description" content="tend takes your GitHub issues and your production errors, opens a worktree and hands the task to your coding agent. You follow every agent, and close what was fixed, on one screen.">
-  <meta property="og:title" content="tend — from the ticket and the error to the PR, with agents">
+  <meta property="og:title" content="tend: from the ticket and the error to the PR, with agents">
   <meta property="og:description" content="tend takes your GitHub issues and your production errors, opens a worktree and hands the task to your coding agent. You follow every agent, and close what was fixed, on one screen.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta property="og:image" content="https://tend.auth.com.br/img/session.png">
@@ -17,10 +17,11 @@
   <link rel="alternate" hreflang="zh-CN" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="zh" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="x-default" href="https://tend.auth.com.br/">
-  <link rel="stylesheet" href="site.css?v=b5de245e04">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&amp;family=Atkinson+Hyperlegible+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="img/demo-poster.png" fetchpriority="high">
+  <link rel="stylesheet" href="site.css?v=7a4bc0ce00">
   <script>(function(){
   if (location.protocol === 'file:') return;
   var KEY = 'tend-lang';
@@ -93,246 +94,252 @@
 })();</script>
 </head>
 <body>
+  <p class="announce"><a href="#plugins">Plugins are here, WhatsApp is free</a></p>
   <header class="bar">
-    <a class="mark" href="#top"><img src="icon.svg" alt="" width="24" height="24">tend</a>
-    <nav>
-      <a href="#new"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M6.3 6.3l2.8 2.8m5.8 5.8 2.8 2.8m0-11.4-2.8 2.8m-5.8 5.8-2.8 2.8"/></svg>what's new</a>
-      <a class="nav-hot" href="#plugins"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0Zm6 10v5"/></svg>plugins</a>
-      <a href="#desktop"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>desktop</a>
-      <a href="#tools"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>tools</a>
-      <a href="#phone"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>phone</a>
-      <a href="#faq"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>questions</a>
-      <a href="https://github.com/auth-com-br/tend"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/></svg>GitHub<span class="nav-star-count" data-star-count data-stars-label="GitHub stars" data-star-singular="star" data-star-plural="stars" hidden><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg><span data-star-value></span> <span data-star-unit>stars</span></span></a>
-      <span class="langs"><a href="pt/" data-lang="pt" onclick="try{localStorage.setItem('tend-lang','pt')}catch(e){}">pt</a> · <a href="./" data-lang="en" aria-current="page" onclick="try{localStorage.setItem('tend-lang','en')}catch(e){}">en</a> · <a href="es/" data-lang="es" onclick="try{localStorage.setItem('tend-lang','es')}catch(e){}">es</a> · <a href="ja/" data-lang="ja" onclick="try{localStorage.setItem('tend-lang','ja')}catch(e){}">ja</a> · <a href="zh/" data-lang="zh" onclick="try{localStorage.setItem('tend-lang','zh')}catch(e){}">zh</a></span>
-      <a class="nav-cta" href="#install">Install</a>
-    </nav>
+    <div class="container bar-in">
+      <a class="mark" href="#top"><img src="icon.svg" alt="" width="24" height="24">tend</a>
+      <nav class="bar-nav" aria-label="tend">
+        <a href="#new">what’s new</a>
+        <a href="#plugins">plugins</a>
+        <a href="#desktop">desktop</a>
+        <a href="#tools">tools</a>
+        <a href="#phone">phone</a>
+        <a href="#faq">questions</a>
+        <a class="bar-gh" href="https://github.com/auth-com-br/tend">GitHub</a>
+      </nav>
+      <ul class="langs">
+        <li><a href="pt/" data-lang="pt" onclick="try{localStorage.setItem('tend-lang','pt')}catch(e){}">pt</a></li>
+        <li><a href="./" data-lang="en" aria-current="page" onclick="try{localStorage.setItem('tend-lang','en')}catch(e){}">en</a></li>
+        <li><a href="es/" data-lang="es" onclick="try{localStorage.setItem('tend-lang','es')}catch(e){}">es</a></li>
+        <li><a href="ja/" data-lang="ja" onclick="try{localStorage.setItem('tend-lang','ja')}catch(e){}">ja</a></li>
+        <li><a href="zh/" data-lang="zh" onclick="try{localStorage.setItem('tend-lang','zh')}catch(e){}">zh</a></li>
+      </ul>
+      <a class="btn btn--primary bar-cta" href="#install">Install</a>
+    </div>
   </header>
 
   <main id="top">
     <section class="hero">
-      <div class="hero-text">
-        <a class="hero-pill" href="#plugins"><b>new</b>Plugins are here — WhatsApp is free<span class="arrow" aria-hidden="true">→</span></a>
-        <h1>From the ticket to the pull request, <span class="h-dim">with agents.</span></h1>
-        <p class="deck">A terminal built for AI coding agents. tend takes a GitHub issue or a production error, opens a worktree and hands it to Claude Code, Codex or whichever agent you use — and shows you every one of them on one screen: working, waiting for you, or done.</p>
-        <p class="hero-actions">
-          <a class="btn primary" href="#install"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Install</a>
-          <a class="btn github-star" href="https://github.com/auth-com-br/tend" target="_blank" rel="noopener noreferrer"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/></svg>Star on GitHub<span class="star-count" data-star-count data-stars-label="GitHub stars" data-star-singular="star" data-star-plural="stars" hidden><span data-star-value></span> <span data-star-unit>stars</span></span></a>
-        </p>
-        <p class="hero-os">Linux and macOS · Windows through WSL · one binary, open source</p>
-        <dl class="hero-stats">
-          <div><dt>9+</dt><dd>agents recognised</dd></div>
-          <div><dt>0</dt><dd>data collected</dd></div>
-          <div><dt>1</dt><dd>binary, no runtime</dd></div>
-        </dl>
+      <div class="container hero-grid">
+        <div class="hero-text">
+          <h1>From the ticket to the pull request, with agents.</h1>
+          <p class="lead">A terminal built for AI coding agents. tend takes a GitHub issue or a production error, opens a worktree and hands it to Claude Code, Codex or whichever agent you use, and shows you every one of them on one screen: working, waiting for you, or done.</p>
+          <p class="actions">
+            <a class="btn btn--primary" href="#install"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Install</a>
+            <a class="btn github-star" href="https://github.com/auth-com-br/tend" target="_blank" rel="noopener noreferrer"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/></svg>Star on GitHub<span class="star-count" data-star-count data-stars-label="GitHub stars" data-star-singular="star" data-star-plural="stars" hidden><span data-star-value></span> <span data-star-unit>stars</span></span></a>
+          </p>
+        </div>
+        <div class="hero-shot">
+          <video id="stage" autoplay muted loop playsinline preload="auto" poster="img/demo-poster.png" width="1280" height="724" aria-label="tend in a terminal: the spaces and agents down the left, one Claude Code working, another waiting for approval, and the files panel">
+            <source src="img/demo.webm" type="video/webm">
+            <source src="img/demo.mp4" type="video/mp4">
+            <img src="img/session.png" width="2948" height="1624" alt="tend in a terminal: the spaces and agents down the left, one Claude Code working, another waiting for approval, and the files panel">
+          </video>
+          <button class="stage-toggle" type="button" hidden data-pause="Pause the recording" data-play="Play the recording" aria-label="Pause the recording"><svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg><svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg></button>
+        </div>
       </div>
-      <div class="hero-wall" aria-hidden="true"><div class="wall-grid">
-        <img src="img/desktop.png" alt="" decoding="async">
-        <img src="img/card-files.png" alt="" decoding="async">
-        <img src="img/desktop-whatsapp.png" alt="" decoding="async">
-        <img src="img/card-agents.png" alt="" decoding="async">
-        <img src="img/session.png" alt="" decoding="async">
-        <img src="img/card-mcp.png" alt="" decoding="async">
-        <img src="img/desktop-agenda.png" alt="" decoding="async">
-        <img src="img/card-companies.png" alt="" decoding="async">
-        <img src="img/card-sleep.png" alt="" decoding="async">
-      </div></div>
     </section>
 
-    <section class="pillars">
-      <dl>
-        <div>
-          <dt>The programs</dt>
-          <dd>A session is a background server. <kbd>ctrl</kbd><kbd>b</kbd> then <kbd>d</kbd> leaves the agents running. Opening tend again attaches to the same panes.</dd>
-        </div>
-        <div>
-          <dt>The state</dt>
-          <dd>A pane is working, blocked, or idle. The mark is what the screen is showing — a spinner, a permission prompt, a shell waiting — not a guess about the process name.</dd>
-        </div>
-        <div>
-          <dt>The layout</dt>
-          <dd>A space holds tabs. A tab holds panes. Split beside or below, zoom one pane, scroll its history, jump to the agent that stopped.</dd>
-        </div>
-      </dl>
-    </section>
-
-    <section id="install"
+    <section id="install" class="sec"
       data-copy="copy"
       data-copied="copied"
       data-detected-linux="detected Linux"
       data-detected-macos="detected macOS"
       data-detected-windows="detected Windows"
       data-download="Download">
-      <h2>Install <span class="os-detected" id="os-detected" hidden></span></h2>
-      <div class="os-tabs" role="tablist" aria-label="Operating system">
-        <button type="button" role="tab" id="tab-linux" data-os="linux" aria-selected="true" aria-controls="panel-unix">Linux</button>
-        <button type="button" role="tab" id="tab-darwin" data-os="darwin" aria-selected="false" aria-controls="panel-unix">macOS</button>
-        <button type="button" role="tab" id="tab-windows" data-os="windows" aria-selected="false" aria-controls="panel-windows">Windows</button>
-      </div>
-      <div id="panel-unix" class="install-panel" role="tabpanel" data-panel="unix">
-        <div class="cmd-wrap">
-          <pre class="cmd" id="install-cmd">curl -fsSL https://tend.auth.com.br/install.sh | sh</pre>
-          <button type="button" class="copy" data-copy="curl -fsSL https://tend.auth.com.br/install.sh | sh" data-label="copy" data-done="copied">copy</button>
+      <div class="container install-grid">
+        <div class="install-head">
+          <h2>Install <span class="os-detected" id="os-detected" hidden></span></h2>
+          <p class="lead">Linux and macOS, Windows through WSL, one binary, open source</p>
         </div>
-        <p class="install-dl">
-          <a id="bin-link" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-amd64">Download tend-linux-amd64</a>
-          <span class="sep">·</span>
-          <a id="bin-alt" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-arm64">arm64</a>
-          <span class="sep">·</span>
-          <a href="https://github.com/auth-com-br/tend/releases/latest">all builds</a>
-        </p>
-        <p>Puts a binary in <code>~/.local/bin</code> (or <code>$GOBIN</code> / <code>$TEND_INSTALL_DIR</code>). Prefers a release build for this machine; otherwise clones and builds with Go.</p>
-        <p class="note">From a checkout: <code>make install</code>.</p>
-      </div>
-      <div id="panel-windows" class="install-panel" role="tabpanel" data-panel="windows" hidden>
-        <p>tend is Linux and macOS only. There is no Windows binary.</p>
-        <p>On Windows, run the Linux installer inside WSL, or clone and <code>make install</code> on a Unix machine. The <a href="https://github.com/auth-com-br/tend/blob/master/docs/WINDOWS.md">WSL guide</a> walks through it.</p>
-      </div>
-    </section>
-
-    <section id="session" class="stage" aria-label="A tend session">
-      <div class="term shot">
-        <div class="term-chrome" aria-hidden="true">
-          <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">tend — work</span>
-        </div>
-        <video autoplay muted loop playsinline controls preload="metadata" poster="img/demo-poster.png" width="1280" height="724" aria-label="tend in a terminal: the spaces and agents down the left, one Claude Code working, another waiting for approval, and the files panel">
-          <source src="img/demo.webm" type="video/webm">
-          <source src="img/demo.mp4" type="video/mp4">
-          <img src="img/session.png" width="2948" height="1624" alt="tend in a terminal: the spaces and agents down the left, one Claude Code working, another waiting for approval, and the files panel">
-        </video>
-      </div>
-      <p class="stage-cap">A real session: one agent working, one waiting for you to approve a command, a third asleep, and the project's files beside them. The server is still there when nobody is looking.</p>
-    </section>
-
-    <section class="usage">
-      <p>With no arguments, tend opens a session and starts a server if there is not one. <code>tend new -- claude</code> opens a pane. <code>tend ls</code> lists what is running. <code>-s NAME</code> runs another session beside the first.</p>
-      <p>Written in Go. One binary. No cgo.</p>
-    </section>
-
-    <section id="new" class="news">
-      <p class="eyebrow">What's new</p>
-      <h2>What came in since the window</h2>
-      <p class="deck">tend-desktop keeps growing: agents use its browser, it hides your clients' names for a recording, and it does everything the terminal's prefix keys do.</p>
-      <div class="news-grid">
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><span class="news-tag">v0.21</span><h3>Agents drive the browser</h3><p>An agent opens pages in the window's browser tabs and works them as a person would: reads the page, clicks, types, fills forms, waits, takes a screenshot — through tend's MCP server. Pick an element and it goes to the agent's context.</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/></svg></span><span class="news-tag">v0.21</span><h3>A mode for recordings</h3><p>One key — prefix <kbd>V</kbd>, or <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd> in the window — shows spaces, agents, tabs and companies as “space 2”, “agent 3”, and blurs WhatsApp contacts. Record a video without showing who you work for.</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01M10 21v-3h4v3"/></svg></span><span class="news-tag">v0.21</span><h3>Companies in the window</h3><p>Make a company, tick its spaces, show it: the sidebar lists only its projects and agents, and a ! says one waits in a company you are not looking at. The terminal and the window share the choice.</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg></span><span class="news-tag">v0.21</span><h3>The prefix keys, in the window</h3><p>Move between panes and grow them, jump to the agent that has waited longest, type into every pane at once, find text in a pane's history — <kbd>ctrl</kbd><kbd>shift</kbd> and the key you already know.</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span><span class="news-tag">v0.21</span><h3>Images in the panes</h3><p>What a program draws with the kitty graphics protocol — chafa, timg, <code>kitten icat</code>, an agent's chart — is drawn in the window's pane.</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><span class="news-tag">v0.20</span><h3>Servers in the window</h3><p>The machines you work on, in a screen of their own, each with what runs there: agents working, agents waiting for you. Choose one and it opens in a window of its own, over ssh.</p></article>
-      </div>
-      <p class="news-foot">Every change is in the <a href="https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md">changelog</a>.</p>
-    </section>
-
-    <section id="plugins" class="plugins">
-      <p class="eyebrow">Plugins</p>
-      <h2>tend grows by plugins</h2>
-      <p class="deck">The core stays lean, open source and free. What you add to it — your messages, your company's tools — comes as a plugin you turn on when you want it, and off when you don't.</p>
-      <article class="plugin-feature reveal">
-        <div class="plugin-body">
-          <div class="plugin-head">
-            <span class="plugin-logo"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12Z"/><path d="M9 10.5c.5 1.6 1.9 3 3.5 3.5l1.2-1 1.8.8"/></svg></span>
-            <span class="plugin-name"><strong>WhatsApp</strong><span>official plugin</span></span>
-            <span class="price free">free</span>
+        <div class="install-box">
+          <div class="os-tabs" role="tablist" aria-label="Operating system">
+            <button type="button" role="tab" id="tab-linux" data-os="linux" aria-selected="true" aria-controls="panel-unix">Linux</button>
+            <button type="button" role="tab" id="tab-darwin" data-os="darwin" aria-selected="false" aria-controls="panel-unix">macOS</button>
+            <button type="button" role="tab" id="tab-windows" data-os="windows" aria-selected="false" aria-controls="panel-windows">Windows</button>
           </div>
-          <p>Your WhatsApp beside your agents. They read, search and answer your customers' conversations — and nothing goes out until you approve the exact text.</p>
-          <ul class="checks">
+          <div id="panel-unix" class="install-panel" role="tabpanel" data-panel="unix">
+            <div class="cmd-wrap">
+              <pre class="cmd" id="install-cmd">curl -fsSL https://tend.auth.com.br/install.sh | sh</pre>
+              <button type="button" class="btn copy" data-copy="curl -fsSL https://tend.auth.com.br/install.sh | sh" data-label="copy" data-done="copied">copy</button>
+            </div>
+            <ul class="install-dl">
+              <li><a id="bin-link" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-amd64">Download tend-linux-amd64</a></li>
+              <li><a id="bin-alt" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-arm64">arm64</a></li>
+              <li><a href="https://github.com/auth-com-br/tend/releases/latest">all builds</a></li>
+            </ul>
+            <p>Puts a binary in <code>~/.local/bin</code> (or <code>$GOBIN</code> / <code>$TEND_INSTALL_DIR</code>). Prefers a release build for this machine; otherwise clones and builds with Go.</p>
+            <p class="note">From a checkout: <code>make install</code>.</p>
+          </div>
+          <div id="panel-windows" class="install-panel" role="tabpanel" data-panel="windows" hidden>
+            <p>tend is Linux and macOS only. There is no Windows binary.</p>
+            <p>On Windows, run the Linux installer inside WSL, or clone and <code>make install</code> on a Unix machine. The <a href="https://github.com/auth-com-br/tend/blob/master/docs/WINDOWS.md">WSL guide</a> walks through it.</p>
+          </div>
+        </div>
+        <dl class="figures">
+          <div><dt class="reading">9+</dt><dd>agents recognised</dd></div>
+          <div><dt class="reading">0</dt><dd>data collected</dd></div>
+          <div><dt class="reading">1</dt><dd>binary, no runtime</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="session" class="sec sec--band" aria-label="A tend session">
+      <div class="container">
+        <figure class="showcase">
+          <a class="shot" href="img/session.png"><img src="img/session.png" width="2948" height="1624" loading="lazy" decoding="async" alt="tend in a terminal: the spaces and agents down the left, one Claude Code working, another waiting for approval, and the files panel"></a>
+          <figcaption>A real session: one agent working, one waiting for you to approve a command, a third asleep, and the project’s files beside them. The server is still there when nobody is looking.</figcaption>
+        </figure>
+        <dl class="panels pillars">
+          <div><dt>The programs</dt><dd>A session is a background server. <kbd>ctrl</kbd><kbd>b</kbd> then <kbd>d</kbd> leaves the agents running. Opening tend again attaches to the same panes.</dd></div>
+          <div><dt>The state</dt><dd>A pane is working, blocked, or idle. The mark is what the screen is showing (a spinner, a permission prompt, a shell waiting) not a guess about the process name.</dd></div>
+          <div><dt>The layout</dt><dd>A space holds tabs. A tab holds panes. Split beside or below, zoom one pane, scroll its history, jump to the agent that stopped.</dd></div>
+        </dl>
+        <div class="usage">
+          <p>With no arguments, tend opens a session and starts a server if there is not one. <code>tend new -- claude</code> opens a pane. <code>tend ls</code> lists what is running. <code>-s NAME</code> runs another session beside the first.</p>
+          <p>Written in Go. One binary. No cgo.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="new" class="sec">
+      <div class="container trail-grid">
+        <div class="head">
+          <h2>What came in since the window</h2>
+          <p class="lead">tend-desktop keeps growing: agents use its browser, it hides your clients' names for a recording, and it does everything the terminal’s prefix keys do.</p>
+          <p class="note">Every change is in the <a href="https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md">changelog</a>.</p>
+        </div>
+      <ol class="trail">
+        <li><span class="trail-ver measured">v0.21</span><div><h3>Agents drive the browser</h3><p>An agent opens pages in the window’s browser tabs and works them as a person would: reads the page, clicks, types, fills forms, waits, takes a screenshot, through tend’s MCP server. Pick an element and it goes to the agent’s context.</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>A mode for recordings</h3><p>One key (prefix <kbd>V</kbd>, or <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd> in the window) shows spaces, agents, tabs and companies as “space 2”, “agent 3”, and blurs WhatsApp contacts. Record a video without showing who you work for.</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>Companies in the window</h3><p>Make a company, tick its spaces, show it: the sidebar lists only its projects and agents, and a ! says one waits in a company you are not looking at. The terminal and the window share the choice.</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>The prefix keys, in the window</h3><p>Move between panes and grow them, jump to the agent that has waited longest, type into every pane at once, find text in a pane’s history, <kbd>ctrl</kbd><kbd>shift</kbd> and the key you already know.</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>Images in the panes</h3><p>What a program draws with the kitty graphics protocol (chafa, timg, <code>kitten icat</code>, an agent’s chart) is drawn in the window’s pane.</p></div></li>
+        <li><span class="trail-ver measured">v0.20</span><div><h3>Servers in the window</h3><p>The machines you work on, in a screen of their own, each with what runs there: agents working, agents waiting for you. Choose one and it opens in a window of its own, over ssh.</p></div></li>
+      </ol>
+      </div>
+    </section>
+
+    <section id="plugins" class="sec">
+      <div class="container">
+        <div class="head head--split">
+          <h2>tend grows by plugins</h2>
+          <p class="lead">The core stays lean, open source and free. What you add to it (your messages, your company’s tools) comes as a plugin you turn on when you want it, and off when you don’t.</p>
+        </div>
+        <article class="wa">
+          <div class="wa-body">
+            <h3>WhatsApp</h3>
+            <p class="by">official plugin <span class="chip chip--person">free</span></p>
+            <p>Your WhatsApp beside your agents. They read, search and answer your customers' conversations, and nothing goes out until you approve the exact text.</p>
+            <ul class="checks">
             <li>Links your number with a QR code, as WhatsApp Web does</li>
             <li>Agents read, search and propose replies; you approve each one</li>
             <li>Voice messages transcribed on your own machine</li>
             <li>Photos and PDFs handed to the agent to look at</li>
             <li>A message becomes a task in one click</li>
             <li>Reimport an old conversation, and ask the phone again for its photos (next release)</li>
-          </ul>
-          <p class="plugin-actions">
-            <span class="plugin-how"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Install it from the window's Plugins</span>
-            <code>tend plugin store install whatsapp</code>
-          </p>
-          <p class="plugin-fine">It links your number as a companion device, as WhatsApp Web does — which is against WhatsApp's terms, and tend says so before linking. What it keeps stays on your machine, and disconnecting erases it.</p>
+            </ul>
+            <p class="wa-actions">
+            <span class="plugin-how">Install it from the window’s Plugins</span>
+            <code class="measured">tend plugin store install whatsapp</code>
+            </p>
+            <p class="note">It links your number as a companion device, as WhatsApp Web does, which is against WhatsApp’s terms, and tend says so before linking. What it keeps stays on your machine, and disconnecting erases it.</p>
+          </div>
+          <a class="shot" href="img/desktop-whatsapp.png"><img src="img/desktop-whatsapp.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a>
+        </article>
+        <div class="panels plugin-panels">
+          <article>
+            <h3>dsh, DeepSeek in the terminal</h3>
+            <p class="by">official plugin <span class="chip">coming soon</span></p>
+            <p>A terminal chat with DeepSeek’s models, on the DeepSeek Harness: tool calls folded into cells, thinking you can fold, a theme taken from your terminal. As a plugin it installs in your home folder, no sudo, and opens in a tend pane, and <code>dsh</code> works in any terminal.</p>
+            <p class="note">Available today on its own: <a href="https://auth-com-br.github.io/dsh-tui/">the dsh page</a>.</p>
+          </article>
+          <article>
+            <h3>More plugins on the way</h3>
+            <p class="by"><span class="chip">coming soon</span></p>
+            <p>New official plugins are being built for the way you already work in tend. Watch this space.</p>
+          </article>
+          <article>
+            <h3>Install any plugin</h3>
+            <p>A plugin is a folder with a manifest: actions, hooks on what happens in the session, panes of its own, link handlers. Install one from GitHub in a line, and turn it off as fast.</p>
+            <pre class="cmd">tend plugin install owner/repo</pre>
+          </article>
+          <article>
+            <h3>Write your own</h3>
+            <p>A public Go SDK (the session’s socket, its API client, an MCP server for your plugin’s tools) so your team’s integration lives in a repository of its own.</p>
+            <pre class="cmd">import "github.com/auth-com-br/tend/sdk/api"</pre>
+          </article>
         </div>
-        <a class="plugin-shot" href="img/desktop-whatsapp.png"><img src="img/desktop-whatsapp.png" width="1280" height="800" loading="lazy" alt=""></a>
-      </article>
-      <div class="plugin-grid two">
-        <article class="plugin-card reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>dsh — DeepSeek in the terminal<span class="price soon">coming soon</span></h3>
-          <p class="plugin-by">official plugin</p>
-          <p>A terminal chat with DeepSeek's models, on the DeepSeek Harness: tool calls folded into cells, thinking you can fold, a theme taken from your terminal. As a plugin it installs in your home folder, no sudo, and opens in a tend pane — and <code>dsh</code> works in any terminal.</p>
-          <p class="plugin-link">Available today on its own: <a href="https://auth-com-br.github.io/dsh-tui/">the dsh page</a>.</p>
-        </article>
-        <article class="plugin-card soon reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>More plugins on the way<span class="price soon">coming soon</span></h3>
-          <p>New official plugins are being built for the way you already work in tend. Watch this space.</p>
-        </article>
-      </div>
-      <div class="plugin-grid two">
-        <article class="plugin-card reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>Install any plugin</h3>
-          <p>A plugin is a folder with a manifest: actions, hooks on what happens in the session, panes of its own, link handlers. Install one from GitHub in a line, and turn it off as fast.</p>
-          <pre class="cmd">tend plugin install owner/repo</pre>
-        </article>
-        <article class="plugin-card reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M14 5l-4 14"/></svg>Write your own</h3>
-          <p>A public Go SDK — the session's socket, its API client, an MCP server for your plugin's tools — so your team's integration lives in a repository of its own.</p>
-          <pre class="cmd go">import "github.com/auth-com-br/tend/sdk/api"</pre>
-        </article>
       </div>
     </section>
 
-    <section id="desktop">
-      <p class="badge-new">new in v0.19</p>
-      <h2>tend in a window, too</h2>
-      <p class="deck">tend-desktop is the same session in a native window — Qt, no browser engine inside. Open the terminal and the window at once, close either one, and your agents keep running. Everything the terminal does, plus an agenda, WhatsApp, and a dock of files, issues, errors and tickets.</p>
-      <div class="stage">
-        <a class="desktop-shot" href="img/desktop.png"><img src="img/desktop.png" width="1280" height="800" loading="lazy" alt="Each agent by its mark, the one waiting for you on top; the agenda from the shell; the project's files on the right."></a>
-        <p class="stage-cap">Each agent by its mark, the one waiting for you on top; the agenda from the shell; the project's files on the right.</p>
-      </div>
-      <div class="cards">
-        <article class="card"><a class="card-shot" href="img/desktop-agenda.png"><img src="img/desktop-agenda.png" loading="lazy" alt=""></a><h3>An agenda</h3><p>Your tasks by day, week or month. Drag one to another hour, stretch it to take longer, repeat it every Monday or on the 5th. Overdue and undated tasks wait on the side; agents plan and reorganize them too.</p></article>
-        <article class="card"><a class="card-shot" href="img/desktop-whatsapp.png"><img src="img/desktop-whatsapp.png" loading="lazy" alt=""></a><h3>WhatsApp, read like a messenger</h3><p>Your chats on a screen of their own. Agents read, search and propose replies — nothing goes out until you confirm the exact text. Hover a message and it becomes a task.</p></article>
-        <article class="card plain"><h3>Agents hear and see</h3><p>Voice messages transcribed on your own machine, only when asked, with a light model. Photos and PDFs handed to the agent to look at.</p></article>
-        <article class="card plain"><h3>Files and review</h3><p>The project's tree, search, changes and a diff side by side; a comment on a line goes to the agent that wrote it.</p></article>
-        <article class="card plain"><h3>One session, two faces</h3><p>Start in the terminal, carry on in the window, or keep both. A notification from your desktop takes you to the agent that needs you.</p></article>
-        <article class="card plain"><h3>Made for your desktop</h3><p>Its own title bar with your desktop's button order, light or dark with your system, the palette on Ctrl+Shift+P, the agenda on Ctrl+Shift+A.</p></article>
-      </div>
-      <h3 class="dl-h">Download the window</h3>
-      <p class="dl-links">
-        <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.23.0/tend-desktop_0.23.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 (.deb)</a>
+    <section id="desktop" class="sec">
+      <div class="container">
+        <div class="head head--split">
+          <h2>tend in a window, too</h2>
+          <div>
+            <p class="lead">tend-desktop is the same session in a native window, Qt, no browser engine inside. Open the terminal and the window at once, close either one, and your agents keep running. Everything the terminal does, plus an agenda, WhatsApp, and a dock of files, issues, errors and tickets.</p>
+            <p class="since"><span class="chip chip--cool">new in v0.19</span></p>
+          </div>
+        </div>
+        <figure class="showcase">
+          <a class="shot" href="img/desktop.png"><img src="img/desktop.png" width="1280" height="800" loading="lazy" decoding="async" alt="Each agent by its mark, the one waiting for you on top; the agenda from the shell; the project’s files on the right."></a>
+          <figcaption>Each agent by its mark, the one waiting for you on top; the agenda from the shell; the project’s files on the right.</figcaption>
+        </figure>
+        <div class="desk-grid">
+          <a class="shot" href="img/desktop-agenda.png"><img src="img/desktop-agenda.png" width="1280" height="800" loading="lazy" decoding="async" alt="An agenda"></a>
+          <dl class="rows">
+        <div class="row"><dt>An agenda</dt><dd>Your tasks by day, week or month. Drag one to another hour, stretch it to take longer, repeat it every Monday or on the 5th. Overdue and undated tasks wait on the side; agents plan and reorganize them too.</dd></div>
+        <div class="row"><dt>WhatsApp, read like a messenger</dt><dd>Your chats on a screen of their own. Agents read, search and propose replies, nothing goes out until you confirm the exact text. Hover a message and it becomes a task.</dd></div>
+        <div class="row"><dt>Agents hear and see</dt><dd>Voice messages transcribed on your own machine, only when asked, with a light model. Photos and PDFs handed to the agent to look at.</dd></div>
+        <div class="row"><dt>Files and review</dt><dd>The project’s tree, search, changes and a diff side by side; a comment on a line goes to the agent that wrote it.</dd></div>
+        <div class="row"><dt>One session, two faces</dt><dd>Start in the terminal, carry on in the window, or keep both. A notification from your desktop takes you to the agent that needs you.</dd></div>
+        <div class="row"><dt>Made for your desktop</dt><dd>Its own title bar with your desktop’s button order, light or dark with your system, the palette on Ctrl+Shift+P, the agenda on Ctrl+Shift+A.</dd></div>
+          </dl>
+        </div>
+        <div class="download">
+          <h3>Download the window</h3>
+          <p class="dl-links">
+        <a class="btn btn--primary" href="https://github.com/auth-com-br/tend/releases/download/v0.23.0/tend-desktop_0.23.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 (.deb)</a>
         <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.23.0/tend-desktop-0.23.0-x86_64.AppImage"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Any Linux (AppImage)</a>
-      </p>
-      <p class="note">Built against Qt 6.10 on Ubuntu 26.04 and packaged for it: one file, with tend inside, installed with <code>sudo apt install ./tend-desktop_0.23.0_amd64.deb</code>. Once installed, the window updates itself, tend and its plugins. For another Linux, build it from the source (make desktop). WhatsApp is a plugin, installed from the window's Plugins; it links your number as WhatsApp Web does, which is against WhatsApp's terms. No macOS or Windows window yet. For any Linux, the AppImage carries Qt, the browser and tend, and updates itself too. <a href="https://github.com/auth-com-br/tend/releases/tag/v0.23.0">every file of the release</a></p>
+          </p>
+          <p class="note">Built against Qt 6.10 on Ubuntu 26.04 and packaged for it: one file, with tend inside, installed with <code>sudo apt install ./tend-desktop_0.23.0_amd64.deb</code>. Once installed, the window updates itself, tend and its plugins. For another Linux, build it from the source (make desktop). WhatsApp is a plugin, installed from the window’s Plugins; it links your number as WhatsApp Web does, which is against WhatsApp’s terms. No macOS or Windows window yet. For any Linux, the AppImage carries Qt, the browser and tend, and updates itself too. <a href="https://github.com/auth-com-br/tend/releases/tag/v0.23.0">every file of the release</a></p>
+        </div>
+      </div>
     </section>
 
-    <section id="tools">
-      <h2>Tools, over the spaces</h2>
-      <p class="note">Buttons at the top of the sidebar, each with a key after the prefix.</p>
-      <div class="cards">
-        <article class="card"><a class="card-shot" href="img/card-files.png"><img src="img/card-files.png" loading="lazy" alt=""></a><h3>Files <kbd>f</kbd></h3><p>A panel beside your panes: the project's tree, a search through it, and its git changes — diff, stage, commit, push. It follows the pane you are working in. Jujutsu repositories work too.</p></article>
-        <article class="card"><a class="card-shot" href="img/card-agents.png"><img src="img/card-agents.png" loading="lazy" alt=""></a><h3>Agents <kbd>A</kbd></h3><p>The agent CLIs tend knows — Claude Code, Codex, Gemini CLI, Cursor, OpenCode and more — which this machine has, and the install command for the rest, run in a tab once you say yes.</p></article>
-        <article class="card"><a class="card-shot" href="img/card-sleep.png"><img src="img/card-sleep.png" loading="lazy" alt=""></a><h3>Sleeping agents</h3><p>After a restart an agent starts only when you go to its pane, in the conversation it was in. One left idle gives its memory back by itself, so twenty agents across projects do not weigh on the machine.</p></article>
-        <article class="card"><a class="card-shot" href="img/card-mcp.png"><img src="img/card-mcp.png" loading="lazy" alt=""></a><h3>MCP servers <kbd>M</kbd></h3><p>Every agent's MCP servers in one grid: switch one on or off in any agent, test it, copy it to another agent, add one from a single line.</p></article>
-        <article class="card"><a class="card-shot" href="img/card-perm.png"><img src="img/card-perm.png" loading="lazy" alt=""></a><h3>Permissions <kbd>P</kbd></h3><p>What each agent may do without asking, for your machine and for the project: change a rule between allow, ask and deny, or open the file in your editor.</p></article>
-        <article class="card"><a class="card-shot" href="img/card-companies.png"><img src="img/card-companies.png" loading="lazy" alt=""></a><h3>Companies <kbd>O</kbd></h3><p>Working for several companies? Keep each one's spaces together and choose one: the sidebar shows that company's projects and agents, and an agent waiting in another is still flagged.</p></article>
-        <article class="card plain"><h3>GitHub · GitLab <kbd>I</kbd></h3><p>The project's issues and pull requests, through <code>gh</code>. Comment, close, label, merge. <kbd>w</kbd> on an issue makes a worktree for it and starts your agent there, told to complete it. Projects on GitLab — gitlab.com or your company's — work the same, with their merge requests.</p></article>
-        <article class="card plain"><h3>Sessions <kbd>S</kbd></h3><p>Every Claude Code conversation on the machine, by its title. Type to search, enter to resume one in a new tab where it was held, mark old ones and delete them.</p></article>
-        <article class="card plain"><h3>Errors <kbd>E</kbd> <kbd>T</kbd></h3><p>What your systems' GlitchTip servers caught, as many servers as you report to. Open an error to read its stack; <kbd>f</kbd> hands it to your agent, <kbd>w</kbd> fixes it in a worktree, <kbd>ctrl</kbd><kbd>x</kbd> resolves it. Each project can open on its own server. Tickets from Linear, Jira and ClickUp are in a panel of their own, <kbd>T</kbd>, with the same way to hand one to your agent.</p></article>
-        <article class="card plain"><h3>Browser and context <kbd>B</kbd> <kbd>C</kbd></h3><p>A Chromium, Chrome or Edge window with tend's extension: pick elements on a page, note what you want of each, and send them to the agent, looked over first in the context panel.</p></article>
-        <article class="card plain"><h3>Your phone</h3><p><code>tend web</code> serves a page for your phone, on your home network or your VPN: every agent with what it is doing, its screen live, a box to message it, and a buzz when one needs you. Agents only — never a shell.</p></article>
-        <article class="card plain"><h3>Updates</h3><p>tend notices a new release and says so. <kbd>u</kbd> in its notes installs it and moves the running session onto it, without stopping the programs in its panes.</p></article>
-        <article class="card plain"><h3>Agent teams</h3><p><code>tend claude-teams</code> starts Claude Code with its agent teams on, and each teammate it starts opens as a tend pane beside it — named, its state shown, closed when the team is done.</p></article>
-        <article class="card plain"><h3>Agents that start agents</h3><p><code>tend mcp serve</code> gives an agent tools to start another one in your session, hand it a task, wait for it and read its answer. Your rules on which agents may run still hold.</p></article>
-        <article class="card plain"><h3>What each agent spends</h3><p>How full each agent's context is, the tokens and money its conversation has cost, and the usage limit with when it resets — with a warning before it runs out, and <em>continue when the limit resets</em> to pick the work up on its own.</p></article>
-        <article class="card plain"><h3>Review an agent's work</h3><p>In the files panel's changes, <kbd>r</kbd> on a line of the diff writes a comment straight to the agent that made it. When it is right, <kbd>M</kbd> merges the worktree's branch, or <kbd>R</kbd> opens the pull request.</p></article>
-        <article class="card plain"><h3>Layouts</h3><p><code>tend layout open work</code> builds your whole setup from a file — spaces, tabs, splits and what each pane runs. <kbd>y</kbd> types into every pane of a tab at once. The sidebar can sit on the right, the tabs at the bottom, and the panes you are not using can fade.</p></article>
-        <article class="card plain"><h3>The guard</h3><p>Agents run without asking sometimes delete what they should not. With the guard on, a command that would destroy work — <code>rm -rf</code> outside the project, a force push, <code>DROP DATABASE</code>, a Docker volume — is put to you first, or refused, and written down.</p></article>
-      </div>
-      <div class="mocks">
-        <div class="stage">
-      <div class="term">
-        <div class="term-chrome" aria-hidden="true">
-          <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">tend — issues</span>
+    <section id="tools" class="sec">
+      <div class="container">
+        <div class="head head--split">
+          <h2>Tools, over the spaces</h2>
+          <p class="lead">Buttons at the top of the sidebar, each with a key after the prefix.</p>
         </div>
-        <pre class="issues-mock"><span class="accent pick">GITHUB ISSUES · acme/shop</span>                              <span class="dim">4 of 4</span>
+        <div class="bento">
+        <article class="tool tool--shot"><a class="shot" href="img/card-files.png"><img src="img/card-files.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>Files <kbd>f</kbd></h3><p>A panel beside your panes: the project’s tree, a search through it, and its git changes, diff, stage, commit, push. It follows the pane you are working in. Jujutsu repositories work too.</p></article>
+        <article class="tool tool--shot"><a class="shot" href="img/card-agents.png"><img src="img/card-agents.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>Agents <kbd>A</kbd></h3><p>The agent CLIs tend knows (Claude Code, Codex, Gemini CLI, Cursor, OpenCode and more) which this machine has, and the install command for the rest, run in a tab once you say yes.</p></article>
+        <article class="tool tool--shot"><a class="shot" href="img/card-sleep.png"><img src="img/card-sleep.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>Sleeping agents</h3><p>After a restart an agent starts only when you go to its pane, in the conversation it was in. One left idle gives its memory back by itself, so twenty agents across projects do not weigh on the machine.</p></article>
+        <article class="tool tool--shot"><a class="shot" href="img/card-mcp.png"><img src="img/card-mcp.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>MCP servers <kbd>M</kbd></h3><p>Every agent’s MCP servers in one grid: switch one on or off in any agent, test it, copy it to another agent, add one from a single line.</p></article>
+        <article class="tool tool--shot"><a class="shot" href="img/card-perm.png"><img src="img/card-perm.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>Permissions <kbd>P</kbd></h3><p>What each agent may do without asking, for your machine and for the project: change a rule between allow, ask and deny, or open the file in your editor.</p></article>
+        <article class="tool tool--shot"><a class="shot" href="img/card-companies.png"><img src="img/card-companies.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>Companies <kbd>O</kbd></h3><p>Working for several companies? Keep each one’s spaces together and choose one: the sidebar shows that company’s projects and agents, and an agent waiting in another is still flagged.</p></article>
+        </div>
+        <dl class="rows rows--two">
+        <div class="row"><dt>GitHub, GitLab <kbd>I</kbd></dt><dd>The project’s issues and pull requests, through <code>gh</code>. Comment, close, label, merge. <kbd>w</kbd> on an issue makes a worktree for it and starts your agent there, told to complete it. Projects on GitLab (gitlab.com or your company’s) work the same, with their merge requests.</dd></div>
+        <div class="row"><dt>Sessions <kbd>S</kbd></dt><dd>Every Claude Code conversation on the machine, by its title. Type to search, enter to resume one in a new tab where it was held, mark old ones and delete them.</dd></div>
+        <div class="row"><dt>Errors <kbd>E</kbd> <kbd>T</kbd></dt><dd>What your systems' GlitchTip servers caught, as many servers as you report to. Open an error to read its stack; <kbd>f</kbd> hands it to your agent, <kbd>w</kbd> fixes it in a worktree, <kbd>ctrl</kbd><kbd>x</kbd> resolves it. Each project can open on its own server. Tickets from Linear, Jira and ClickUp are in a panel of their own, <kbd>T</kbd>, with the same way to hand one to your agent.</dd></div>
+        <div class="row"><dt>Browser and context <kbd>B</kbd> <kbd>C</kbd></dt><dd>A Chromium, Chrome or Edge window with tend’s extension: pick elements on a page, note what you want of each, and send them to the agent, looked over first in the context panel.</dd></div>
+        <div class="row"><dt>Your phone</dt><dd><code>tend web</code> serves a page for your phone, on your home network or your VPN: every agent with what it is doing, its screen live, a box to message it, and a buzz when one needs you. Agents only, never a shell.</dd></div>
+        <div class="row"><dt>Updates</dt><dd>tend notices a new release and says so. <kbd>u</kbd> in its notes installs it and moves the running session onto it, without stopping the programs in its panes.</dd></div>
+        <div class="row"><dt>Agent teams</dt><dd><code>tend claude-teams</code> starts Claude Code with its agent teams on, and each teammate it starts opens as a tend pane beside it, named, its state shown, closed when the team is done.</dd></div>
+        <div class="row"><dt>Agents that start agents</dt><dd><code>tend mcp serve</code> gives an agent tools to start another one in your session, hand it a task, wait for it and read its answer. Your rules on which agents may run still hold.</dd></div>
+        <div class="row"><dt>What each agent spends</dt><dd>How full each agent’s context is, the tokens and money its conversation has cost, and the usage limit with when it resets, with a warning before it runs out, and <em>continue when the limit resets</em> to pick the work up on its own.</dd></div>
+        <div class="row"><dt>Review an agent’s work</dt><dd>In the files panel’s changes, <kbd>r</kbd> on a line of the diff writes a comment straight to the agent that made it. When it is right, <kbd>M</kbd> merges the worktree’s branch, or <kbd>R</kbd> opens the pull request.</dd></div>
+        <div class="row"><dt>Layouts</dt><dd><code>tend layout open work</code> builds your whole setup from a file, spaces, tabs, splits and what each pane runs. <kbd>y</kbd> types into every pane of a tab at once. The sidebar can sit on the right, the tabs at the bottom, and the panes you are not using can fade.</dd></div>
+        <div class="row"><dt>The guard</dt><dd>Agents run without asking sometimes delete what they should not. With the guard on, a command that would destroy work (<code>rm -rf</code> outside the project, a force push, <code>DROP DATABASE</code>, a Docker volume) is put to you first, or refused, and written down.</dd></div>
+        </dl>
+        <div class="mocks">
+          <figure class="mock">
+      <div class="term">
+        <pre class="issues-mock"><span class="accent pick">GITHUB ISSUES   ana/shop</span>                              <span class="dim">4 of 4</span>
 <span class="chip on"> open </span> <span class="dim"> assigned to me   created by me   closed </span>   <span class="accent pick">Issues</span> <span class="dim">Pull requests</span>
 <span class="dim">search</span> label:bug<span class="caret"> </span>
 
@@ -342,113 +349,120 @@
 <span class="accent">38</span>    Dark mode for the settings page    <span class="dim">enhancement  ana      2d</span>
 <span class="accent">35</span>    Export orders as CSV               <span class="dim">enhancement  carla    5d</span>
 
-<span class="dim">enter open · w start work · c comment · x close · → pull requests · esc</span></pre>
+<span class="dim">enter open   w start work   c comment   x close   → pull requests   esc</span></pre>
       </div>
 
-          <p class="stage-cap">The issues panel, prefix+I. <kbd>w</kbd> on #42 makes a worktree on <code>issue-42-checkout-button-is-grey</code> and starts your agent in it.</p>
-        </div>
-        <div class="stage">
+            <figcaption>The issues panel, prefix+I. <kbd>w</kbd> on #42 makes a worktree on <code>issue-42-checkout-button-is-grey</code> and starts your agent in it.</figcaption>
+          </figure>
+          <figure class="mock">
       <div class="term">
-        <div class="term-chrome" aria-hidden="true">
-          <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">tend — sessions</span>
-        </div>
-        <pre class="issues-mock"><span class="accent pick">AGENT SESSIONS</span>                               <span class="dim">2 marked · 5 of 38</span>
+        <pre class="issues-mock"><span class="accent pick">AGENT SESSIONS</span>                               <span class="dim">2 marked   5 of 38</span>
 <span class="dim">search</span> shop<span class="caret"> </span>
 
-  <span class="accent">●</span> Checkout redesign            <span class="dim">acme/shop       now   4.2M</span>
-    Footer links overlap         <span class="dim">acme/shop        3h   812K</span>
-<span class="sel"><span class="accent">✓</span>   Orders CSV export            acme/shop       34d   1.9M </span>
-<span class="accent">✓</span>   Old payment experiment       <span class="dim">acme/shop       41d    96K</span>
+  <span class="accent">●</span> Checkout redesign            <span class="dim">ana/shop       now   4.2M</span>
+    Footer links overlap         <span class="dim">ana/shop        3h   812K</span>
+<span class="sel"><span class="accent">✓</span>   Orders CSV export            ana/shop       34d   1.9M </span>
+<span class="accent">✓</span>   Old payment experiment       <span class="dim">ana/shop       41d    96K</span>
   <span class="dim">✗ Shop setup as root           root/shop       52d   220K</span>
 
-<span class="dim">type to search · enter resume · tab mark · ^o 30+ days · ^d delete · esc</span>
-<span class="dim">● open in a pane · ✗ cannot be opened here</span></pre>
+<span class="dim">type to search   enter resume   tab mark   ^o 30+ days   ^d delete   esc</span>
+<span class="dim">● open in a pane   ✗ cannot be opened here</span></pre>
       </div>
 
-          <p class="stage-cap">The sessions list, prefix+S. Enter resumes one in a new tab, where it was held; <kbd>ctrl</kbd><kbd>o</kbd> marks what is a month old, <kbd>ctrl</kbd><kbd>d</kbd> deletes it. One open in a pane is never deleted.</p>
+            <figcaption>The sessions list, prefix+S. Enter resumes one in a new tab, where it was held; <kbd>ctrl</kbd><kbd>o</kbd> marks what is a month old, <kbd>ctrl</kbd><kbd>d</kbd> deletes it. One open in a pane is never deleted.</figcaption>
+          </figure>
         </div>
       </div>
     </section>
 
-    <section id="phone" class="facts">
-      <h2>On your phone</h2>
-      <p class="note">Away from the desk, the agents keep working — and you keep following them. <code>tend web</code> serves a page for your phone: no app to install, and the agents' screens never leave your network.</p>
-      <div class="phones">
+    <section id="phone" class="sec sec--band">
+      <div class="container phone-grid">
+        <div class="phone-text">
+          <h2>On your phone</h2>
+          <p class="lead">Away from the desk, the agents keep working, and you keep following them. <code>tend web</code> serves a page for your phone: no app to install, and the agents' screens never leave your network.</p>
+          <pre class="cmd">tend web</pre>
+          <p>Run it on the computer and open the address it prints on the phone (once, to pair it) or set a login and password with <code>tend web -set-password</code>. The phone buzzes when an agent needs you or finishes. Add it to the home screen and it opens like an app.</p>
+          <p>It reaches agents only, with a fixed list of actions: a message, the keys an agent asks for, wake and sleep. Never a shell. On your home network, or anywhere through your VPN.</p>
+        </div>
         <figure class="phone">
           <img src="img/phone-list.png" width="780" height="1280" loading="lazy" alt="Every agent, by company: who needs you, who is working, who is asleep.">
           <figcaption>Every agent, by company: who needs you, who is working, who is asleep.</figcaption>
         </figure>
         <figure class="phone">
-          <img src="img/phone-agent.png" width="780" height="1560" loading="lazy" alt="One agent's screen, live. Answer its question with a tap, or write to it.">
-          <figcaption>One agent's screen, live. Answer its question with a tap, or write to it.</figcaption>
+          <img src="img/phone-agent.png" width="780" height="1560" loading="lazy" alt="One agent’s screen, live. Answer its question with a tap, or write to it.">
+          <figcaption>One agent’s screen, live. Answer its question with a tap, or write to it.</figcaption>
         </figure>
-        <div class="phone-how">
-          <pre class="cmd">tend web</pre>
-          <p>Run it on the computer and open the address it prints on the phone — once, to pair it — or set a login and password with <code>tend web -set-password</code>. The phone buzzes when an agent needs you or finishes. Add it to the home screen and it opens like an app.</p>
-          <p>It reaches agents only, with a fixed list of actions: a message, the keys an agent asks for, wake and sleep. Never a shell. On your home network, or anywhere through your VPN.</p>
-        </div>
       </div>
     </section>
 
-    <section id="privacy" class="facts">
-      <h2>Nothing collected</h2>
-      <p class="note">No telemetry, no analytics, no account. On its own tend checks for a new release — one request to GitHub, which a setting turns off — and nothing else. Everything else happens when you ask: a panel, an update, a push to your phone, encrypted end to end. <a href="https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md">Every connection, listed.</a></p>
+    <section id="privacy" class="sec statement">
+      <div class="container">
+        <h2>Nothing collected</h2>
+        <p class="statement-p">No telemetry, no analytics, no account. On its own tend checks for a new release (one request to GitHub, which a setting turns off) and nothing else. Everything else happens when you ask: a panel, an update, a push to your phone, encrypted end to end. <a href="https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md">Every connection, listed.</a></p>
+      </div>
     </section>
 
-    <section id="clients" class="clients" aria-labelledby="clients-heading">
-      <h2 id="clients-heading">Who uses tend</h2>
-      <p class="clients-description">Companies and projects using tend to develop their systems.</p>
-      <ul class="client-logos">
+    <section id="clients" class="sec clients" aria-labelledby="clients-heading">
+      <div class="container">
+        <div class="head head--split">
+          <h2 id="clients-heading">Who uses tend</h2>
+          <p class="lead">Companies and projects using tend to develop their systems.</p>
+        </div>
+        <ul class="client-logos">
         <li><a class="client-logo client-logo--rvx" href="https://rvxtelecom.com/" target="_blank" rel="noopener noreferrer"><img src="img/clients/rvx-telecom.png" alt="RVX Telecom" width="2080" height="521" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--uniao" href="https://uniaomaker.com.br/" target="_blank" rel="noopener noreferrer"><img src="img/clients/uniao-maker.svg" alt="União Maker" width="225" height="66" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--maestre" href="https://maestre.com.br/" target="_blank" rel="noopener noreferrer"><img src="img/clients/maestre.png" alt="Maestre" width="176" height="45" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--jsouza" href="https://jsouzanet.com.br/" target="_blank" rel="noopener noreferrer"><img src="img/clients/jsouza-net.svg" alt="JSouza Net" width="250" height="34" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--retro" href="https://retrostudio.dev/" target="_blank" rel="noopener noreferrer"><img src="img/clients/retro-studio.svg" alt="Retro Studio" width="9588" height="720" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--tvconnect" href="https://tvconnectusa.com/" target="_blank" rel="noopener noreferrer"><img src="img/clients/tv-connect-usa.webp" alt="TV Connect USA" width="320" height="33" loading="lazy" decoding="async"></a></li>
-      </ul>
-      <p class="star-note">tend is open source. Your star helps more people discover the project.</p>
-    </section>
-
-    <section id="faq" class="faq">
-      <p class="eyebrow">Questions</p>
-      <h2>What people ask first</h2>
-      <div class="faq-list">
-        <details class="faq-item"><summary>What is tend?</summary><div class="faq-a">A terminal made for coding agents. It runs Claude Code, Codex and the rest in panes, shows which one is working, which needs you and which is done, and takes an issue or an error to a worktree with an agent on it. A server keeps everything running; the terminal, the window and your phone are views of it.</div></details>
-        <details class="faq-item"><summary>Which agents does it work with?</summary><div class="faq-a">Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode, Qwen, DeepSeek and Kimi are known by name and drawn by their marks — and any program that runs in a terminal runs in tend. Their state is read from what their screen shows, not guessed from a process name.</div></details>
-        <details class="faq-item"><summary>What happens when I close it, update or reboot?</summary><div class="faq-a">Closing the terminal or the window leaves the agents working: opening tend again brings back the same panes. An update moves the running session onto the new version without stopping its programs. After a reboot the layout, each pane's folder and its history come back, and each agent resumes its conversation when you go to it.</div></details>
-        <details class="faq-item"><summary>Which systems does it run on?</summary><div class="faq-a">Linux and macOS, and Windows through WSL. The window, tend-desktop, is Linux only for now.</div></details>
-        <details class="faq-item"><summary>Does tend collect anything?</summary><div class="faq-a">No: no telemetry, no analytics, no account. On its own it only asks GitHub whether there is a new release, and a setting turns that off. <a href="https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md">Every connection it makes is listed.</a></div></details>
-        <details class="faq-item"><summary>Is it free?</summary><div class="faq-a">Yes. tend is open source under Apache-2.0, and the WhatsApp plugin is free too.</div></details>
+        </ul>
+        <p class="note">tend is open source. Your star helps more people discover the project.</p>
       </div>
     </section>
 
-    <section id="keys">
-      <h2>Prefix is ctrl+b</h2>
-      <p class="note"><kbd>ctrl</kbd><kbd>b</kbd> <kbd>?</kbd> lists every key inside the session.</p>
-      <table>
-        <tbody>
-          <tr><th><kbd>|</kbd> <kbd>-</kbd></th><td>split beside, below</td></tr>
-          <tr><th><kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd></th><td>move focus</td></tr>
-          <tr><th><kbd>H</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd></th><td>swap panes</td></tr>
-          <tr><th><kbd>r</kbd></th><td>resize (then h j k l, esc)</td></tr>
-          <tr><th><kbd>z</kbd></th><td>zoom a pane to the window</td></tr>
-          <tr><th><kbd>[</kbd></th><td>scroll back through its history</td></tr>
-          <tr><th><kbd>x</kbd></th><td>close a pane</td></tr>
-          <tr><th><kbd>c</kbd> <kbd>n</kbd> <kbd>p</kbd> <kbd>1</kbd>–<kbd>9</kbd></th><td>tabs: new, next, previous, by number</td></tr>
-          <tr><th><kbd>N</kbd> <kbd>(</kbd> <kbd>)</kbd></th><td>spaces: new, previous, next</td></tr>
-          <tr><th><kbd>a</kbd></th><td>show every agent, grouped</td></tr>
-          <tr><th><kbd>g</kbd></th><td>pick one and jump to it</td></tr>
-          <tr><th><kbd>d</kbd></th><td>detach, leaving everything running</td></tr>
-        </tbody>
-      </table>
+    <section id="faq" class="sec">
+      <div class="container faq-grid">
+        <h2>What people ask first</h2>
+        <div class="faq-list">
+        <details class="faq-item"><summary>What is tend?</summary><div class="faq-a">A terminal made for coding agents. It runs Claude Code, Codex and the rest in panes, shows which one is working, which needs you and which is done, and takes an issue or an error to a worktree with an agent on it. A server keeps everything running; the terminal, the window and your phone are views of it.</div></details>
+        <details class="faq-item"><summary>Which agents does it work with?</summary><div class="faq-a">Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode, Qwen, DeepSeek and Kimi are known by name and drawn by their marks, and any program that runs in a terminal runs in tend. Their state is read from what their screen shows, not guessed from a process name.</div></details>
+        <details class="faq-item"><summary>What happens when I close it, update or reboot?</summary><div class="faq-a">Closing the terminal or the window leaves the agents working: opening tend again brings back the same panes. An update moves the running session onto the new version without stopping its programs. After a reboot the layout, each pane’s folder and its history come back, and each agent resumes its conversation when you go to it.</div></details>
+        <details class="faq-item"><summary>Which systems does it run on?</summary><div class="faq-a">Linux and macOS, and Windows through WSL. The window, tend-desktop, is Linux only for now.</div></details>
+        <details class="faq-item"><summary>Does tend collect anything?</summary><div class="faq-a">No: no telemetry, no analytics, no account. On its own it only asks GitHub whether there is a new release, and a setting turns that off. <a href="https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md">Every connection it makes is listed.</a></div></details>
+        <details class="faq-item"><summary>Is it free?</summary><div class="faq-a">Yes. tend is open source under Apache-2.0, and the WhatsApp plugin is free too.</div></details>
+        </div>
+      </div>
+      <div class="container faq-grid" id="keys">
+        <div>
+          <h2>Prefix is ctrl+b</h2>
+          <p class="lead"><kbd>ctrl</kbd><kbd>b</kbd> <kbd>?</kbd> lists every key inside the session.</p>
+        </div>
+        <table class="keys">
+          <tbody>
+            <tr><th><kbd>|</kbd> <kbd>-</kbd></th><td>split beside, below</td></tr>
+            <tr><th><kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd></th><td>move focus</td></tr>
+            <tr><th><kbd>H</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd></th><td>swap panes</td></tr>
+            <tr><th><kbd>r</kbd></th><td>resize (then h j k l, esc)</td></tr>
+            <tr><th><kbd>z</kbd></th><td>zoom a pane to the window</td></tr>
+            <tr><th><kbd>[</kbd></th><td>scroll back through its history</td></tr>
+            <tr><th><kbd>x</kbd></th><td>close a pane</td></tr>
+            <tr><th><kbd>c</kbd> <kbd>n</kbd> <kbd>p</kbd> <kbd>1</kbd>-<kbd>9</kbd></th><td>tabs: new, next, previous, by number</td></tr>
+            <tr><th><kbd>N</kbd> <kbd>(</kbd> <kbd>)</kbd></th><td>spaces: new, previous, next</td></tr>
+            <tr><th><kbd>a</kbd></th><td>show every agent, grouped</td></tr>
+            <tr><th><kbd>g</kbd></th><td>pick one and jump to it</td></tr>
+            <tr><th><kbd>d</kbd></th><td>detach, leaving everything running</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </main>
 
-  <footer>
-    <p>A product of <a href="https://auth.com.br">Auth Tecnologia Ltda</a> · Belo Horizonte, Brasil</p>
-    <p>Apache-2.0. An independent Go implementation; see NOTICE in the repository.</p>
+  <footer class="foot">
+    <div class="container foot-in">
+      <p class="foot-mark"><img src="icon.svg" alt="" width="24" height="24">tend</p>
+      <p>A product of <a href="https://auth.com.br">Auth Tecnologia Ltda</a>, Belo Horizonte, Brasil. Apache-2.0. An independent Go implementation; see NOTICE in the repository.</p>
+    </div>
   </footer>
-  <script src="site.js?v=96dec8ae61" defer></script>
+  <script src="site.js?v=c8338367f8" defer></script>
 </body>
 </html>

@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>tend — チケットとエラーから PR まで、エージェントと</title>
+  <title>tend、チケットとエラーから PR まで、エージェントと</title>
   <meta name="description" content="tend は GitHub の issue と本番環境のエラーを取り込み、worktree を作ってコーディングエージェントに渡します。すべてのエージェントの様子と、解決した項目のクローズを、ひとつの画面で。">
-  <meta property="og:title" content="tend — チケットとエラーから PR まで、エージェントと">
+  <meta property="og:title" content="tend、チケットとエラーから PR まで、エージェントと">
   <meta property="og:description" content="tend は GitHub の issue と本番環境のエラーを取り込み、worktree を作ってコーディングエージェントに渡します。すべてのエージェントの様子と、解決した項目のクローズを、ひとつの画面で。">
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
   <meta property="og:image" content="https://tend.auth.com.br/img/session.png">
@@ -17,10 +17,11 @@
   <link rel="alternate" hreflang="zh-CN" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="zh" href="https://tend.auth.com.br/zh/">
   <link rel="alternate" hreflang="x-default" href="https://tend.auth.com.br/">
-  <link rel="stylesheet" href="../site.css?v=b5de245e04">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&amp;family=Atkinson+Hyperlegible+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="../img/demo-poster.png" fetchpriority="high">
+  <link rel="stylesheet" href="../site.css?v=7a4bc0ce00">
   <script>(function(){
   if (location.protocol === 'file:') return;
   var KEY = 'tend-lang';
@@ -93,246 +94,252 @@
 })();</script>
 </head>
 <body>
+  <p class="announce"><a href="#plugins">プラグインが登場、WhatsAppプラグインは無料</a></p>
   <header class="bar">
-    <a class="mark" href="#top"><img src="../icon.svg" alt="" width="24" height="24">tend</a>
-    <nav>
-      <a href="#new"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M6.3 6.3l2.8 2.8m5.8 5.8 2.8 2.8m0-11.4-2.8 2.8m-5.8 5.8-2.8 2.8"/></svg>新機能</a>
-      <a class="nav-hot" href="#plugins"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0Zm6 10v5"/></svg>プラグイン</a>
-      <a href="#desktop"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>デスクトップ</a>
-      <a href="#tools"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>ツール</a>
-      <a href="#phone"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>スマホ</a>
-      <a href="#faq"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>よくある質問</a>
-      <a href="https://github.com/auth-com-br/tend"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/></svg>GitHub<span class="nav-star-count" data-star-count data-stars-label="GitHubのスター数" data-star-singular="スター" data-star-plural="スター" hidden><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg><span data-star-value></span> <span data-star-unit>スター</span></span></a>
-      <span class="langs"><a href="../pt/" data-lang="pt" onclick="try{localStorage.setItem('tend-lang','pt')}catch(e){}">pt</a> · <a href="../" data-lang="en" onclick="try{localStorage.setItem('tend-lang','en')}catch(e){}">en</a> · <a href="../es/" data-lang="es" onclick="try{localStorage.setItem('tend-lang','es')}catch(e){}">es</a> · <a href="./" data-lang="ja" aria-current="page" onclick="try{localStorage.setItem('tend-lang','ja')}catch(e){}">ja</a> · <a href="../zh/" data-lang="zh" onclick="try{localStorage.setItem('tend-lang','zh')}catch(e){}">zh</a></span>
-      <a class="nav-cta" href="#install">インストール</a>
-    </nav>
+    <div class="container bar-in">
+      <a class="mark" href="#top"><img src="../icon.svg" alt="" width="24" height="24">tend</a>
+      <nav class="bar-nav" aria-label="tend">
+        <a href="#new">新機能</a>
+        <a href="#plugins">プラグイン</a>
+        <a href="#desktop">デスクトップ</a>
+        <a href="#tools">ツール</a>
+        <a href="#phone">スマホ</a>
+        <a href="#faq">よくある質問</a>
+        <a class="bar-gh" href="https://github.com/auth-com-br/tend">GitHub</a>
+      </nav>
+      <ul class="langs">
+        <li><a href="../pt/" data-lang="pt" onclick="try{localStorage.setItem('tend-lang','pt')}catch(e){}">pt</a></li>
+        <li><a href="../" data-lang="en" onclick="try{localStorage.setItem('tend-lang','en')}catch(e){}">en</a></li>
+        <li><a href="../es/" data-lang="es" onclick="try{localStorage.setItem('tend-lang','es')}catch(e){}">es</a></li>
+        <li><a href="./" data-lang="ja" aria-current="page" onclick="try{localStorage.setItem('tend-lang','ja')}catch(e){}">ja</a></li>
+        <li><a href="../zh/" data-lang="zh" onclick="try{localStorage.setItem('tend-lang','zh')}catch(e){}">zh</a></li>
+      </ul>
+      <a class="btn btn--primary bar-cta" href="#install">インストール</a>
+    </div>
   </header>
 
   <main id="top">
     <section class="hero">
-      <div class="hero-text">
-        <a class="hero-pill" href="#plugins"><b>new</b>プラグインが登場 — WhatsAppプラグインは無料<span class="arrow" aria-hidden="true">→</span></a>
-        <h1>チケットからプルリクエストまで、 <span class="h-dim">エージェントと共に。</span></h1>
-        <p class="deck">AI コーディングエージェントのためのターミナル。tend は GitHub の issue や本番環境のエラーを受け取り、worktree を開いて Claude Code、Codex、あるいはお使いのエージェントに渡します。そしてすべてのエージェントを一つの画面に表示します：作業中、あなたを待っている、完了。</p>
-        <p class="hero-actions">
-          <a class="btn primary" href="#install"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>インストール</a>
-          <a class="btn github-star" href="https://github.com/auth-com-br/tend" target="_blank" rel="noopener noreferrer"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/></svg>GitHubでスターを付ける<span class="star-count" data-star-count data-stars-label="GitHubのスター数" data-star-singular="スター" data-star-plural="スター" hidden><span data-star-value></span> <span data-star-unit>スター</span></span></a>
-        </p>
-        <p class="hero-os">Linux と macOS · Windows は WSL で · 単一バイナリ、オープンソース</p>
-        <dl class="hero-stats">
-          <div><dt>9+</dt><dd>認識できるエージェント</dd></div>
-          <div><dt>0</dt><dd>収集するデータ</dd></div>
-          <div><dt>1</dt><dd>バイナリ、ランタイム不要</dd></div>
-        </dl>
+      <div class="container hero-grid">
+        <div class="hero-text">
+          <h1>チケットからプルリクエストまで、エージェントと共に。</h1>
+          <p class="lead">AI コーディングエージェントのためのターミナル。tend は GitHub の issue や本番環境のエラーを受け取り、worktree を開いて Claude Code、Codex、あるいはお使いのエージェントに渡します。そしてすべてのエージェントを一つの画面に表示します：作業中、あなたを待っている、完了。</p>
+          <p class="actions">
+            <a class="btn btn--primary" href="#install"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>インストール</a>
+            <a class="btn github-star" href="https://github.com/auth-com-br/tend" target="_blank" rel="noopener noreferrer"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-7A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5s-1.2-.4-3.7 1.3a12.8 12.8 0 0 0-6 0C6.5 1.1 5.3 1.5 5.3 1.5A5 5 0 0 0 5.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.2 6.6 6.2 7A3.4 3.4 0 0 0 9 18.3V22"/></svg>GitHubでスターを付ける<span class="star-count" data-star-count data-stars-label="GitHubのスター数" data-star-singular="スター" data-star-plural="スター" hidden><span data-star-value></span> <span data-star-unit>スター</span></span></a>
+          </p>
+        </div>
+        <div class="hero-shot">
+          <video id="stage" autoplay muted loop playsinline preload="auto" poster="../img/demo-poster.png" width="1280" height="724" aria-label="ターミナル上の tend：左に space とエージェントの一覧、作業中の Claude Code、承認待ちの Claude Code、そしてファイルパネル">
+            <source src="../img/demo.webm" type="video/webm">
+            <source src="../img/demo.mp4" type="video/mp4">
+            <img src="../img/session.png" width="2948" height="1624" alt="ターミナル上の tend：左に space とエージェントの一覧、作業中の Claude Code、承認待ちの Claude Code、そしてファイルパネル">
+          </video>
+          <button class="stage-toggle" type="button" hidden data-pause="録画を一時停止" data-play="録画を再生" aria-label="録画を一時停止"><svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg><svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg></button>
+        </div>
       </div>
-      <div class="hero-wall" aria-hidden="true"><div class="wall-grid">
-        <img src="../img/desktop.png" alt="" decoding="async">
-        <img src="../img/card-files.png" alt="" decoding="async">
-        <img src="../img/desktop-whatsapp.png" alt="" decoding="async">
-        <img src="../img/card-agents.png" alt="" decoding="async">
-        <img src="../img/session.png" alt="" decoding="async">
-        <img src="../img/card-mcp.png" alt="" decoding="async">
-        <img src="../img/desktop-agenda.png" alt="" decoding="async">
-        <img src="../img/card-companies.png" alt="" decoding="async">
-        <img src="../img/card-sleep.png" alt="" decoding="async">
-      </div></div>
     </section>
 
-    <section class="pillars">
-      <dl>
-        <div>
-          <dt>プログラム</dt>
-          <dd>セッションはバックグラウンドのサーバーです。<kbd>ctrl</kbd><kbd>b</kbd> のあと <kbd>d</kbd> でエージェントは動き続けます。tend を開き直すと同じペインに戻ります。</dd>
-        </div>
-        <div>
-          <dt>状態</dt>
-          <dd>ペインは working・blocked・idle のいずれかです。印は画面が示しているもの — スピナー、許可プロンプト、待機中のシェル — であり、プロセス名からの推測ではありません。</dd>
-        </div>
-        <div>
-          <dt>レイアウト</dt>
-          <dd>space はタブを持ち、タブはペインを持ちます。横や下に分割し、ズームし、履歴をスクロールし、止まったエージェントへジャンプします。</dd>
-        </div>
-      </dl>
-    </section>
-
-    <section id="install"
+    <section id="install" class="sec"
       data-copy="コピー"
       data-copied="コピー済み"
       data-detected-linux="Linux を検出"
       data-detected-macos="macOS を検出"
       data-detected-windows="Windows を検出"
       data-download="ダウンロード">
-      <h2>インストール <span class="os-detected" id="os-detected" hidden></span></h2>
-      <div class="os-tabs" role="tablist" aria-label="OS">
-        <button type="button" role="tab" id="tab-linux" data-os="linux" aria-selected="true" aria-controls="panel-unix">Linux</button>
-        <button type="button" role="tab" id="tab-darwin" data-os="darwin" aria-selected="false" aria-controls="panel-unix">macOS</button>
-        <button type="button" role="tab" id="tab-windows" data-os="windows" aria-selected="false" aria-controls="panel-windows">Windows</button>
-      </div>
-      <div id="panel-unix" class="install-panel" role="tabpanel" data-panel="unix">
-        <div class="cmd-wrap">
-          <pre class="cmd" id="install-cmd">curl -fsSL https://tend.auth.com.br/install.sh | sh</pre>
-          <button type="button" class="copy" data-copy="curl -fsSL https://tend.auth.com.br/install.sh | sh" data-label="コピー" data-done="コピー済み">コピー</button>
+      <div class="container install-grid">
+        <div class="install-head">
+          <h2>インストール <span class="os-detected" id="os-detected" hidden></span></h2>
+          <p class="lead">Linux と macOS、Windows は WSL で、単一バイナリ、オープンソース</p>
         </div>
-        <p class="install-dl">
-          <a id="bin-link" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-amd64">ダウンロード tend-linux-amd64</a>
-          <span class="sep">·</span>
-          <a id="bin-alt" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-arm64">arm64</a>
-          <span class="sep">·</span>
-          <a href="https://github.com/auth-com-br/tend/releases/latest">すべてのビルド</a>
-        </p>
-        <p>バイナリを <code>~/.local/bin</code>（または <code>$GOBIN</code> / <code>$TEND_INSTALL_DIR</code>）に置きます。このマシン向けのリリースがあればそれを使い、なければ Go でクローンしてビルドします。</p>
-        <p class="note">チェックアウトから: <code>make install</code>。</p>
-      </div>
-      <div id="panel-windows" class="install-panel" role="tabpanel" data-panel="windows" hidden>
-        <p>tend は Linux と macOS のみです。Windows 用のバイナリはありません。</p>
-        <p>Windows では WSL 上で Linux 用インストーラを使うか、Unix でクローンして <code>make install</code> してください。 手順は <a href="https://github.com/auth-com-br/tend/blob/master/docs/WINDOWS.md">WSL ガイド</a> を参照してください。</p>
-      </div>
-    </section>
-
-    <section id="session" class="stage" aria-label="tend のセッション">
-      <div class="term shot">
-        <div class="term-chrome" aria-hidden="true">
-          <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">tend — work</span>
-        </div>
-        <video autoplay muted loop playsinline controls preload="metadata" poster="../img/demo-poster.png" width="1280" height="724" aria-label="ターミナル上の tend：左に space とエージェントの一覧、作業中の Claude Code、承認待ちの Claude Code、そしてファイルパネル">
-          <source src="../img/demo.webm" type="video/webm">
-          <source src="../img/demo.mp4" type="video/mp4">
-          <img src="../img/session.png" width="2948" height="1624" alt="ターミナル上の tend：左に space とエージェントの一覧、作業中の Claude Code、承認待ちの Claude Code、そしてファイルパネル">
-        </video>
-      </div>
-      <p class="stage-cap">実際のセッション：作業中のエージェント、コマンドの承認を待つエージェント、スリープ中のエージェント、そして横にプロジェクトのファイル。誰も見ていなくてもサーバーは動き続けます。</p>
-    </section>
-
-    <section class="usage">
-      <p>引数なしで tend を実行するとセッションを開き、サーバーがなければ起動します。<code>tend new -- claude</code> でペインを開き、<code>tend ls</code> で一覧、<code>-s NAME</code> で別セッションを並べます。</p>
-      <p>Go 製。単一バイナリ。cgo なし。</p>
-    </section>
-
-    <section id="new" class="news">
-      <p class="eyebrow">新機能</p>
-      <h2>デスクトップ版以降に加わったもの</h2>
-      <p class="deck">tend-desktopは進化を続けています。エージェントがブラウザを操作し、録画中は顧客名を隠し、ターミナルのプレフィックスキーでできることがすべてウィンドウでもできます。</p>
-      <div class="news-grid">
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><span class="news-tag">v0.21</span><h3>エージェントがブラウザを操作</h3><p>エージェントがウィンドウのブラウザタブでページを開き、人と同じように操作します。ページを読み、クリックし、入力し、フォームを埋め、待ち、スクリーンショットを撮る — tendのMCPサーバー経由で。要素を選ぶと、それがエージェントのコンテキストに入ります。</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/></svg></span><span class="news-tag">v0.21</span><h3>録画用モード</h3><p>キーひとつ — プレフィックス <kbd>V</kbd>、ウィンドウでは <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd> — でスペース・エージェント・タブ・会社を「space 2」「agent 3」のように表示し、WhatsAppの連絡先をぼかします。取引先を見せずに動画を録れます。</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01M10 21v-3h4v3"/></svg></span><span class="news-tag">v0.21</span><h3>ウィンドウで会社ごとに</h3><p>会社を作り、スペースを選んで表示すると、サイドバーにはその会社のプロジェクトとエージェントだけが並びます。見ていない会社で誰かが待っていれば ! で知らせます。ターミナルとウィンドウで選択を共有します。</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg></span><span class="news-tag">v0.21</span><h3>プレフィックスキーをウィンドウで</h3><p>ペインの移動とサイズ変更、最も長く待っているエージェントへのジャンプ、全ペインへの同時入力、ペイン履歴の検索 — <kbd>ctrl</kbd><kbd>shift</kbd> といつものキーで。</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span><span class="news-tag">v0.21</span><h3>ペインに画像を</h3><p>kittyグラフィックスプロトコルで描かれたもの — chafa、timg、<code>kitten icat</code>、エージェントのグラフ — がウィンドウのペインに表示されます。</p></article>
-        <article class="news-item reveal"><span class="news-ico"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><span class="news-tag">v0.20</span><h3>ウィンドウでサーバーを</h3><p>作業するマシンを専用の画面で一覧し、それぞれで動いているもの — 作業中のエージェント、あなたを待つエージェント — を表示。選ぶとssh経由で専用ウィンドウが開きます。</p></article>
-      </div>
-      <p class="news-foot">すべての変更は<a href="https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md">changelog</a>にあります。</p>
-    </section>
-
-    <section id="plugins" class="plugins">
-      <p class="eyebrow">プラグイン</p>
-      <h2>tendはプラグインで広がる</h2>
-      <p class="deck">コアは軽量で、オープンソースで、無料のまま。メッセージや会社のツールなど、追加するものはプラグインとして届き、必要なときに有効にし、不要なら無効にできます。</p>
-      <article class="plugin-feature reveal">
-        <div class="plugin-body">
-          <div class="plugin-head">
-            <span class="plugin-logo"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12Z"/><path d="M9 10.5c.5 1.6 1.9 3 3.5 3.5l1.2-1 1.8.8"/></svg></span>
-            <span class="plugin-name"><strong>WhatsApp</strong><span>公式プラグイン</span></span>
-            <span class="price free">無料</span>
+        <div class="install-box">
+          <div class="os-tabs" role="tablist" aria-label="OS">
+            <button type="button" role="tab" id="tab-linux" data-os="linux" aria-selected="true" aria-controls="panel-unix">Linux</button>
+            <button type="button" role="tab" id="tab-darwin" data-os="darwin" aria-selected="false" aria-controls="panel-unix">macOS</button>
+            <button type="button" role="tab" id="tab-windows" data-os="windows" aria-selected="false" aria-controls="panel-windows">Windows</button>
           </div>
-          <p>エージェントの隣にあなたのWhatsAppを。顧客との会話を読み、検索し、返信します — 正確な文面をあなたが承認するまで何も送信されません。</p>
-          <ul class="checks">
+          <div id="panel-unix" class="install-panel" role="tabpanel" data-panel="unix">
+            <div class="cmd-wrap">
+              <pre class="cmd" id="install-cmd">curl -fsSL https://tend.auth.com.br/install.sh | sh</pre>
+              <button type="button" class="btn copy" data-copy="curl -fsSL https://tend.auth.com.br/install.sh | sh" data-label="コピー" data-done="コピー済み">コピー</button>
+            </div>
+            <ul class="install-dl">
+              <li><a id="bin-link" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-amd64">ダウンロード tend-linux-amd64</a></li>
+              <li><a id="bin-alt" href="https://github.com/auth-com-br/tend/releases/latest/download/tend-linux-arm64">arm64</a></li>
+              <li><a href="https://github.com/auth-com-br/tend/releases/latest">すべてのビルド</a></li>
+            </ul>
+            <p>バイナリを <code>~/.local/bin</code>（または <code>$GOBIN</code> / <code>$TEND_INSTALL_DIR</code>）に置きます。このマシン向けのリリースがあればそれを使い、なければ Go でクローンしてビルドします。</p>
+            <p class="note">チェックアウトから: <code>make install</code>。</p>
+          </div>
+          <div id="panel-windows" class="install-panel" role="tabpanel" data-panel="windows" hidden>
+            <p>tend は Linux と macOS のみです。Windows 用のバイナリはありません。</p>
+            <p>Windows では WSL 上で Linux 用インストーラを使うか、Unix でクローンして <code>make install</code> してください。 手順は <a href="https://github.com/auth-com-br/tend/blob/master/docs/WINDOWS.md">WSL ガイド</a> を参照してください。</p>
+          </div>
+        </div>
+        <dl class="figures">
+          <div><dt class="reading">9+</dt><dd>認識できるエージェント</dd></div>
+          <div><dt class="reading">0</dt><dd>収集するデータ</dd></div>
+          <div><dt class="reading">1</dt><dd>バイナリ、ランタイム不要</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="session" class="sec sec--band" aria-label="tend のセッション">
+      <div class="container">
+        <figure class="showcase">
+          <a class="shot" href="../img/session.png"><img src="../img/session.png" width="2948" height="1624" loading="lazy" decoding="async" alt="ターミナル上の tend：左に space とエージェントの一覧、作業中の Claude Code、承認待ちの Claude Code、そしてファイルパネル"></a>
+          <figcaption>実際のセッション：作業中のエージェント、コマンドの承認を待つエージェント、スリープ中のエージェント、そして横にプロジェクトのファイル。誰も見ていなくてもサーバーは動き続けます。</figcaption>
+        </figure>
+        <dl class="panels pillars">
+          <div><dt>プログラム</dt><dd>セッションはバックグラウンドのサーバーです。<kbd>ctrl</kbd><kbd>b</kbd> のあと <kbd>d</kbd> でエージェントは動き続けます。tend を開き直すと同じペインに戻ります。</dd></div>
+          <div><dt>状態</dt><dd>ペインは working・blocked・idle のいずれかです。印は画面が示しているもの（スピナー、許可プロンプト、待機中のシェル）であり、プロセス名からの推測ではありません。</dd></div>
+          <div><dt>レイアウト</dt><dd>space はタブを持ち、タブはペインを持ちます。横や下に分割し、ズームし、履歴をスクロールし、止まったエージェントへジャンプします。</dd></div>
+        </dl>
+        <div class="usage">
+          <p>引数なしで tend を実行するとセッションを開き、サーバーがなければ起動します。<code>tend new -- claude</code> でペインを開き、<code>tend ls</code> で一覧、<code>-s NAME</code> で別セッションを並べます。</p>
+          <p>Go 製。単一バイナリ。cgo なし。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="new" class="sec">
+      <div class="container trail-grid">
+        <div class="head">
+          <h2>デスクトップ版以降に加わったもの</h2>
+          <p class="lead">tend-desktopは進化を続けています。エージェントがブラウザを操作し、録画中は顧客名を隠し、ターミナルのプレフィックスキーでできることがすべてウィンドウでもできます。</p>
+          <p class="note">すべての変更は<a href="https://github.com/auth-com-br/tend/blob/master/CHANGELOG.md">changelog</a>にあります。</p>
+        </div>
+      <ol class="trail">
+        <li><span class="trail-ver measured">v0.21</span><div><h3>エージェントがブラウザを操作</h3><p>エージェントがウィンドウのブラウザタブでページを開き、人と同じように操作します。ページを読み、クリックし、入力し、フォームを埋め、待ち、スクリーンショットを撮る、tendのMCPサーバー経由で。要素を選ぶと、それがエージェントのコンテキストに入ります。</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>録画用モード</h3><p>キーひとつ（プレフィックス <kbd>V</kbd>、ウィンドウでは <kbd>ctrl</kbd><kbd>shift</kbd><kbd>X</kbd>）でスペース・エージェント・タブ・会社を「space 2」「agent 3」のように表示し、WhatsAppの連絡先をぼかします。取引先を見せずに動画を録れます。</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>ウィンドウで会社ごとに</h3><p>会社を作り、スペースを選んで表示すると、サイドバーにはその会社のプロジェクトとエージェントだけが並びます。見ていない会社で誰かが待っていれば ! で知らせます。ターミナルとウィンドウで選択を共有します。</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>プレフィックスキーをウィンドウで</h3><p>ペインの移動とサイズ変更、最も長く待っているエージェントへのジャンプ、全ペインへの同時入力、ペイン履歴の検索、<kbd>ctrl</kbd><kbd>shift</kbd> といつものキーで。</p></div></li>
+        <li><span class="trail-ver measured">v0.21</span><div><h3>ペインに画像を</h3><p>kittyグラフィックスプロトコルで描かれたもの（chafa、timg、<code>kitten icat</code>、エージェントのグラフ）がウィンドウのペインに表示されます。</p></div></li>
+        <li><span class="trail-ver measured">v0.20</span><div><h3>ウィンドウでサーバーを</h3><p>作業するマシンを専用の画面で一覧し、それぞれで動いているもの（作業中のエージェント、あなたを待つエージェント）を表示。選ぶとssh経由で専用ウィンドウが開きます。</p></div></li>
+      </ol>
+      </div>
+    </section>
+
+    <section id="plugins" class="sec">
+      <div class="container">
+        <div class="head head--split">
+          <h2>tendはプラグインで広がる</h2>
+          <p class="lead">コアは軽量で、オープンソースで、無料のまま。メッセージや会社のツールなど、追加するものはプラグインとして届き、必要なときに有効にし、不要なら無効にできます。</p>
+        </div>
+        <article class="wa">
+          <div class="wa-body">
+            <h3>WhatsApp</h3>
+            <p class="by">公式プラグイン <span class="chip chip--person">無料</span></p>
+            <p>エージェントの隣にあなたのWhatsAppを。顧客との会話を読み、検索し、返信します、正確な文面をあなたが承認するまで何も送信されません。</p>
+            <ul class="checks">
             <li>WhatsApp Webと同じく、QRコードで番号をリンク</li>
             <li>エージェントが読み、検索し、返信を提案。送信は一件ずつ承認</li>
             <li>音声メッセージは手元のマシンで文字起こし</li>
             <li>写真やPDFをエージェントに渡して確認させる</li>
             <li>メッセージをワンクリックでタスクに</li>
             <li>古い会話を再インポートし、写真を電話にもう一度要求（次のリリース）</li>
-          </ul>
-          <p class="plugin-actions">
-            <span class="plugin-how"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>ウィンドウのプラグイン画面からインストール</span>
-            <code>tend plugin store install whatsapp</code>
-          </p>
-          <p class="plugin-fine">WhatsApp Webと同じくコンパニオンデバイスとして番号をリンクします。これはWhatsAppの規約に反しており、tendはリンク前にそう伝えます。保存したデータは手元のマシンに残り、切断するとすべて消去されます。</p>
+            </ul>
+            <p class="wa-actions">
+            <span class="plugin-how">ウィンドウのプラグイン画面からインストール</span>
+            <code class="measured">tend plugin store install whatsapp</code>
+            </p>
+            <p class="note">WhatsApp Webと同じくコンパニオンデバイスとして番号をリンクします。これはWhatsAppの規約に反しており、tendはリンク前にそう伝えます。保存したデータは手元のマシンに残り、切断するとすべて消去されます。</p>
+          </div>
+          <a class="shot" href="../img/desktop-whatsapp.png"><img src="../img/desktop-whatsapp.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a>
+        </article>
+        <div class="panels plugin-panels">
+          <article>
+            <h3>dsh、ターミナルでDeepSeek</h3>
+            <p class="by">公式プラグイン <span class="chip">近日公開</span></p>
+            <p>DeepSeek Harness上で動く、DeepSeekモデルとのターミナルチャット。ツール呼び出しはセルに折りたたまれ、思考も折りたためて、テーマはターミナルから取得します。プラグインとしてsudo不要でホームフォルダーにインストールされ、tendのペインで開きます。<code>dsh</code>はどのターミナルでも使えます。</p>
+            <p class="note">単体では現在利用可能：<a href="https://auth-com-br.github.io/dsh-tui/">dshのページ</a>。</p>
+          </article>
+          <article>
+            <h3>さらにプラグインが登場予定</h3>
+            <p class="by"><span class="chip">近日公開</span></p>
+            <p>tendでのいつもの働き方に合わせた新しい公式プラグインを開発中です。お楽しみに。</p>
+          </article>
+          <article>
+            <h3>どんなプラグインも</h3>
+            <p>プラグインはマニフェストを持つフォルダです。アクション、セッションの出来事へのフック、専用ペイン、リンクハンドラー。GitHubから一行でインストールし、同じくすぐに無効化できます。</p>
+            <pre class="cmd">tend plugin install owner/repo</pre>
+          </article>
+          <article>
+            <h3>自分で書く</h3>
+            <p>公開Go SDK（セッションのソケット、APIクライアント、プラグインのツール用MCPサーバー）で、チームの連携を独自のリポジトリで管理できます。</p>
+            <pre class="cmd">import "github.com/auth-com-br/tend/sdk/api"</pre>
+          </article>
         </div>
-        <a class="plugin-shot" href="../img/desktop-whatsapp.png"><img src="../img/desktop-whatsapp.png" width="1280" height="800" loading="lazy" alt=""></a>
-      </article>
-      <div class="plugin-grid two">
-        <article class="plugin-card reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>dsh — ターミナルでDeepSeek<span class="price soon">近日公開</span></h3>
-          <p class="plugin-by">公式プラグイン</p>
-          <p>DeepSeek Harness上で動く、DeepSeekモデルとのターミナルチャット。ツール呼び出しはセルに折りたたまれ、思考も折りたためて、テーマはターミナルから取得します。プラグインとしてsudo不要でホームフォルダーにインストールされ、tendのペインで開きます。<code>dsh</code>はどのターミナルでも使えます。</p>
-          <p class="plugin-link">単体では現在利用可能：<a href="https://auth-com-br.github.io/dsh-tui/">dshのページ</a>。</p>
-        </article>
-        <article class="plugin-card soon reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>さらにプラグインが登場予定<span class="price soon">近日公開</span></h3>
-          <p>tendでのいつもの働き方に合わせた新しい公式プラグインを開発中です。お楽しみに。</p>
-        </article>
-      </div>
-      <div class="plugin-grid two">
-        <article class="plugin-card reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>どんなプラグインも</h3>
-          <p>プラグインはマニフェストを持つフォルダです。アクション、セッションの出来事へのフック、専用ペイン、リンクハンドラー。GitHubから一行でインストールし、同じくすぐに無効化できます。</p>
-          <pre class="cmd">tend plugin install owner/repo</pre>
-        </article>
-        <article class="plugin-card reveal">
-          <h3><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M14 5l-4 14"/></svg>自分で書く</h3>
-          <p>公開Go SDK — セッションのソケット、APIクライアント、プラグインのツール用MCPサーバー — で、チームの連携を独自のリポジトリで管理できます。</p>
-          <pre class="cmd go">import "github.com/auth-com-br/tend/sdk/api"</pre>
-        </article>
       </div>
     </section>
 
-    <section id="desktop">
-      <p class="badge-new">v0.19 の新機能</p>
-      <h2>tend をウィンドウでも</h2>
-      <p class="deck">tend-desktop は同じセッションをネイティブウィンドウで開きます — Qt 製で、ブラウザエンジンは入っていません。ターミナルとウィンドウを同時に開き、どちらを閉じてもエージェントは動き続けます。ターミナルの機能すべてに加えて、アジェンダ、WhatsApp、ファイル・Issue・エラー・チケットのドックがあります。</p>
-      <div class="stage">
-        <a class="desktop-shot" href="../img/desktop.png"><img src="../img/desktop.png" width="1280" height="800" loading="lazy" alt="エージェントはそれぞれのマークで表示され、あなたを待っているものが一番上に。シェルから見たアジェンダ、右側にプロジェクトのファイル。"></a>
-        <p class="stage-cap">エージェントはそれぞれのマークで表示され、あなたを待っているものが一番上に。シェルから見たアジェンダ、右側にプロジェクトのファイル。</p>
-      </div>
-      <div class="cards">
-        <article class="card"><a class="card-shot" href="../img/desktop-agenda.png"><img src="../img/desktop-agenda.png" loading="lazy" alt=""></a><h3>アジェンダ</h3><p>タスクを日・週・月で表示。別の時間へドラッグし、引き伸ばして時間を延ばし、毎週月曜や毎月5日に繰り返せます。期限切れや日付なしのタスクは横に並び、エージェントも計画・整理できます。</p></article>
-        <article class="card"><a class="card-shot" href="../img/desktop-whatsapp.png"><img src="../img/desktop-whatsapp.png" loading="lazy" alt=""></a><h3>メッセンジャーのような WhatsApp</h3><p>チャットを専用画面で。エージェントは読み、検索し、返信を提案します — 正確な文面をあなたが確認するまで何も送られません。メッセージにカーソルを合わせればタスクになります。</p></article>
-        <article class="card plain"><h3>エージェントが聞き、見る</h3><p>音声メッセージは求められたときだけ、軽量モデルで手元のマシン上で文字起こし。写真や PDF はエージェントに渡して見てもらえます。</p></article>
-        <article class="card plain"><h3>ファイルとレビュー</h3><p>プロジェクトのツリー、検索、変更、左右に並ぶ diff。行へのコメントは、その行を書いたエージェントに届きます。</p></article>
-        <article class="card plain"><h3>ひとつのセッション、ふたつの顔</h3><p>ターミナルで始めてウィンドウで続ける、あるいは両方を使う。デスクトップ通知からあなたを必要とするエージェントへ移動できます。</p></article>
-        <article class="card plain"><h3>あなたのデスクトップのために</h3><p>システムのボタン順に従う独自のタイトルバー、システムに合わせたライト/ダーク、Ctrl+Shift+P でパレット、Ctrl+Shift+A でアジェンダ。</p></article>
-      </div>
-      <h3 class="dl-h">ウィンドウをダウンロード</h3>
-      <p class="dl-links">
-        <a class="btn primary" href="https://github.com/auth-com-br/tend/releases/download/v0.23.0/tend-desktop_0.23.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 (.deb)</a>
+    <section id="desktop" class="sec">
+      <div class="container">
+        <div class="head head--split">
+          <h2>tend をウィンドウでも</h2>
+          <div>
+            <p class="lead">tend-desktop は同じセッションをネイティブウィンドウで開きます、Qt 製で、ブラウザエンジンは入っていません。ターミナルとウィンドウを同時に開き、どちらを閉じてもエージェントは動き続けます。ターミナルの機能すべてに加えて、アジェンダ、WhatsApp、ファイル・Issue・エラー・チケットのドックがあります。</p>
+            <p class="since"><span class="chip chip--cool">v0.19 の新機能</span></p>
+          </div>
+        </div>
+        <figure class="showcase">
+          <a class="shot" href="../img/desktop.png"><img src="../img/desktop.png" width="1280" height="800" loading="lazy" decoding="async" alt="エージェントはそれぞれのマークで表示され、あなたを待っているものが一番上に。シェルから見たアジェンダ、右側にプロジェクトのファイル。"></a>
+          <figcaption>エージェントはそれぞれのマークで表示され、あなたを待っているものが一番上に。シェルから見たアジェンダ、右側にプロジェクトのファイル。</figcaption>
+        </figure>
+        <div class="desk-grid">
+          <a class="shot" href="../img/desktop-agenda.png"><img src="../img/desktop-agenda.png" width="1280" height="800" loading="lazy" decoding="async" alt="アジェンダ"></a>
+          <dl class="rows">
+        <div class="row"><dt>アジェンダ</dt><dd>タスクを日・週・月で表示。別の時間へドラッグし、引き伸ばして時間を延ばし、毎週月曜や毎月5日に繰り返せます。期限切れや日付なしのタスクは横に並び、エージェントも計画・整理できます。</dd></div>
+        <div class="row"><dt>メッセンジャーのような WhatsApp</dt><dd>チャットを専用画面で。エージェントは読み、検索し、返信を提案します、正確な文面をあなたが確認するまで何も送られません。メッセージにカーソルを合わせればタスクになります。</dd></div>
+        <div class="row"><dt>エージェントが聞き、見る</dt><dd>音声メッセージは求められたときだけ、軽量モデルで手元のマシン上で文字起こし。写真や PDF はエージェントに渡して見てもらえます。</dd></div>
+        <div class="row"><dt>ファイルとレビュー</dt><dd>プロジェクトのツリー、検索、変更、左右に並ぶ diff。行へのコメントは、その行を書いたエージェントに届きます。</dd></div>
+        <div class="row"><dt>ひとつのセッション、ふたつの顔</dt><dd>ターミナルで始めてウィンドウで続ける、あるいは両方を使う。デスクトップ通知からあなたを必要とするエージェントへ移動できます。</dd></div>
+        <div class="row"><dt>あなたのデスクトップのために</dt><dd>システムのボタン順に従う独自のタイトルバー、システムに合わせたライト/ダーク、Ctrl+Shift+P でパレット、Ctrl+Shift+A でアジェンダ。</dd></div>
+          </dl>
+        </div>
+        <div class="download">
+          <h3>ウィンドウをダウンロード</h3>
+          <p class="dl-links">
+        <a class="btn btn--primary" href="https://github.com/auth-com-br/tend/releases/download/v0.23.0/tend-desktop_0.23.0_amd64.deb"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Ubuntu 26.04 (.deb)</a>
         <a class="btn" href="https://github.com/auth-com-br/tend/releases/download/v0.23.0/tend-desktop-0.23.0-x86_64.AppImage"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>Any Linux (AppImage)</a>
-      </p>
-      <p class="note">Ubuntu 26.04 上の Qt 6.10 でビルドし、そのためにパッケージ化しています。tend を含む 1 つのファイルで、<code>sudo apt install ./tend-desktop_0.23.0_amd64.deb</code> でインストールします。インストール後は、ウィンドウが自分自身と tend とプラグインを更新します。ほかの Linux ではソースからビルドしてください（make desktop）。WhatsApp はプラグインで、ウィンドウのプラグイン画面からインストールします。WhatsApp Web と同じ方法で番号を連携します（WhatsApp の規約に反します）。macOS と Windows のウィンドウはまだありません。　どの Linux でも、AppImage には Qt、ブラウザ、tend が入っていて、自分で更新します。 <a href="https://github.com/auth-com-br/tend/releases/tag/v0.23.0">リリースのすべてのファイル</a></p>
+          </p>
+          <p class="note">Ubuntu 26.04 上の Qt 6.10 でビルドし、そのためにパッケージ化しています。tend を含む 1 つのファイルで、<code>sudo apt install ./tend-desktop_0.23.0_amd64.deb</code> でインストールします。インストール後は、ウィンドウが自分自身と tend とプラグインを更新します。ほかの Linux ではソースからビルドしてください（make desktop）。WhatsApp はプラグインで、ウィンドウのプラグイン画面からインストールします。WhatsApp Web と同じ方法で番号を連携します（WhatsApp の規約に反します）。macOS と Windows のウィンドウはまだありません。　どの Linux でも、AppImage には Qt、ブラウザ、tend が入っていて、自分で更新します。 <a href="https://github.com/auth-com-br/tend/releases/tag/v0.23.0">リリースのすべてのファイル</a></p>
+        </div>
+      </div>
     </section>
 
-    <section id="tools">
-      <h2>スペースの上にあるツール</h2>
-      <p class="note">サイドバー上部のボタン。それぞれプレフィックスの後のキーでも開けます。</p>
-      <div class="cards">
-        <article class="card"><a class="card-shot" href="../img/card-files.png"><img src="../img/card-files.png" loading="lazy" alt=""></a><h3>ファイル <kbd>f</kbd></h3><p>ペインの横のパネル：プロジェクトのツリー、その中の検索、git の変更 — diff、stage、commit、push。作業中のペインに追従します。 Jujutsu のリポジトリにも対応しています。</p></article>
-        <article class="card"><a class="card-shot" href="../img/card-agents.png"><img src="../img/card-agents.png" loading="lazy" alt=""></a><h3>エージェント <kbd>A</kbd></h3><p>tend が知っているエージェント CLI — Claude Code、Codex、Gemini CLI、Cursor、OpenCode など — のうち、このマシンにあるものと、残りのインストールコマンド。確認するとタブで実行します。</p></article>
-        <article class="card"><a class="card-shot" href="../img/card-sleep.png"><img src="../img/card-sleep.png" loading="lazy" alt=""></a><h3>スリープするエージェント</h3><p>再起動後、エージェントはそのペインに移動したときにだけ、元の会話のまま起動します。アイドルのままのエージェントは自動的にメモリを解放するので、多数のエージェントを抱えていてもマシンが重くなりません。</p></article>
-        <article class="card"><a class="card-shot" href="../img/card-mcp.png"><img src="../img/card-mcp.png" loading="lazy" alt=""></a><h3>MCP サーバー <kbd>M</kbd></h3><p>すべてのエージェントの MCP サーバーを一つの表で：任意のエージェントでオン・オフ、テスト、別のエージェントへコピー、一行で追加。</p></article>
-        <article class="card"><a class="card-shot" href="../img/card-perm.png"><img src="../img/card-perm.png" loading="lazy" alt=""></a><h3>権限 <kbd>P</kbd></h3><p>各エージェントが確認なしでできることを、マシン全体とプロジェクトごとに：ルールを許可・確認・拒否で切り替えたり、ファイルをエディタで開いたりできます。</p></article>
-        <article class="card"><a class="card-shot" href="../img/card-companies.png"><img src="../img/card-companies.png" loading="lazy" alt=""></a><h3>会社 <kbd>O</kbd></h3><p>複数の会社の仕事をしていますか。会社ごとに space をまとめて選ぶと、サイドバーにはその会社のプロジェクトとエージェントだけが表示されます。ほかの会社で待っているエージェントも知らせます。</p></article>
-        <article class="card plain"><h3>GitHub · GitLab <kbd>I</kbd></h3><p>プロジェクトの issue と pull request を <code>gh</code> 経由で。コメント、クローズ、ラベル、マージ。issue で <kbd>w</kbd> を押すと worktree を作り、そこでエージェントに issue を完了させます。 GitLab（gitlab.com や社内の GitLab）のプロジェクトも、マージリクエストを含めて同じように使えます。</p></article>
-        <article class="card plain"><h3>セッション <kbd>S</kbd></h3><p>マシン上の Claude Code の会話をタイトルで一覧。入力して検索、enter で元のディレクトリの新しいタブで再開、古いものはマークして削除。</p></article>
-        <article class="card plain"><h3>エラー <kbd>E</kbd> <kbd>T</kbd></h3><p>システムの GlitchTip サーバーが捕捉したエラー（複数サーバー対応）。エラーを開いてスタックを読み、<kbd>f</kbd> でエージェントに渡し、<kbd>w</kbd> で worktree で修正、<kbd>ctrl</kbd><kbd>x</kbd> で解決。プロジェクトごとに開くサーバーを決められます。 Linear・Jira・ClickUp のチケットは専用パネル <kbd>T</kbd> で、同じようにエージェントに渡せます。</p></article>
-        <article class="card plain"><h3>ブラウザとコンテキスト <kbd>B</kbd> <kbd>C</kbd></h3><p>tend の拡張機能入りの Chromium、Chrome、Edge：ページの要素を選び、それぞれにメモを付け、コンテキストパネルで確認してからエージェントへ送ります。</p></article>
-        <article class="card plain"><h3>スマートフォンから</h3><p><code>tend web</code> は自宅のネットワークや VPN 上のスマートフォン向けページを提供します：各エージェントの状態、ライブ画面、メッセージ入力欄、そしてエージェントがあなたを必要としたときの通知。操作できるのはエージェントだけで、シェルは使えません。</p></article>
-        <article class="card plain"><h3>アップデート</h3><p>新しいリリースを検知して知らせます。リリースノートで <kbd>u</kbd> を押すとインストールし、ペインのプログラムを止めずにセッションを移行します。</p></article>
-        <article class="card plain"><h3>エージェントチーム</h3><p><code>tend claude-teams</code> は Claude Code をエージェントチーム付きで起動し、作られたチームメイトはそれぞれ隣の tend ペインとして開きます。名前と状態が付き、チームが終わると閉じます。</p></article>
-        <article class="card plain"><h3>エージェントを起動するエージェント</h3><p><code>tend mcp serve</code> は、セッション内で別のエージェントを起動し、タスクを渡し、待って、答えを読むためのツールをエージェントに与えます。どのエージェントを動かしてよいかのルールはそのまま効きます。</p></article>
-        <article class="card plain"><h3>エージェントごとの消費</h3><p>各エージェントのコンテキストの使用率、会話のトークンと費用、利用上限とそのリセット時刻。上限の前に知らせ、<em>上限がリセットされたら続ける</em>で作業を自動で再開します。</p></article>
-        <article class="card plain"><h3>エージェントの作業をレビュー</h3><p>ファイルパネルの変更一覧で、差分の行の上で <kbd>r</kbd> を押すと、その変更をしたエージェントに直接コメントを書けます。問題なければ <kbd>M</kbd> でワークツリーのブランチをマージ、<kbd>R</kbd> でプルリクエストを開きます。</p></article>
-        <article class="card plain"><h3>レイアウト</h3><p><code>tend layout open work</code> は、スペース、タブ、分割、各ペインで動かすものをファイルから一度に組み立てます。<kbd>y</kbd> でタブ内のすべてのペインに同時に入力。サイドバーは右、タブは下にも置け、使っていないペインを淡く表示できます。</p></article>
-        <article class="card plain"><h3>ガード</h3><p>確認なしで動くエージェントは、消すべきでないものを消すことがあります。ガードを有効にすると、作業を壊すコマンド（プロジェクト外の <code>rm -rf</code>、force push、<code>DROP DATABASE</code>、Docker のボリューム削除など）は先にあなたに確認されるか、拒否され、記録されます。</p></article>
-      </div>
-      <div class="mocks">
-        <div class="stage">
-      <div class="term">
-        <div class="term-chrome" aria-hidden="true">
-          <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">tend — issues</span>
+    <section id="tools" class="sec">
+      <div class="container">
+        <div class="head head--split">
+          <h2>スペースの上にあるツール</h2>
+          <p class="lead">サイドバー上部のボタン。それぞれプレフィックスの後のキーでも開けます。</p>
         </div>
-        <pre class="issues-mock"><span class="accent pick">GITHUB ISSUES · acme/shop</span>                              <span class="dim">4 of 4</span>
+        <div class="bento">
+        <article class="tool tool--shot"><a class="shot" href="../img/card-files.png"><img src="../img/card-files.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>ファイル <kbd>f</kbd></h3><p>ペインの横のパネル：プロジェクトのツリー、その中の検索、git の変更、diff、stage、commit、push。作業中のペインに追従します。 Jujutsu のリポジトリにも対応しています。</p></article>
+        <article class="tool tool--shot"><a class="shot" href="../img/card-agents.png"><img src="../img/card-agents.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>エージェント <kbd>A</kbd></h3><p>tend が知っているエージェント CLI（Claude Code、Codex、Gemini CLI、Cursor、OpenCode など）のうち、このマシンにあるものと、残りのインストールコマンド。確認するとタブで実行します。</p></article>
+        <article class="tool tool--shot"><a class="shot" href="../img/card-sleep.png"><img src="../img/card-sleep.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>スリープするエージェント</h3><p>再起動後、エージェントはそのペインに移動したときにだけ、元の会話のまま起動します。アイドルのままのエージェントは自動的にメモリを解放するので、多数のエージェントを抱えていてもマシンが重くなりません。</p></article>
+        <article class="tool tool--shot"><a class="shot" href="../img/card-mcp.png"><img src="../img/card-mcp.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>MCP サーバー <kbd>M</kbd></h3><p>すべてのエージェントの MCP サーバーを一つの表で：任意のエージェントでオン・オフ、テスト、別のエージェントへコピー、一行で追加。</p></article>
+        <article class="tool tool--shot"><a class="shot" href="../img/card-perm.png"><img src="../img/card-perm.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>権限 <kbd>P</kbd></h3><p>各エージェントが確認なしでできることを、マシン全体とプロジェクトごとに：ルールを許可・確認・拒否で切り替えたり、ファイルをエディタで開いたりできます。</p></article>
+        <article class="tool tool--shot"><a class="shot" href="../img/card-companies.png"><img src="../img/card-companies.png" width="1280" height="800" loading="lazy" decoding="async" alt=""></a><h3>会社 <kbd>O</kbd></h3><p>複数の会社の仕事をしていますか。会社ごとに space をまとめて選ぶと、サイドバーにはその会社のプロジェクトとエージェントだけが表示されます。ほかの会社で待っているエージェントも知らせます。</p></article>
+        </div>
+        <dl class="rows rows--two">
+        <div class="row"><dt>GitHub, GitLab <kbd>I</kbd></dt><dd>プロジェクトの issue と pull request を <code>gh</code> 経由で。コメント、クローズ、ラベル、マージ。issue で <kbd>w</kbd> を押すと worktree を作り、そこでエージェントに issue を完了させます。 GitLab（gitlab.com や社内の GitLab）のプロジェクトも、マージリクエストを含めて同じように使えます。</dd></div>
+        <div class="row"><dt>セッション <kbd>S</kbd></dt><dd>マシン上の Claude Code の会話をタイトルで一覧。入力して検索、enter で元のディレクトリの新しいタブで再開、古いものはマークして削除。</dd></div>
+        <div class="row"><dt>エラー <kbd>E</kbd> <kbd>T</kbd></dt><dd>システムの GlitchTip サーバーが捕捉したエラー（複数サーバー対応）。エラーを開いてスタックを読み、<kbd>f</kbd> でエージェントに渡し、<kbd>w</kbd> で worktree で修正、<kbd>ctrl</kbd><kbd>x</kbd> で解決。プロジェクトごとに開くサーバーを決められます。 Linear・Jira・ClickUp のチケットは専用パネル <kbd>T</kbd> で、同じようにエージェントに渡せます。</dd></div>
+        <div class="row"><dt>ブラウザとコンテキスト <kbd>B</kbd> <kbd>C</kbd></dt><dd>tend の拡張機能入りの Chromium、Chrome、Edge：ページの要素を選び、それぞれにメモを付け、コンテキストパネルで確認してからエージェントへ送ります。</dd></div>
+        <div class="row"><dt>スマートフォンから</dt><dd><code>tend web</code> は自宅のネットワークや VPN 上のスマートフォン向けページを提供します：各エージェントの状態、ライブ画面、メッセージ入力欄、そしてエージェントがあなたを必要としたときの通知。操作できるのはエージェントだけで、シェルは使えません。</dd></div>
+        <div class="row"><dt>アップデート</dt><dd>新しいリリースを検知して知らせます。リリースノートで <kbd>u</kbd> を押すとインストールし、ペインのプログラムを止めずにセッションを移行します。</dd></div>
+        <div class="row"><dt>エージェントチーム</dt><dd><code>tend claude-teams</code> は Claude Code をエージェントチーム付きで起動し、作られたチームメイトはそれぞれ隣の tend ペインとして開きます。名前と状態が付き、チームが終わると閉じます。</dd></div>
+        <div class="row"><dt>エージェントを起動するエージェント</dt><dd><code>tend mcp serve</code> は、セッション内で別のエージェントを起動し、タスクを渡し、待って、答えを読むためのツールをエージェントに与えます。どのエージェントを動かしてよいかのルールはそのまま効きます。</dd></div>
+        <div class="row"><dt>エージェントごとの消費</dt><dd>各エージェントのコンテキストの使用率、会話のトークンと費用、利用上限とそのリセット時刻。上限の前に知らせ、<em>上限がリセットされたら続ける</em>で作業を自動で再開します。</dd></div>
+        <div class="row"><dt>エージェントの作業をレビュー</dt><dd>ファイルパネルの変更一覧で、差分の行の上で <kbd>r</kbd> を押すと、その変更をしたエージェントに直接コメントを書けます。問題なければ <kbd>M</kbd> でワークツリーのブランチをマージ、<kbd>R</kbd> でプルリクエストを開きます。</dd></div>
+        <div class="row"><dt>レイアウト</dt><dd><code>tend layout open work</code> は、スペース、タブ、分割、各ペインで動かすものをファイルから一度に組み立てます。<kbd>y</kbd> でタブ内のすべてのペインに同時に入力。サイドバーは右、タブは下にも置け、使っていないペインを淡く表示できます。</dd></div>
+        <div class="row"><dt>ガード</dt><dd>確認なしで動くエージェントは、消すべきでないものを消すことがあります。ガードを有効にすると、作業を壊すコマンド（プロジェクト外の <code>rm -rf</code>、force push、<code>DROP DATABASE</code>、Docker のボリューム削除など）は先にあなたに確認されるか、拒否され、記録されます。</dd></div>
+        </dl>
+        <div class="mocks">
+          <figure class="mock">
+      <div class="term">
+        <pre class="issues-mock"><span class="accent pick">GITHUB ISSUES   ana/shop</span>                              <span class="dim">4 of 4</span>
 <span class="chip on"> open </span> <span class="dim"> assigned to me   created by me   closed </span>   <span class="accent pick">Issues</span> <span class="dim">Pull requests</span>
 <span class="dim">search</span> label:bug<span class="caret"> </span>
 
@@ -342,39 +349,41 @@
 <span class="accent">38</span>    Dark mode for the settings page    <span class="dim">enhancement  ana      2d</span>
 <span class="accent">35</span>    Export orders as CSV               <span class="dim">enhancement  carla    5d</span>
 
-<span class="dim">enter open · w start work · c comment · x close · → pull requests · esc</span></pre>
+<span class="dim">enter open   w start work   c comment   x close   → pull requests   esc</span></pre>
       </div>
 
-          <p class="stage-cap">issue パネル（prefix+I）。#42 で <kbd>w</kbd> を押すと <code>issue-42-checkout-button-is-grey</code> に worktree を作り、そこでエージェントを起動します。</p>
-        </div>
-        <div class="stage">
+            <figcaption>issue パネル（prefix+I）。#42 で <kbd>w</kbd> を押すと <code>issue-42-checkout-button-is-grey</code> に worktree を作り、そこでエージェントを起動します。</figcaption>
+          </figure>
+          <figure class="mock">
       <div class="term">
-        <div class="term-chrome" aria-hidden="true">
-          <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">tend — sessions</span>
-        </div>
-        <pre class="issues-mock"><span class="accent pick">AGENT SESSIONS</span>                               <span class="dim">2 marked · 5 of 38</span>
+        <pre class="issues-mock"><span class="accent pick">AGENT SESSIONS</span>                               <span class="dim">2 marked   5 of 38</span>
 <span class="dim">search</span> shop<span class="caret"> </span>
 
-  <span class="accent">●</span> Checkout redesign            <span class="dim">acme/shop       now   4.2M</span>
-    Footer links overlap         <span class="dim">acme/shop        3h   812K</span>
-<span class="sel"><span class="accent">✓</span>   Orders CSV export            acme/shop       34d   1.9M </span>
-<span class="accent">✓</span>   Old payment experiment       <span class="dim">acme/shop       41d    96K</span>
+  <span class="accent">●</span> Checkout redesign            <span class="dim">ana/shop       now   4.2M</span>
+    Footer links overlap         <span class="dim">ana/shop        3h   812K</span>
+<span class="sel"><span class="accent">✓</span>   Orders CSV export            ana/shop       34d   1.9M </span>
+<span class="accent">✓</span>   Old payment experiment       <span class="dim">ana/shop       41d    96K</span>
   <span class="dim">✗ Shop setup as root           root/shop       52d   220K</span>
 
-<span class="dim">type to search · enter resume · tab mark · ^o 30+ days · ^d delete · esc</span>
-<span class="dim">● open in a pane · ✗ cannot be opened here</span></pre>
+<span class="dim">type to search   enter resume   tab mark   ^o 30+ days   ^d delete   esc</span>
+<span class="dim">● open in a pane   ✗ cannot be opened here</span></pre>
       </div>
 
-          <p class="stage-cap">セッション一覧（prefix+S）。enter で元の場所の新しいタブで再開。<kbd>ctrl</kbd><kbd>o</kbd> で1か月前のものをマークし、<kbd>ctrl</kbd><kbd>d</kbd> で削除。ペインで開いているものは削除されません。</p>
+            <figcaption>セッション一覧（prefix+S）。enter で元の場所の新しいタブで再開。<kbd>ctrl</kbd><kbd>o</kbd> で1か月前のものをマークし、<kbd>ctrl</kbd><kbd>d</kbd> で削除。ペインで開いているものは削除されません。</figcaption>
+          </figure>
         </div>
       </div>
     </section>
 
-    <section id="phone" class="facts">
-      <h2>スマートフォンから</h2>
-      <p class="note">机を離れてもエージェントは作業を続け、あなたはそれを見守れます。<code>tend web</code> がスマートフォン向けのページを提供します。アプリのインストールは不要で、エージェントの画面がネットワークの外に出ることはありません。</p>
-      <div class="phones">
+    <section id="phone" class="sec sec--band">
+      <div class="container phone-grid">
+        <div class="phone-text">
+          <h2>スマートフォンから</h2>
+          <p class="lead">机を離れてもエージェントは作業を続け、あなたはそれを見守れます。<code>tend web</code> がスマートフォン向けのページを提供します。アプリのインストールは不要で、エージェントの画面がネットワークの外に出ることはありません。</p>
+          <pre class="cmd">tend web</pre>
+          <p>コンピューターで実行し、表示されたアドレスをスマートフォンで一度開いてペアリングします。または <code>tend web -set-password</code> でログイン名とパスワードを設定します。エージェントがあなたを必要としたとき、あるいは完了したときにスマートフォンが振動します。ホーム画面に追加すればアプリのように開けます。</p>
+          <p>操作できるのはエージェントだけで、できることは決まっています：メッセージ、エージェントが求めるキー、起動とスリープ。シェルは使えません。自宅のネットワークで、または VPN 経由でどこからでも。</p>
+        </div>
         <figure class="phone">
           <img src="../img/phone-list.png" width="780" height="1280" loading="lazy" alt="会社ごとのすべてのエージェント：あなたを待っているもの、作業中のもの、スリープ中のもの。">
           <figcaption>会社ごとのすべてのエージェント：あなたを待っているもの、作業中のもの、スリープ中のもの。</figcaption>
@@ -383,72 +392,77 @@
           <img src="../img/phone-agent.png" width="780" height="1560" loading="lazy" alt="エージェントの画面をライブで。質問にはタップで答えるか、メッセージを送れます。">
           <figcaption>エージェントの画面をライブで。質問にはタップで答えるか、メッセージを送れます。</figcaption>
         </figure>
-        <div class="phone-how">
-          <pre class="cmd">tend web</pre>
-          <p>コンピューターで実行し、表示されたアドレスをスマートフォンで一度開いてペアリングします。または <code>tend web -set-password</code> でログイン名とパスワードを設定します。エージェントがあなたを必要としたとき、あるいは完了したときにスマートフォンが振動します。ホーム画面に追加すればアプリのように開けます。</p>
-          <p>操作できるのはエージェントだけで、できることは決まっています：メッセージ、エージェントが求めるキー、起動とスリープ。シェルは使えません。自宅のネットワークで、または VPN 経由でどこからでも。</p>
-        </div>
       </div>
     </section>
 
-    <section id="privacy" class="facts">
-      <h2>何も収集しません</h2>
-      <p class="note">テレメトリーも分析もアカウントもありません。tend が自分から行うのは新しいリリースの確認だけです — GitHub への 1 回のリクエストで、設定で止められます。それ以外はすべて、あなたが求めたときだけ:パネル、アップデート、エンドツーエンドで暗号化されたスマートフォンへの通知。<a href="https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md">すべての接続の一覧。</a></p>
+    <section id="privacy" class="sec statement">
+      <div class="container">
+        <h2>何も収集しません</h2>
+        <p class="statement-p">テレメトリーも分析もアカウントもありません。tend が自分から行うのは新しいリリースの確認だけです、GitHub への 1 回のリクエストで、設定で止められます。それ以外はすべて、あなたが求めたときだけ:パネル、アップデート、エンドツーエンドで暗号化されたスマートフォンへの通知。<a href="https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md">すべての接続の一覧。</a></p>
+      </div>
     </section>
 
-    <section id="clients" class="clients" aria-labelledby="clients-heading">
-      <h2 id="clients-heading">tendを使っている企業・プロジェクト</h2>
-      <p class="clients-description">システム開発にtendを活用している企業とプロジェクト。</p>
-      <ul class="client-logos">
+    <section id="clients" class="sec clients" aria-labelledby="clients-heading">
+      <div class="container">
+        <div class="head head--split">
+          <h2 id="clients-heading">tendを使っている企業・プロジェクト</h2>
+          <p class="lead">システム開発にtendを活用している企業とプロジェクト。</p>
+        </div>
+        <ul class="client-logos">
         <li><a class="client-logo client-logo--rvx" href="https://rvxtelecom.com/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/rvx-telecom.png" alt="RVX Telecom" width="2080" height="521" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--uniao" href="https://uniaomaker.com.br/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/uniao-maker.svg" alt="União Maker" width="225" height="66" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--maestre" href="https://maestre.com.br/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/maestre.png" alt="Maestre" width="176" height="45" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--jsouza" href="https://jsouzanet.com.br/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/jsouza-net.svg" alt="JSouza Net" width="250" height="34" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--retro" href="https://retrostudio.dev/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/retro-studio.svg" alt="Retro Studio" width="9588" height="720" loading="lazy" decoding="async"></a></li>
         <li><a class="client-logo client-logo--tvconnect" href="https://tvconnectusa.com/" target="_blank" rel="noopener noreferrer"><img src="../img/clients/tv-connect-usa.webp" alt="TV Connect USA" width="320" height="33" loading="lazy" decoding="async"></a></li>
-      </ul>
-      <p class="star-note">tendはオープンソースです。スターで、より多くの人にプロジェクトを届けられます。</p>
+        </ul>
+        <p class="note">tendはオープンソースです。スターで、より多くの人にプロジェクトを届けられます。</p>
+      </div>
     </section>
 
-    <section id="faq" class="faq">
-      <p class="eyebrow">よくある質問</p>
-      <h2>最初によく聞かれること</h2>
-      <div class="faq-list">
+    <section id="faq" class="sec">
+      <div class="container faq-grid">
+        <h2>最初によく聞かれること</h2>
+        <div class="faq-list">
         <details class="faq-item"><summary>tendとは？</summary><div class="faq-a">コーディングエージェントのためのターミナルです。Claude CodeやCodexなどをペインで動かし、作業中・あなた待ち・完了を表示し、issueやエラーをエージェント付きのworktreeに渡します。サーバーがすべてを動かし続け、ターミナル・ウィンドウ・スマートフォンはその見え方の違いです。</div></details>
         <details class="faq-item"><summary>どのエージェントに対応していますか？</summary><div class="faq-a">Claude Code、Codex、Gemini CLI、Copilot、Cursor、OpenCode、Qwen、DeepSeek、Kimiは名前で認識され、それぞれのマークで表示されます。ターミナルで動くプログラムならtendでも動きます。状態はプロセス名からの推測ではなく、画面の表示から読み取ります。</div></details>
         <details class="faq-item"><summary>閉じたり、更新したり、再起動したら？</summary><div class="faq-a">ターミナルやウィンドウを閉じてもエージェントは作業を続け、tendを開き直すと同じペインに戻ります。更新は実行中のセッションをプログラムを止めずに新バージョンへ移します。再起動後はレイアウト、各ペインのフォルダーと履歴が戻り、各エージェントはそのペインに行くと会話を再開します。</div></details>
         <details class="faq-item"><summary>対応OSは？</summary><div class="faq-a">LinuxとmacOS、WindowsはWSL経由です。ウィンドウ版のtend-desktopは現在Linuxのみです。</div></details>
         <details class="faq-item"><summary>tendは何か収集しますか？</summary><div class="faq-a">いいえ。テレメトリーもアナリティクスもアカウントもありません。自発的に行うのはGitHubへの新リリースの確認だけで、設定でオフにできます。<a href="https://github.com/auth-com-br/tend/blob/master/docs/PRIVACY.md">すべての接続を一覧にしています。</a></div></details>
         <details class="faq-item"><summary>無料ですか？</summary><div class="faq-a">はい。tendはApache-2.0のオープンソースで、WhatsAppプラグインも無料です。</div></details>
+        </div>
       </div>
-    </section>
-
-    <section id="keys">
-      <h2>プレフィックスは ctrl+b</h2>
-      <p class="note"><kbd>ctrl</kbd><kbd>b</kbd> <kbd>?</kbd> でセッション内の全キーを一覧します。</p>
-      <table>
-        <tbody>
-          <tr><th><kbd>|</kbd> <kbd>-</kbd></th><td>横・下に分割</td></tr>
-          <tr><th><kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd></th><td>フォーカス移動</td></tr>
-          <tr><th><kbd>H</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd></th><td>ペインを入れ替える</td></tr>
-          <tr><th><kbd>r</kbd></th><td>サイズ変更（続けて h j k l、esc）</td></tr>
-          <tr><th><kbd>z</kbd></th><td>ペインをウィンドウいっぱいに</td></tr>
-          <tr><th><kbd>[</kbd></th><td>履歴をスクロール</td></tr>
-          <tr><th><kbd>x</kbd></th><td>ペインを閉じる</td></tr>
-          <tr><th><kbd>c</kbd> <kbd>n</kbd> <kbd>p</kbd> <kbd>1</kbd>–<kbd>9</kbd></th><td>タブ: 新規・次・前・番号</td></tr>
-          <tr><th><kbd>N</kbd> <kbd>(</kbd> <kbd>)</kbd></th><td>スペース：新規、前、次</td></tr>
-          <tr><th><kbd>a</kbd></th><td>エージェント一覧（グループ表示）</td></tr>
-          <tr><th><kbd>g</kbd></th><td>選んでジャンプ</td></tr>
-          <tr><th><kbd>d</kbd></th><td>デタッチ（実行はそのまま）</td></tr>
-        </tbody>
-      </table>
+      <div class="container faq-grid" id="keys">
+        <div>
+          <h2>プレフィックスは ctrl+b</h2>
+          <p class="lead"><kbd>ctrl</kbd><kbd>b</kbd> <kbd>?</kbd> でセッション内の全キーを一覧します。</p>
+        </div>
+        <table class="keys">
+          <tbody>
+            <tr><th><kbd>|</kbd> <kbd>-</kbd></th><td>横・下に分割</td></tr>
+            <tr><th><kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd></th><td>フォーカス移動</td></tr>
+            <tr><th><kbd>H</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd></th><td>ペインを入れ替える</td></tr>
+            <tr><th><kbd>r</kbd></th><td>サイズ変更（続けて h j k l、esc）</td></tr>
+            <tr><th><kbd>z</kbd></th><td>ペインをウィンドウいっぱいに</td></tr>
+            <tr><th><kbd>[</kbd></th><td>履歴をスクロール</td></tr>
+            <tr><th><kbd>x</kbd></th><td>ペインを閉じる</td></tr>
+            <tr><th><kbd>c</kbd> <kbd>n</kbd> <kbd>p</kbd> <kbd>1</kbd>-<kbd>9</kbd></th><td>タブ: 新規・次・前・番号</td></tr>
+            <tr><th><kbd>N</kbd> <kbd>(</kbd> <kbd>)</kbd></th><td>スペース：新規、前、次</td></tr>
+            <tr><th><kbd>a</kbd></th><td>エージェント一覧（グループ表示）</td></tr>
+            <tr><th><kbd>g</kbd></th><td>選んでジャンプ</td></tr>
+            <tr><th><kbd>d</kbd></th><td>デタッチ（実行はそのまま）</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </main>
 
-  <footer>
-    <p>開発元: <a href="https://auth.com.br">Auth Tecnologia Ltda</a> · Belo Horizonte, Brasil</p>
-    <p>Apache-2.0。独立した Go 実装。詳細はリポジトリの NOTICE を参照。</p>
+  <footer class="foot">
+    <div class="container foot-in">
+      <p class="foot-mark"><img src="../icon.svg" alt="" width="24" height="24">tend</p>
+      <p>開発元: <a href="https://auth.com.br">Auth Tecnologia Ltda</a>, Belo Horizonte, Brasil. Apache-2.0。独立した Go 実装。詳細はリポジトリの NOTICE を参照。</p>
+    </div>
   </footer>
-  <script src="../site.js?v=96dec8ae61" defer></script>
+  <script src="../site.js?v=c8338367f8" defer></script>
 </body>
 </html>

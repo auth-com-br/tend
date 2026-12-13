@@ -207,20 +207,26 @@
   }
 })();
 
-// Sections slide in as they are reached. Only with JavaScript and an
-// observer: without either, the .js class is never set and nothing is hidden.
+// The hero recording plays without the browser's control bar, which covered
+// a third of it on a phone; this one button pauses it (a loop over five
+// seconds must be stoppable), and a reader who asked for less motion gets it
+// paused from the start.
 (function () {
-  if (!("IntersectionObserver" in window)) return;
-  var els = document.querySelectorAll(".reveal");
-  if (!els.length) return;
-  document.documentElement.className += " js";
-  var io = new IntersectionObserver(function (entries) {
-    for (var i = 0; i < entries.length; i++) {
-      if (entries[i].isIntersecting) {
-        entries[i].target.className += " is-in";
-        io.unobserve(entries[i].target);
-      }
-    }
-  }, { rootMargin: "0px 0px -8% 0px" });
-  for (var i = 0; i < els.length; i++) io.observe(els[i]);
+  var v = document.getElementById("stage");
+  var b = document.querySelector(".stage-toggle");
+  if (!v || !b) return;
+  function sync() {
+    var paused = v.paused;
+    b.setAttribute("aria-label", paused ? b.dataset.play : b.dataset.pause);
+    b.classList.toggle("is-paused", paused);
+  }
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    v.removeAttribute("autoplay");
+    v.pause();
+  }
+  b.hidden = false;
+  b.addEventListener("click", function () { if (v.paused) v.play(); else v.pause(); });
+  v.addEventListener("play", sync);
+  v.addEventListener("pause", sync);
+  sync();
 })();
